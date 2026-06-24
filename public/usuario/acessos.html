@@ -47,17 +47,11 @@
                 return dataStr;
             }
 
-            var pageCursors = [null];
-            var currentPage = 0;
-            var pageSize = 50;
-
-            function carregarAcessos(dataInicial = '', dataFinal = '', startAfterId = null) {
+            function carregarAcessos(dataInicial = '', dataFinal = '') {
                 let url = '/api/usuarios/acessos';
                 let params = [];
                 if (dataInicial) params.push('DATA_INICIAL=' + encodeURIComponent(dataInicial));
                 if (dataFinal) params.push('DATA_FINAL=' + encodeURIComponent(dataFinal));
-                params.push('limit=' + pageSize);
-                if (startAfterId) params.push('startAfter=' + encodeURIComponent(startAfterId));
                 if (params.length > 0) {
                     url += '?' + params.join('&');
                 }
@@ -73,11 +67,6 @@
                             };
                         });
                         store.loadData({ total: formated.length, results: formated });
-                        Ext.getCmp('btn-prev').setDisabled(currentPage === 0);
-                        Ext.getCmp('btn-next').setDisabled(!data.hasMore);
-                        if (data.hasMore && data.lastRowId) {
-                            pageCursors[currentPage + 1] = data.lastRowId;
-                        }
                     })
                     .catch(err => {
                         Ext.Msg.alert('Erro', 'Falha ao carregar acessos: ' + err);
@@ -112,10 +101,8 @@
                 buttons: [{
                     text: 'Buscar',
                     handler: function () {
-                        pageCursors = [null];
-                        currentPage = 0;
                         const periodo = getDateRangePayload('filtro-data-inicial', 'filtro-data-final');
-                        carregarAcessos(periodo.DATA_INICIAL, periodo.DATA_FINAL, null);
+                        carregarAcessos(periodo.DATA_INICIAL, periodo.DATA_FINAL);
                     }
                 }, {
                     text: 'Cancelar',
@@ -135,34 +122,6 @@
                 viewConfig: {
                     forceFit: true
                 },
-                bbar: new Ext.Toolbar({
-                    items: [
-                        '->',
-                        {
-                            text: 'Página Anterior',
-                            id: 'btn-prev',
-                            disabled: true,
-                            handler: function() {
-                                if (currentPage > 0) {
-                                    currentPage--;
-                                    const periodo = getDateRangePayload('filtro-data-inicial', 'filtro-data-final');
-                                    carregarAcessos(periodo.DATA_INICIAL, periodo.DATA_FINAL, pageCursors[currentPage]);
-                                }
-                            }
-                        },
-                        '-',
-                        {
-                            text: 'Próxima Página',
-                            id: 'btn-next',
-                            disabled: true,
-                            handler: function() {
-                                currentPage++;
-                                const periodo = getDateRangePayload('filtro-data-inicial', 'filtro-data-final');
-                                carregarAcessos(periodo.DATA_INICIAL, periodo.DATA_FINAL, pageCursors[currentPage]);
-                            }
-                        }
-                    ]
-                }),
                 columns: [{
                     header: "Usuário",
                     dataIndex: 'USERNAME',
@@ -189,7 +148,7 @@
             grid.render();
             // Carrega com o período padrão dos últimos 30 dias.
             const periodo = getDateRangePayload('filtro-data-inicial', 'filtro-data-final');
-            carregarAcessos(periodo.DATA_INICIAL, periodo.DATA_FINAL, null);
+            carregarAcessos(periodo.DATA_INICIAL, periodo.DATA_FINAL);
         });
     </script>
 </head>

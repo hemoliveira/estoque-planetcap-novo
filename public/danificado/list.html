@@ -23,10 +23,6 @@
                 ])
             });
 
-            var pageCursors = [null];
-            var currentPage = 0;
-            var pageSize = 50;
-
             var lojasStore = createRemoteComboStore([{ name: 'ID' }, { name: 'NOME' }]);
             loadRemoteComboStore(lojasStore, '/api/usuario/lojas?username=' + encodeURIComponent(usuario));
             var comboLojas = createRemoteCombo({
@@ -38,7 +34,7 @@
                 id: 'filtro-loja'
             });
 
-            function carregarDados(startAfterId) {
+            function carregarDados() {
                 var lj = Ext.getCmp('filtro-loja').getValue();
                 
                 var queryParams = [];
@@ -47,20 +43,11 @@
                 if(lj) {
                     queryParams.push('LOJA=' + encodeURIComponent(lj));
                 }
-                queryParams.push('limit=' + pageSize);
-                if(startAfterId) {
-                    queryParams.push('startAfter=' + encodeURIComponent(startAfterId));
-                }
 
                 fetch('/api/danificados?' + queryParams.join('&'))
                     .then(res => res.json())
                     .then(data => {
                         store.loadData(data);
-                        Ext.getCmp('btn-prev').setDisabled(currentPage === 0);
-                        Ext.getCmp('btn-next').setDisabled(!data.hasMore);
-                        if (data.hasMore && data.lastRowId) {
-                            pageCursors[currentPage + 1] = data.lastRowId;
-                        }
                     })
                     .catch(err => {
                         Ext.Msg.alert('Erro', 'Falha ao carregar: ' + err);
@@ -94,9 +81,7 @@
                 buttons: [{
                     text: 'Buscar',
                     handler: function() {
-                        pageCursors = [null];
-                        currentPage = 0;
-                        carregarDados(null);
+                        carregarDados();
                     }
                 },{
                     text: 'Cancelar',
@@ -144,33 +129,6 @@
                     }
                 })],
 
-                bbar: new Ext.Toolbar({
-                    items: [
-                        '->',
-                        {
-                            text: 'Página Anterior',
-                            id: 'btn-prev',
-                            disabled: true,
-                            handler: function() {
-                                if (currentPage > 0) {
-                                    currentPage--;
-                                    carregarDados(pageCursors[currentPage]);
-                                }
-                            }
-                        },
-                        '-',
-                        {
-                            text: 'Próxima Página',
-                            id: 'btn-next',
-                            disabled: true,
-                            handler: function() {
-                                currentPage++;
-                                carregarDados(pageCursors[currentPage]);
-                            }
-                        }
-                    ]
-                }),
-
                 sm: new Ext.grid.RowSelectionModel({
                     singleSelect: true,
                     listeners: {
@@ -195,7 +153,7 @@
             });
 
             grid.render();
-            carregarDados(null);
+            carregarDados();
 
             function remover(btn){
                 if('yes' == btn && selRecordStore){

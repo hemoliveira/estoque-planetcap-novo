@@ -19,24 +19,20 @@ const {
 // 1. MOVIMENTAÇÕES
 router.get("/movimentacoes", async (req, res) => {
   try {
-    const { DATA_INICIAL, DATA_FINAL, LOJA, username, limit, startAfter } = req.query;
+    const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
-    
-    // Busca as lojas e dados de usuário em paralelo
-    const promises = [db.collection("loja").get()];
-    if (username) {
-      promises.push(db.collection("usuario").where("username", "==", username).limit(1).get());
-    }
-    const [lojasSnapshot, uSnap] = await Promise.all(promises);
-
+    const lojasSnapshot = await db.collection("loja").get();
     const lojaMap = {};
     lojasSnapshot.forEach(doc => { lojaMap[doc.id] = doc.data().nome; });
     
     let userLojas = null;
-    if (username && uSnap && !uSnap.empty) {
-      const uData = uSnap.docs[0].data();
-      if (uData.perfil !== "ADMINISTRADOR" && uData.perfil !== "SUPERVISOR") {
-        userLojas = uData.lojas || [];
+    if (username) {
+      const uSnap = await db.collection("usuario").where("username", "==", username).limit(1).get();
+      if (!uSnap.empty) {
+        const uData = uSnap.docs[0].data();
+        if (uData.perfil !== "ADMINISTRADOR" && uData.perfil !== "SUPERVISOR") {
+          userLojas = uData.lojas || [];
+        }
       }
     }
 
@@ -48,28 +44,12 @@ router.get("/movimentacoes", async (req, res) => {
       query = query.where("idLoja", "==", lojaIdFiltro);
     }
 
-    // Ordenação por data
-    query = query.orderBy("data", "desc");
-
-    // Paginação com Cursor (startAfter)
-    if (startAfter) {
-      const startAfterDoc = await db.collection("movimentacoes").doc(startAfter).get();
-      if (startAfterDoc.exists) {
-        query = query.startAfter(startAfterDoc);
-      }
-    }
-
-    const pageSize = parseInt(limit) || 50;
-    const snapshot = await query.limit(pageSize + 1).get();
-    
-    const docs = snapshot.docs;
-    const hasMore = docs.length > pageSize;
-    if (hasMore) {
-      docs.pop();
-    }
-
+    const snapshot = await query
+      .orderBy("data", "desc")
+      .limit(200)
+      .get();
     const list = [];
-    docs.forEach(doc => {
+    snapshot.forEach(doc => {
       const d = doc.data();
       const lojaNome = lojaMap[d.idLoja] || "";
       
@@ -102,9 +82,7 @@ router.get("/movimentacoes", async (req, res) => {
       });
     });
     
-    const lastRowId = list.length > 0 ? list[list.length - 1].ID : null;
-
-    res.json({ total: list.length, results: list, hasMore, lastRowId });
+    res.json({ total: list.length, results: list });
   } catch (error) {
     res.status(500).send(error.toString());
   }
@@ -252,7 +230,7 @@ router.post("/movimentacoes/deletar", async (req, res) => {
 // 2. TROCAS
 router.get("/trocas", async (req, res) => {
   try {
-    const { DATA_INICIAL, DATA_FINAL, LOJA, username, limit, startAfter } = req.query;
+    const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
     
     const promises = [db.collection("loja").get()];
@@ -280,28 +258,13 @@ router.get("/trocas", async (req, res) => {
       query = query.where("idLoja", "==", lojaIdFiltro);
     }
 
-    // Ordenação por data
-    query = query.orderBy("data", "desc");
-
-    // Paginação com Cursor (startAfter)
-    if (startAfter) {
-      const startAfterDoc = await db.collection("trocas").doc(startAfter).get();
-      if (startAfterDoc.exists) {
-        query = query.startAfter(startAfterDoc);
-      }
-    }
-
-    const pageSize = parseInt(limit) || 50;
-    const snapshot = await query.limit(pageSize + 1).get();
-
-    const docs = snapshot.docs;
-    const hasMore = docs.length > pageSize;
-    if (hasMore) {
-      docs.pop();
-    }
+    const snapshot = await query
+      .orderBy("data", "desc")
+      .limit(200)
+      .get();
 
     const produtoIds = [];
-    docs.forEach(doc => {
+    snapshot.forEach(doc => {
       const d = doc.data();
       const lojaNome = lojaMap[d.idLoja] || "";
       if (userLojas && !userLojas.includes(d.idLoja)) return;
@@ -319,7 +282,7 @@ router.get("/trocas", async (req, res) => {
     }
 
     const list = [];
-    docs.forEach(doc => {
+    snapshot.forEach(doc => {
       const d = doc.data();
       const lojaNome = lojaMap[d.idLoja] || "";
       if (userLojas && !userLojas.includes(d.idLoja)) return;
@@ -336,10 +299,7 @@ router.get("/trocas", async (req, res) => {
         QTDE_DESTINO: d.quantidadeSaida
       });
     });
-
-    const lastRowId = list.length > 0 ? list[list.length - 1].ID : null;
-
-    res.json({ total: list.length, results: list, hasMore, lastRowId });
+    res.json({ total: list.length, results: list });
   } catch (error) {
     res.status(500).send(error.toString());
   }

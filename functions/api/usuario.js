@@ -219,7 +219,7 @@ router.post("/usuarios/alterar-senha", async (req, res) => {
 // Histórico de Acessos
 router.get("/usuarios/acessos", async (req, res) => {
   try {
-    const { DATA_INICIAL, DATA_FINAL, limit, startAfter } = req.query;
+    const { DATA_INICIAL, DATA_FINAL } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
     let query = db.collection("usuario_acesso");
 
@@ -227,27 +227,9 @@ router.get("/usuarios/acessos", async (req, res) => {
       .where("data", ">=", dataIStr + "T00:00:00")
       .where("data", "<=", dataFStr + "T23:59:59");
 
-    query = query.orderBy("data", "desc");
-
-    // Paginação com Cursor (startAfter)
-    if (startAfter) {
-      const startAfterDoc = await db.collection("usuario_acesso").doc(startAfter).get();
-      if (startAfterDoc.exists) {
-        query = query.startAfter(startAfterDoc);
-      }
-    }
-
-    const pageSize = parseInt(limit) || 50;
-    const snapshot = await query.limit(pageSize + 1).get();
-
-    const docs = snapshot.docs;
-    const hasMore = docs.length > pageSize;
-    if (hasMore) {
-      docs.pop();
-    }
-
+    const snapshot = await query.orderBy("data", "desc").limit(300).get();
     const list = [];
-    docs.forEach(doc => {
+    snapshot.forEach(doc => {
       const d = doc.data();
       list.push({
         ID: doc.id,
@@ -257,10 +239,7 @@ router.get("/usuarios/acessos", async (req, res) => {
         IP: d.ip || d.IP || ""
       });
     });
-
-    const lastRowId = list.length > 0 ? list[list.length - 1].ID : null;
-
-    res.json({ total: list.length, results: list, hasMore, lastRowId });
+    res.json({ total: list.length, results: list });
   } catch (error) {
     res.status(500).send(error.toString());
   }
