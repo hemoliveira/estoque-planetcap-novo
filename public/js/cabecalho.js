@@ -1,0 +1,65 @@
+// Leitor de Cookies simples e livre de bugs
+function getCookie(name) {
+    var match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]*)'));
+    if (match) {
+        return decodeURIComponent(match[2]);
+    }
+    return null;
+}
+
+function eraseCookie(name) {   
+    document.cookie = name +'=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+}
+
+const usuario = getCookie("usuario");
+const perfil = getCookie("perfil");
+
+if (!usuario) {
+    window.location.href = "/login.html";
+}
+
+function logout() {
+    eraseCookie("usuario");
+    eraseCookie("perfil");
+    window.location.href = "/login.html";
+}
+
+// Sobrescreve DatePicker do ExtJS (como o cabecalho.php fazia)
+if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    // Intercepta ExtJS Ajax requests
+    if (typeof Ext !== 'undefined') {
+        Ext.Ajax.on('beforerequest', function(conn, options) {
+            if (options.url && options.url.startsWith('/api/')) {
+                options.url = 'https://api-gchbaaojxa-uc.a.run.app' + options.url;
+            }
+        });
+    }
+    // Intercepta native fetch requests
+    const originalFetch = window.fetch;
+    window.fetch = function(input, init) {
+        if (typeof input === 'string' && input.startsWith('/api/')) {
+            input = 'https://api-gchbaaojxa-uc.a.run.app' + input;
+        } else if (input instanceof URL && input.pathname.startsWith('/api/')) {
+            return originalFetch(new URL(input.pathname, 'https://api-gchbaaojxa-uc.a.run.app'), init);
+        }
+        return originalFetch(input, init);
+    };
+}
+
+if (typeof Ext !== 'undefined') {
+
+    if (Ext.DatePicker) {
+        Ext.DatePicker.override({
+            update : Ext.DatePicker.prototype.update.createSequence(function(){
+                var w = 190;
+                this.el.setWidth(w + this.el.getBorderWidth("lr"));
+                Ext.fly(this.el.dom.firstChild).setWidth(w);
+            })
+        });
+    }
+}
+
+// Renderiza o HTML do cabeçalho
+document.write('<div id="cabecalho" style="padding-left: 20px; padding-top: 20px; font-family: verdana; font-size: 9px">');
+document.write('Usuário: <b>' + (usuario || '') + '</b>, <a href="/senha.html">Alterar Senha</a>, <a href="#" onclick="logout(); return false;">Sair do Sistema</a><br>');
+document.write('</div>');

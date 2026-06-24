@@ -1,0 +1,235 @@
+<html>
+    <head>
+        <title>Relatório de Estoque Geral</title>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
+        <script type="text/javascript" src="/js/ext-base.js"></script>
+        <script type="text/javascript" src="/js/ext-all.js"></script>
+        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
+        <script type="text/javascript" src="/js/correcoes.js"></script>
+        <script type="text/javascript" src="/js/cabecalho.js"></script>
+        
+        <script type="text/javascript">
+        Ext.onReady(function(){
+            var comboPeriodo = new Ext.form.ComboBox({
+                store: [['3','3 meses'],['6','6 meses'],['9','9 meses'],['12','12 meses'],['24','24 meses']],
+                typeAhead: true,
+                forceSelection: true,
+                triggerAction: 'all',
+                fieldLabel: 'Vendas no Período',
+                name: 'PERIODO',
+                id: 'filtro-periodo',
+                value: '3'
+            });
+
+            var categoriasStore = new Ext.data.Store({
+                proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'NOME' }])
+            });
+            fetch('/api/categorias').then(res => res.json()).then(data => categoriasStore.loadData(data));
+
+            var comboCategorias = new Ext.form.ComboBox({
+                store: categoriasStore,
+                typeAhead: true,
+                forceSelection: true,
+                triggerAction: 'all',
+                fieldLabel: 'Categoria',
+                displayField: 'NOME',
+                valueField: 'NOME',
+                name: 'CATEGORIA',
+                id: 'filtro-categoria',
+                mode: 'local',
+                allowBlank: true
+            });
+
+            var fornecedoresStore = new Ext.data.Store({
+                proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'NOME' }])
+            });
+            fetch('/api/fornecedores').then(res => res.json()).then(data => fornecedoresStore.loadData(data));
+
+            var comboFornecedores = new Ext.form.ComboBox({
+                store: fornecedoresStore,
+                typeAhead: true,
+                forceSelection: true,
+                triggerAction: 'all',
+                fieldLabel: 'Fornecedor',
+                displayField: 'NOME',
+                valueField: 'NOME',
+                name: 'FORNECEDOR',
+                id: 'filtro-fornecedor',
+                mode: 'local',
+                allowBlank: true
+            });
+
+            var comboAtivo = new Ext.form.ComboBox({
+                store: [['Sim','Sim'],['Não','Não']],
+                typeAhead: true,
+                forceSelection: true,
+                triggerAction: 'all',
+                fieldLabel: 'Ativo',
+                name: 'ATIVO',
+                id: 'filtro-ativo',
+                value: 'Sim'
+            });
+
+            var simple = new Ext.FormPanel({
+                labelWidth: 125,
+                frame:true,
+                title: 'Filtro',
+                bodyStyle:'padding:5px 5px 0',
+                width: 400,
+                defaults: {
+                    width: 230
+                },
+                items: [{
+                    fieldLabel: 'Código',
+                    name: 'CODIGO',
+                    id: 'filtro-codigo'
+                },{
+                    fieldLabel: 'Descrição',
+                    name: 'DESCRICAO',
+                    id: 'filtro-descricao'
+                }, 
+                    comboCategorias, comboFornecedores, comboAtivo, comboPeriodo
+                ],
+                buttons: [{
+                    text: 'Buscar',
+                    handler: function() {
+                        gerarRelatorio();
+                    }
+                },{
+                    text: 'Cancelar',
+                    handler: function() {
+                        document.location.href = '../index.html';
+                    }
+                }]
+            });
+            simple.render('filtro');
+
+            function gerarRelatorio() {
+                var payload = {
+                    CODIGO: Ext.getCmp('filtro-codigo').getValue(),
+                    DESCRICAO: Ext.getCmp('filtro-descricao').getValue(),
+                    CATEGORIA: Ext.getCmp('filtro-categoria').getValue(),
+                    FORNECEDOR: Ext.getCmp('filtro-fornecedor').getValue(),
+                    ATIVO: Ext.getCmp('filtro-ativo').getValue(),
+                    PERIODO: Ext.getCmp('filtro-periodo').getValue()
+                };
+
+                var container = document.getElementById('estoque-tabela');
+                container.innerHTML = '<h3>Carregando relatório...</h3>';
+
+                fetch('/api/relatorios/estoque-geral', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => res.json())
+                .then(data => {
+                    var html = '<table border="1" cellpadding="5" cellspacing="0" style="font-family: verdana; font-size: 11px; border-collapse: collapse;">';
+                    
+                    // Header row
+                    html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
+                    html += '<td>Código</td><td>Descrição</td>';
+                    if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
+                        html += '<td>Custo</td>';
+                    }
+                    html += '<td>Venda</td>';
+                    
+                    data.lojas.forEach(l => {
+                        html += '<td>' + l.nome + '</td>';
+                    });
+                    html += '<td>Total</td>';
+                    if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
+                        html += '<td>Vendas Período</td>';
+                    }
+                    html += '</tr>';
+
+                    var totalGeralLojas = {};
+                    data.lojas.forEach(l => { totalGeralLojas[l.nome] = 0; });
+                    var totalGeralTotal = 0;
+                    var totalGeralCusto = 0;
+                    var totalGeralVenda = 0;
+
+                    var currentForn = '';
+                    data.results.forEach(rec => {
+                        if (rec.fornecedor !== currentForn) {
+                            var colsCount = 4 + data.lojas.length + (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR' ? 2 : 0);
+                            html += '<tr style="font-weight: bold; background-color: #E0E0E0;"><td colspan="' + colsCount + '">' + rec.fornecedor + '</td></tr>';
+                            currentForn = rec.fornecedor;
+                        }
+
+                        html += '<tr>';
+                        html += '<td>' + rec.codigo + '</td>';
+                        html += '<td>' + rec.descricao + '</td>';
+                        if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
+                            html += '<td>' + Number(rec.valorCusto).toFixed(2) + '</td>';
+                        }
+                        html += '<td>' + Number(rec.valorVenda).toFixed(2) + '</td>';
+
+                        data.lojas.forEach(l => {
+                            var qtd = rec.lojas[l.nome] || 0;
+                            html += '<td>' + qtd + '</td>';
+                            totalGeralLojas[l.nome] += qtd;
+                        });
+
+                        html += '<td style="font-weight: bold; background-color: #E5E5E5;">' + rec.total + '</td>';
+                        totalGeralTotal += rec.total;
+                        totalGeralCusto += (rec.valorCusto * rec.total);
+                        totalGeralVenda += (rec.valorVenda * rec.total);
+
+                        if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
+                            html += '<td>' + (rec.vendasPeriodo || 0) + '</td>';
+                        }
+                        html += '</tr>';
+                    });
+
+                    // Totais row
+                    html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
+                    html += '<td colspan="' + (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR' ? 3 : 2) + '">TOTAL</td>';
+                    html += '<td>&nbsp;</td>';
+                    data.lojas.forEach(l => {
+                        html += '<td>' + totalGeralLojas[l.nome] + '</td>';
+                    });
+                    html += '<td>' + totalGeralTotal + '</td>';
+                    if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
+                        html += '<td>&nbsp;</td>';
+                    }
+                    html += '</tr>';
+
+                    if (perfil === 'ADMINISTRADOR') {
+                        // Custo Total row
+                        html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
+                        html += '<td colspan="4">CUSTO TOTAL</td>';
+                        data.lojas.forEach(l => {
+                            html += '<td>&nbsp;</td>';
+                        });
+                        html += '<td colspan="' + (data.lojas.length + 2) + '">' + totalGeralCusto.toFixed(2) + '</td>';
+                        html += '</tr>';
+
+                        // Venda Total row
+                        html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
+                        html += '<td colspan="4">VENDA TOTAL</td>';
+                        data.lojas.forEach(l => {
+                            html += '<td>&nbsp;</td>';
+                        });
+                        html += '<td colspan="' + (data.lojas.length + 2) + '">' + totalGeralVenda.toFixed(2) + '</td>';
+                        html += '</tr>';
+                    }
+
+                    html += '</table>';
+                    container.innerHTML = html;
+                })
+                .catch(err => {
+                    container.innerHTML = '<h3>Erro ao carregar relatório: ' + err + '</h3>';
+                });
+            }
+        });
+        </script>
+    </head>
+    <body>
+        <div id="filtro" style="padding: 20px"></div>
+        <div id="estoque-tabela" style="padding: 20px;"></div>
+    </body>
+</html>

@@ -1,0 +1,51 @@
+# Dependências e Pacotes
+node_modules/
+functions/node_modules/
+jspm_packages/
+web_components/
+
+# Logs de depuração e execução
+*.log
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Arquivos de credenciais e chaves privadas do Firebase (Segurança Crítica)
+estoque-planetcap-firebase-adminsdk-*.json
+*.p8
+*.pem
+credentials.json
+service-account*.json
+
+# Configurações locais e variáveis de ambiente
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.workspace
+
+# Cache e dados locais do Firebase Emulator / CLI
+.firebase/
+.firebaserc.local
+
+# Dumps e backups de Banco de Dados
+*.sql
+*.backup
+*.dump
+*.sql.gz
+
+# Arquivos de IDE e Editores
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Arquivos do Sistema Operacional
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini

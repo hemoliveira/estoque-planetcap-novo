@@ -1,0 +1,159 @@
+<html>
+    <head>
+        <title>Relatório de Cartões por Loja</title>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
+        <script type="text/javascript" src="/js/ext-base.js"></script>
+        <script type="text/javascript" src="/js/ext-all.js"></script>
+        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
+        <script type="text/javascript" src="/js/correcoes.js"></script>
+        <script type="text/javascript" src="/js/cabecalho.js"></script>
+        
+        <script type="text/javascript">
+        if (perfil !== 'ADMINISTRADOR') {
+            window.location.href = '/index.html';
+        }
+
+        Ext.onReady(function(){
+            var comboLojas = new Ext.form.ComboBox({
+                store: new Ext.data.Store({
+                    proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
+                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'NOME' }])
+                }),
+                typeAhead: true,
+                forceSelection: true,
+                triggerAction: 'all',
+                fieldLabel: 'Loja',
+                displayField: 'NOME',
+                valueField: 'NOME',
+                name: 'LOJA',
+                id: 'filtro-loja',
+                mode: 'local',
+                allowBlank: false
+            });
+            fetch('/api/lojas').then(res => res.json()).then(data => comboLojas.store.loadData(data));
+
+            var simple = new Ext.FormPanel({
+                labelWidth: 75,
+                frame:true,
+                title: 'Filtro',
+                bodyStyle:'padding:5px 5px 0',
+                width: 350,
+                defaults: {
+                    width: 230
+                },
+                items: [
+                    new Ext.form.DateField({
+                        fieldLabel: 'Data Inicial',
+                        name: 'DATA_INICIAL',
+                        id: 'filtro-di',
+                        allowBlank: false
+                    }),
+                    new Ext.form.DateField({
+                        fieldLabel: 'Data Final',
+                        name: 'DATA_FINAL',
+                        id: 'filtro-df',
+                        allowBlank: false
+                    }),
+                    comboLojas
+                ],
+                buttons: [{
+                    text: 'Buscar',
+                    handler: function() {
+                        gerarRelatorio();
+                    }
+                },{
+                    text: 'Cancelar',
+                    handler: function() {
+                        document.location.href = '../index.html';
+                    }
+                }]
+            });
+            simple.render('filtro');
+
+            function gerarRelatorio() {
+                var di = Ext.getCmp('filtro-di').getValue();
+                var df = Ext.getCmp('filtro-df').getValue();
+                var lj = Ext.getCmp('filtro-loja').getValue();
+
+                if (!di || !df || !lj) {
+                    Ext.Msg.alert('Erro', 'Preencha todos os filtros.');
+                    return;
+                }
+                
+                var payload = {
+                    DATA_INICIAL: di ? di.getFullYear() + '-' + String(di.getMonth()+1).padStart(2, '0') + '-' + String(di.getDate()).padStart(2, '0') : '',
+                    DATA_FINAL: df ? df.getFullYear() + '-' + String(df.getMonth()+1).padStart(2, '0') + '-' + String(df.getDate()).padStart(2, '0') : '',
+                    LOJA: lj
+                };
+
+                var container = document.getElementById('relatorio-tabela');
+                container.innerHTML = '<h3>Carregando relatório...</h3>';
+
+                fetch('/api/relatorios/cartoes-loja', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (!data.results) {
+                        container.innerHTML = '<h3>Nenhum resultado encontrado.</h3>';
+                        return;
+                    }
+                    var html = '<h3>Relatório de Cartões - ' + data.lojaNome + '</h3>';
+                    html += '<table border="1" cellpadding="5" cellspacing="0" style="font-family: verdana; font-size: 11px; border-collapse: collapse; text-align: center;">';
+                    html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
+                    html += '<td>Data</td><td>Visa Cred</td><td>Visa Deb</td><td>Master Cred</td><td>Master Deb</td><td>Amex</td><td>Hipercard</td><td>Total</td>';
+                    html += '</tr>';
+
+                    var totVC = 0, totVD = 0, totMC = 0, totMD = 0, totAX = 0, totHC = 0, totT = 0;
+
+                    data.results.forEach(rec => {
+                        html += '<tr>';
+                        html += '<td>' + rec.data + '</td>';
+                        html += '<td>' + Number(rec.visaCredito).toFixed(2) + '</td>';
+                        html += '<td>' + Number(rec.visaDebito).toFixed(2) + '</td>';
+                        html += '<td>' + Number(rec.masterCredito).toFixed(2) + '</td>';
+                        html += '<td>' + Number(rec.masterDebito).toFixed(2) + '</td>';
+                        html += '<td>' + Number(rec.amexCredito).toFixed(2) + '</td>';
+                        html += '<td>' + Number(rec.hipercardCredito).toFixed(2) + '</td>';
+                        html += '<td style="font-weight: bold;">' + Number(rec.total).toFixed(2) + '</td>';
+                        html += '</tr>';
+
+                        totVC += rec.visaCredito;
+                        totVD += rec.visaDebito;
+                        totMC += rec.masterCredito;
+                        totMD += rec.masterDebito;
+                        totAX += rec.amexCredito;
+                        totHC += rec.hipercardCredito;
+                        totT += rec.total;
+                    });
+
+                    // Totais row
+                    html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
+                    html += '<td>TOTAL</td>';
+                    html += '<td>' + totVC.toFixed(2) + '</td>';
+                    html += '<td>' + totVD.toFixed(2) + '</td>';
+                    html += '<td>' + totMC.toFixed(2) + '</td>';
+                    html += '<td>' + totMD.toFixed(2) + '</td>';
+                    html += '<td>' + totAX.toFixed(2) + '</td>';
+                    html += '<td>' + totHC.toFixed(2) + '</td>';
+                    html += '<td>' + totT.toFixed(2) + '</td>';
+                    html += '</tr>';
+                    html += '</table>';
+                    
+                    container.innerHTML = html;
+                })
+                .catch(err => {
+                    container.innerHTML = '<h3>Erro ao carregar: ' + err + '</h3>';
+                });
+            }
+        });
+        </script>
+    </head>
+    <body>
+        <div id="filtro" style="padding: 20px"></div>
+        <div id="relatorio-tabela" style="padding: 20px; overflow-x: auto;"></div>
+    </body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+        <title>Controle de Estoque</title>
+        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
+        <script type="text/javascript" src="/js/ext-base.js"></script>
+        <script type="text/javascript" src="/js/ext-all.js"></script>
+        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
+        
+        <!-- Cabeçalho Dinâmico Unificado (verifica cookies, executa overrides e renderiza o topo) -->
+        <script type="text/javascript" src="/js/cabecalho.js"></script>
+        
+        <script type="text/javascript">
+            // Exibição dos menus dinâmicos baseados no perfil obtido de cabecalho.js
+            Ext.onReady(function(){
+                if (perfil === 'GERENTE' || perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
+                    document.getElementById("secao-gerentes").style.display = "block";
+                }
+                if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
+                    document.getElementById("secao-supervisores").style.display = "block";
+                }
+                if (perfil === 'ADMINISTRADOR') {
+                    document.getElementById("secao-administradores").style.display = "block";
+                }
+            });
+        </script>
+    </head>
+    <body>        
+        <div id="formulario" style="font-family: verdana;font-size: 11px;padding:20px; vertical-align: top"> 
+            <h3>
+                Lojas<br><br>
+                <a href="/movimento/list.html">Cadastro de Movimento Diário</a><br><br>
+                <a href="/troca/list.html">Troca de Produtos</a><br><br>
+                <a href="/danificado/list.html">Baixa de Produtos Danificados</a><br><br>
+                <a href="/relatorio/estoque-geral.html">Relatório de Estoque Geral</a><br><br>
+                
+                <div id="secao-gerentes" style="display: none;">
+                    <br>Gerentes<br><br>
+                    <a href="/entrada/list.html">Entrada de Produtos</a><br><br>
+                    <a href="/transferencia/list.html">Transferência de Produtos</a><br><br>
+                    <a href="/contagem/list.html">Contagem de Estoque</a><br><br>
+                </div>
+
+                <div id="secao-supervisores" style="display: none;">
+                    <br>Supervisores<br><br>
+                    <a href="/fornecedor/list.html">Cadastro de Fornecedores</a><br><br>
+                    <a href="/categoria/list.html">Cadastro de Categorias</a><br><br>
+                    <a href="/produto/list.html">Cadastro de Produtos</a><br><br>
+                    <a href="/relatorio/movimentos.html">Relatório de Movimentos</a><br><br>
+                    <a href="/relatorio/entradas.html">Relatório de Entradas</a><br><br>
+                    <a href="/relatorio/transferencias.html">Relatório de Transferências</a><br><br>
+                    <a href="/relatorio/contagens.html">Relatório de Contagens</a><br><br>
+                    <a href="/relatorio/danificados.html">Relatório de Produtos Danificados</a><br><br>
+                </div>
+
+                <div id="secao-administradores" style="display: none;">
+                    <br>Administradores<br><br>
+                    <a href="/relatorio/resumo-mensal.html">Relatório de Resumo Mensal</a><br><br>
+                    <a href="/relatorio/resumo-mensal-loja.html">Relatório de Resumo Mensal por Loja</a><br><br>
+                    <a href="/relatorio/cartoes.html">Relatório de Cartões de Crédito/Débito</a><br><br>
+                    <a href="/relatorio/cartoes-loja.html">Relatório de Cartões de Crédito/Débito por Loja</a><br><br>
+                    <a href="/usuario/list.html">Cadastro de Usuários</a><br><br> 
+                    <a href="/usuario/acessos.html">Histórico de Acessos dos Usuários</a><br><br> 
+                </div>
+            </h3>
+        </div>
+    </body>
+</html>

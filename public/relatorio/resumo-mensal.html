@@ -1,0 +1,153 @@
+<html>
+    <head>
+        <title>Resumo Mensal</title>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
+        <script type="text/javascript" src="/js/ext-base.js"></script>
+        <script type="text/javascript" src="/js/ext-all.js"></script>
+        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
+        <script type="text/javascript" src="/js/correcoes.js"></script>
+        <script type="text/javascript" src="/js/cabecalho.js"></script>
+        
+        <script type="text/javascript">
+        if (perfil !== 'ADMINISTRADOR') {
+            window.location.href = '/index.html';
+        }
+
+        Ext.onReady(function(){
+            var simple = new Ext.FormPanel({
+                labelWidth: 75,
+                frame:true,
+                title: 'Filtro',
+                bodyStyle:'padding:5px 5px 0',
+                width: 350,
+                defaults: {
+                    width: 230
+                },
+                items: [
+                    new Ext.form.DateField({
+                        fieldLabel: 'Data Inicial',
+                        name: 'DATA_INICIAL',
+                        id: 'filtro-di'
+                    }),
+                    new Ext.form.DateField({
+                        fieldLabel: 'Data Final',
+                        name: 'DATA_FINAL',
+                        id: 'filtro-df'
+                    })
+                ],
+                buttons: [{
+                    text: 'Buscar',
+                    handler: function() {
+                        gerarRelatorio();
+                    }
+                },{
+                    text: 'Cancelar',
+                    handler: function() {
+                        document.location.href = '../index.html';
+                    }
+                }]
+            });
+            simple.render('filtro');
+
+            function gerarRelatorio() {
+                var di = Ext.getCmp('filtro-di').getValue();
+                var df = Ext.getCmp('filtro-df').getValue();
+                
+                var payload = {
+                    DATA_INICIAL: di ? di.getFullYear() + '-' + String(di.getMonth()+1).padStart(2, '0') + '-' + String(di.getDate()).padStart(2, '0') : '',
+                    DATA_FINAL: df ? df.getFullYear() + '-' + String(df.getMonth()+1).padStart(2, '0') + '-' + String(df.getDate()).padStart(2, '0') : ''
+                };
+
+                var container = document.getElementById('relatorio-tabela');
+                container.innerHTML = '<h3>Carregando relatório...</h3>';
+
+                fetch('/api/relatorios/resumo-mensal', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => res.json())
+                .then(data => {
+                    var html = '<table border="1" cellpadding="5" cellspacing="0" style="font-family: verdana; font-size: 11px; border-collapse: collapse; text-align: center;">';
+                    
+                    // Top header
+                    html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
+                    html += '<td rowspan="2">Data</td>';
+                    data.lojas.forEach(l => {
+                        html += '<td colspan="8">' + l.nome + '</td>';
+                    });
+                    html += '</tr>';
+
+                    // Sub header
+                    html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
+                    data.lojas.forEach(l => {
+                        html += '<td>Mov. Total</td><td>BB</td><td>BL</td><td>PL</td><td>CRIA</td><td>ACESS</td><td>COSTU</td><td>MODA PRAIA</td>';
+                    });
+                    html += '</tr>';
+
+                    var totaisLojas = {};
+                    data.lojas.forEach(l => {
+                        totaisLojas[l.nome] = {
+                            movimentoTotal: 0, bb: 0, bl: 0, plans: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0
+                        };
+                    });
+
+                    data.results.forEach(rec => {
+                        html += '<tr>';
+                        html += '<td>' + rec.data + '</td>';
+                        
+                        data.lojas.forEach(l => {
+                            var ljInfo = rec.lojas[l.nome] || {};
+                            html += '<td>' + (ljInfo.movimentoTotal ? Number(ljInfo.movimentoTotal).toFixed(2) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.qtdeBonesBordados || '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.qtdeBonesLisos || '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.planos ? Number(ljInfo.planos).toFixed(2) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.criacoes ? Number(ljInfo.criacoes).toFixed(2) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.acessorios ? Number(ljInfo.acessorios).toFixed(2) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.costuras ? Number(ljInfo.costuras).toFixed(2) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.modaPraia ? Number(ljInfo.modaPraia).toFixed(2) : '&nbsp;') + '</td>';
+
+                            totaisLojas[l.nome].movimentoTotal += (ljInfo.movimentoTotal || 0);
+                            totaisLojas[l.nome].bb += (ljInfo.qtdeBonesBordados || 0);
+                            totaisLojas[l.nome].bl += (ljInfo.qtdeBonesLisos || 0);
+                            totaisLojas[l.nome].plans += (ljInfo.planos || 0);
+                            totaisLojas[l.nome].criacoes += (ljInfo.criacoes || 0);
+                            totaisLojas[l.nome].acessorios += (ljInfo.acessorios || 0);
+                            totaisLojas[l.nome].costuras += (ljInfo.costuras || 0);
+                            totaisLojas[l.nome].modaPraia += (ljInfo.modaPraia || 0);
+                        });
+                        html += '</tr>';
+                    });
+
+                    // Totals row
+                    html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
+                    html += '<td>TOTAL</td>';
+                    data.lojas.forEach(l => {
+                        var tot = totaisLojas[l.nome];
+                        html += '<td>' + tot.movimentoTotal.toFixed(2) + '</td>';
+                        html += '<td>' + tot.bb + '</td>';
+                        html += '<td>' + tot.bl + '</td>';
+                        html += '<td>' + tot.plans.toFixed(2) + '</td>';
+                        html += '<td>' + tot.criacoes.toFixed(2) + '</td>';
+                        html += '<td>' + tot.acessorios.toFixed(2) + '</td>';
+                        html += '<td>' + tot.costuras.toFixed(2) + '</td>';
+                        html += '<td>' + tot.modaPraia.toFixed(2) + '</td>';
+                    });
+                    html += '</tr>';
+                    html += '</table>';
+                    
+                    container.innerHTML = html;
+                })
+                .catch(err => {
+                    container.innerHTML = '<h3>Erro ao carregar: ' + err + '</h3>';
+                });
+            }
+        });
+        </script>
+    </head>
+    <body>
+        <div id="filtro" style="padding: 20px"></div>
+        <div id="relatorio-tabela" style="padding: 20px; overflow-x: auto;"></div>
+    </body>
+</html>
