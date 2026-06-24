@@ -125,17 +125,26 @@ function filtrarProdutoPorCadastro(query, filtros) {
   return query;
 }
 
+let cacheMapeamentos = null;
+let cacheMapeamentosTime = 0;
+
 async function buscarEstoquesPorProdutos(produtoIds) {
   if (produtoIds.length === 0) return [];
 
-  const docs = [];
+  const promises = [];
   for (let i = 0; i < produtoIds.length; i += 30) {
     const chunk = produtoIds.slice(i, i + 30);
-    const snap = await db.collection("estoques")
-      .where("idProduto", "in", chunk)
-      .get();
-    docs.push(...snap.docs);
+    promises.push(
+      db.collection("estoques")
+        .where("idProduto", "in", chunk)
+        .get()
+    );
   }
+  const snapshots = await Promise.all(promises);
+  const docs = [];
+  snapshots.forEach(snap => {
+    docs.push(...snap.docs);
+  });
   return docs;
 }
 
@@ -143,23 +152,39 @@ async function buscarProdutosPorIds(produtoIds) {
   const ids = [...new Set(produtoIds.filter(Boolean))];
   if (ids.length === 0) return [];
 
-  const docs = [];
+  const promises = [];
   for (let i = 0; i < ids.length; i += 30) {
     const chunk = ids.slice(i, i + 30);
-    const snap = await db.collection("produto")
-      .where(admin.firestore.FieldPath.documentId(), "in", chunk)
-      .get();
-    docs.push(...snap.docs);
+    promises.push(
+      db.collection("produto")
+        .where(admin.firestore.FieldPath.documentId(), "in", chunk)
+        .get()
+    );
   }
+  const snapshots = await Promise.all(promises);
+  const docs = [];
+  snapshots.forEach(snap => {
+    docs.push(...snap.docs);
+  });
   return docs;
 }
 
 async function getMapeamentosRelatorios() {
-  const cats = await db.collection("categoria").get();
+  const agora = Date.now();
+  if (cacheMapeamentos && (agora - cacheMapeamentosTime < 300000)) { // 5 minutos de cache
+    return cacheMapeamentos;
+  }
+
+  // Carrega coleções estáticas em paralelo se o cache expirou
+  const [cats, forns, lojas] = await Promise.all([
+    db.collection("categoria").get(),
+    db.collection("fornecedor").get(),
+    db.collection("loja").orderBy("nome").get()
+  ]);
+
   const catMap = {};
   cats.forEach(d => { catMap[d.id] = d.data().nome; });
 
-  const forns = await db.collection("fornecedor").get();
   const fornMap = {};
   const fornOrdem = {};
   forns.forEach(d => {
@@ -167,7 +192,6 @@ async function getMapeamentosRelatorios() {
     fornOrdem[d.id] = d.data().ordem || 0;
   });
 
-  const lojas = await db.collection("loja").orderBy("nome").get();
   const lojasList = [];
   const lojaMap = {};
   lojas.forEach(d => {
@@ -175,7 +199,10 @@ async function getMapeamentosRelatorios() {
     lojaMap[d.id] = d.data().nome;
   });
 
-  return { catMap, fornMap, fornOrdem, lojasList, lojaMap };
+  cacheMapeamentos = { catMap, fornMap, fornOrdem, lojasList, lojaMap };
+  cacheMapeamentosTime = agora;
+
+  return cacheMapeamentos;
 }
 
 const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {

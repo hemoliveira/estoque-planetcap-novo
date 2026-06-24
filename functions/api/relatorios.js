@@ -94,7 +94,6 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
 router.post("/estoque-geral", async (req, res) => {
   try {
     const { CODIGO, DESCRICAO, CATEGORIA, CATEGORIA_ID, FORNECEDOR, FORNECEDOR_ID, ATIVO, PERIODO } = req.body;
-    const { catMap, fornMap, fornOrdem, lojasList } = await getMapeamentosRelatorios();
     const categoriaId = normalizeFiltroId(CATEGORIA_ID);
     const fornecedorId = normalizeFiltroId(FORNECEDOR_ID);
 
@@ -105,7 +104,13 @@ router.post("/estoque-geral", async (req, res) => {
       ativo: ATIVO ? ATIVO === "Sim" : true
     });
 
-    const prodSnap = await produtosQuery.get();
+    // Busca mapeamentos (com cache) e produtos em paralelo
+    const [mapeamentos, prodSnap] = await Promise.all([
+      getMapeamentosRelatorios(),
+      produtosQuery.get()
+    ]);
+    const { catMap, fornMap, fornOrdem, lojasList } = mapeamentos;
+
     let produtos = [];
     prodSnap.forEach(d => {
       const p = d.data();
@@ -132,17 +137,8 @@ router.post("/estoque-geral", async (req, res) => {
       });
     });
 
-    // Buscar estoque apenas dos produtos filtrados
-    const estoqueDocs = await buscarEstoquesPorProdutos(produtos.map(p => p.id));
-    const estoqueMap = {}; // { idProduto: { idLoja: quantidade } }
-    estoqueDocs.forEach(d => {
-      const e = d.data();
-      if (!estoqueMap[e.idProduto]) estoqueMap[e.idProduto] = {};
-      estoqueMap[e.idProduto][e.idLoja] = e.quantidade || 0;
-    });
-
-    // Calcular vendas no período (opcional)
-    const vendasPeriodoMap = {};
+    // Buscar estoque e vendas do período (opcional) de forma concorrente
+    const promises = [buscarEstoquesPorProdutos(produtos.map(p => p.id))];
     if (PERIODO) {
       const meses = parseInt(PERIODO) || 3;
       const dataF = new Date();
@@ -151,11 +147,26 @@ router.post("/estoque-geral", async (req, res) => {
       const dataIStr = dataI.toISOString().split('T')[0];
       const dataFStr = dataF.toISOString().split('T')[0];
 
-      const movsSnap = await db.collection("movimentacoes")
-        .where("data", ">=", dataIStr)
-        .where("data", "<=", dataFStr)
-        .get();
+      promises.push(
+        db.collection("movimentacoes")
+          .where("data", ">=", dataIStr)
+          .where("data", "<=", dataFStr)
+          .get()
+      );
+    }
 
+    const [estoqueDocs, movsSnap] = await Promise.all(promises);
+
+    const estoqueMap = {}; // { idProduto: { idLoja: quantidade } }
+    estoqueDocs.forEach(d => {
+      const e = d.data();
+      if (!estoqueMap[e.idProduto]) estoqueMap[e.idProduto] = {};
+      estoqueMap[e.idProduto][e.idLoja] = e.quantidade || 0;
+    });
+
+    // Calcular vendas no período se o snapshot existe
+    const vendasPeriodoMap = {};
+    if (PERIODO && movsSnap) {
       movsSnap.forEach(doc => {
         const m = doc.data();
         if (m.itens) {
