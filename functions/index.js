@@ -16,7 +16,7 @@ if (process.env.FUNCTIONS_EMULATOR) {
 admin.initializeApp();
 
 // Importação de Helpers e Módulos de Rotas (após inicialização do Firebase Admin)
-const { updateStock, setStockAbsolute } = require("./api/helpers");
+const { applyStockDeltas, applyStockAbsoluteValues } = require("./api/helpers");
 
 const categoriaRouter = require("./api/categoria");
 const fornecedorRouter = require("./api/fornecedor");
@@ -32,45 +32,35 @@ const relatoriosRouter = require("./api/relatorios");
 exports.onCreateEntrada = onDocumentCreated("entradas/{entradaId}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration || !data.itens) return;
-  for (const item of data.itens) {
-    await updateStock(data.idLoja, item.idProduto, item.quantidade);
-  }
+  await applyStockDeltas(data.itens.map(item => ({ idLoja: data.idLoja, idProduto: item.idProduto, delta: item.quantidade })));
 });
 
 // 2. ENTRADA_PRODUTO: onDelete
 exports.onDeleteEntrada = onDocumentDeleted("entradas/{entradaId}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration || !data.itens) return;
-  for (const item of data.itens) {
-    await updateStock(data.idLoja, item.idProduto, -item.quantidade);
-  }
+  await applyStockDeltas(data.itens.map(item => ({ idLoja: data.idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
 });
 
 // 3. DANIFICADO_PRODUTO: onCreate
 exports.onCreateDanificado = onDocumentCreated("danificados/{id}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration || !data.itens) return;
-  for (const item of data.itens) {
-    await updateStock(data.idLoja, item.idProduto, -item.quantidade);
-  }
+  await applyStockDeltas(data.itens.map(item => ({ idLoja: data.idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
 });
 
 // 4. DANIFICADO_PRODUTO: onDelete
 exports.onDeleteDanificado = onDocumentDeleted("danificados/{id}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration || !data.itens) return;
-  for (const item of data.itens) {
-    await updateStock(data.idLoja, item.idProduto, item.quantidade);
-  }
+  await applyStockDeltas(data.itens.map(item => ({ idLoja: data.idLoja, idProduto: item.idProduto, delta: item.quantidade })));
 });
 
 // 5. CONTAGEM_PRODUTO: onCreate
 exports.onCreateContagem = onDocumentCreated("contagens/{id}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration || !data.itens) return;
-  for (const item of data.itens) {
-    await setStockAbsolute(data.idLoja, item.idProduto, item.quantidade);
-  }
+  await applyStockAbsoluteValues(data.itens.map(item => ({ idLoja: data.idLoja, idProduto: item.idProduto, quantidade: item.quantidade })));
 });
 
 // 6. CONTAGEM_PRODUTO: onDelete (Opcional, apenas remove histórico)
@@ -82,62 +72,54 @@ exports.onDeleteContagem = onDocumentDeleted("contagens/{id}", async (event) => 
 exports.onCreateMovimento = onDocumentCreated("movimentacoes/{id}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration || !data.itens) return;
-  for (const item of data.itens) {
-    await updateStock(data.idLoja, item.idProduto, -item.quantidade);
-  }
+  await applyStockDeltas(data.itens.map(item => ({ idLoja: data.idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
 });
 
 // 8. MOVIMENTO_PRODUTO: onDelete
 exports.onDeleteMovimento = onDocumentDeleted("movimentacoes/{id}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration || !data.itens) return;
-  for (const item of data.itens) {
-    await updateStock(data.idLoja, item.idProduto, item.quantidade);
-  }
+  await applyStockDeltas(data.itens.map(item => ({ idLoja: data.idLoja, idProduto: item.idProduto, delta: item.quantidade })));
 });
 
 // 9. TRANSFERENCIA_PRODUTO: onCreate
 exports.onCreateTransferencia = onDocumentCreated("transferencias/{id}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration || !data.itens) return;
-  for (const item of data.itens) {
-    // Sai da origem
-    await updateStock(data.idLojaOrigem, item.idProduto, -item.quantidade);
-    // Entra no destino
-    await updateStock(data.idLojaDestino, item.idProduto, item.quantidade);
-  }
+  await applyStockDeltas(data.itens.flatMap(item => ([
+    { idLoja: data.idLojaOrigem, idProduto: item.idProduto, delta: -item.quantidade },
+    { idLoja: data.idLojaDestino, idProduto: item.idProduto, delta: item.quantidade }
+  ])));
 });
 
 // 10. TRANSFERENCIA_PRODUTO: onDelete
 exports.onDeleteTransferencia = onDocumentDeleted("transferencias/{id}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration || !data.itens) return;
-  for (const item of data.itens) {
-    // Devolve para a origem
-    await updateStock(data.idLojaOrigem, item.idProduto, item.quantidade);
-    // Remove do destino
-    await updateStock(data.idLojaDestino, item.idProduto, -item.quantidade);
-  }
+  await applyStockDeltas(data.itens.flatMap(item => ([
+    { idLoja: data.idLojaOrigem, idProduto: item.idProduto, delta: item.quantidade },
+    { idLoja: data.idLojaDestino, idProduto: item.idProduto, delta: -item.quantidade }
+  ])));
 });
 
 // 11. TROCA: onCreate
 exports.onCreateTroca = onDocumentCreated("trocas/{id}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration) return;
-  // Entra produto devolvido
-  await updateStock(data.idLoja, data.idProdutoEntrada, data.quantidadeEntrada);
-  // Sai produto novo
-  await updateStock(data.idLoja, data.idProdutoSaida, -data.quantidadeSaida);
+  await applyStockDeltas([
+    { idLoja: data.idLoja, idProduto: data.idProdutoEntrada, delta: data.quantidadeEntrada },
+    { idLoja: data.idLoja, idProduto: data.idProdutoSaida, delta: -data.quantidadeSaida }
+  ]);
 });
 
 // 12. TROCA: onDelete
 exports.onDeleteTroca = onDocumentDeleted("trocas/{id}", async (event) => {
   const data = event.data.data();
   if (!data || data.isMigration) return;
-  // Devolve estoque do produto retirado
-  await updateStock(data.idLoja, data.idProdutoSaida, data.quantidadeSaida);
-  // Retira estoque do produto devolvido
-  await updateStock(data.idLoja, data.idProdutoEntrada, -data.quantidadeEntrada);
+  await applyStockDeltas([
+    { idLoja: data.idLoja, idProduto: data.idProdutoSaida, delta: data.quantidadeSaida },
+    { idLoja: data.idLoja, idProduto: data.idProdutoEntrada, delta: -data.quantidadeEntrada }
+  ]);
 });
 
 // 13. TROCA: onUpdate
@@ -146,13 +128,12 @@ exports.onUpdateTroca = onDocumentUpdated("trocas/{id}", async (event) => {
   const newData = event.data.after.data();
   if (!oldData || oldData.isMigration || !newData || newData.isMigration) return;
 
-  // Reverte antigo
-  await updateStock(oldData.idLoja, oldData.idProdutoEntrada, -oldData.quantidadeEntrada);
-  await updateStock(oldData.idLoja, oldData.idProdutoSaida, oldData.quantidadeSaida);
-
-  // Aplica novo
-  await updateStock(newData.idLoja, newData.idProdutoEntrada, newData.quantidadeEntrada);
-  await updateStock(newData.idLoja, newData.idProdutoSaida, -newData.quantidadeSaida);
+  await applyStockDeltas([
+    { idLoja: oldData.idLoja, idProduto: oldData.idProdutoEntrada, delta: -oldData.quantidadeEntrada },
+    { idLoja: oldData.idLoja, idProduto: oldData.idProdutoSaida, delta: oldData.quantidadeSaida },
+    { idLoja: newData.idLoja, idProduto: newData.idProdutoEntrada, delta: newData.quantidadeEntrada },
+    { idLoja: newData.idLoja, idProduto: newData.idProdutoSaida, delta: -newData.quantidadeSaida }
+  ]);
 });
 
 // --- API Express para endpoints backend do ExtJS ---

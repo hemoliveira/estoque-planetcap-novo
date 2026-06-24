@@ -69,6 +69,54 @@ async function setStockAbsolute(idLoja, idProduto, absoluteValue) {
   });
 }
 
+async function runInChunks(items, worker, chunkSize = 25) {
+  for (let i = 0; i < items.length; i += chunkSize) {
+    await Promise.all(items.slice(i, i + chunkSize).map(worker));
+  }
+}
+
+function stockKey(idLoja, idProduto) {
+  return `${idLoja}::${idProduto}`;
+}
+
+async function applyStockDeltas(updates) {
+  const grouped = new Map();
+  updates.forEach(update => {
+    if (!update || !update.idLoja || !update.idProduto) return;
+    const delta = Number(update.delta) || 0;
+    if (delta === 0) return;
+
+    const key = stockKey(update.idLoja, update.idProduto);
+    const current = grouped.get(key) || {
+      idLoja: update.idLoja,
+      idProduto: update.idProduto,
+      delta: 0
+    };
+    current.delta += delta;
+    grouped.set(key, current);
+  });
+
+  await runInChunks([...grouped.values()], update => (
+    updateStock(update.idLoja, update.idProduto, update.delta)
+  ));
+}
+
+async function applyStockAbsoluteValues(updates) {
+  const grouped = new Map();
+  updates.forEach(update => {
+    if (!update || !update.idLoja || !update.idProduto) return;
+    grouped.set(stockKey(update.idLoja, update.idProduto), {
+      idLoja: update.idLoja,
+      idProduto: update.idProduto,
+      quantidade: Number(update.quantidade) || 0
+    });
+  });
+
+  await runInChunks([...grouped.values()], update => (
+    setStockAbsolute(update.idLoja, update.idProduto, update.quantidade)
+  ));
+}
+
 const floatVal = (val) => {
   if (!val) return 0;
   return Number(String(val).replace(/\./g, "").replace(",", "."));
@@ -342,6 +390,8 @@ module.exports = {
   stockDocId,
   updateStock,
   setStockAbsolute,
+  applyStockDeltas,
+  applyStockAbsoluteValues,
   floatVal,
   normalizeFiltroId,
   textoContem,

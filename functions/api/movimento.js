@@ -7,8 +7,8 @@ const {
   aplicarFiltroLojasPermitidas,
   getMapeamentosRelatorios,
   floatVal, 
-  updateStock, 
-  setStockAbsolute, 
+  applyStockDeltas,
+  applyStockAbsoluteValues,
   buscarProdutosPorIds, 
   handleCollectionList 
 } = require("./helpers");
@@ -186,16 +186,10 @@ router.post("/movimentacoes/editar", async (req, res) => {
     if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
     const itens = itemVal.items;
     
-    // Reverter estoque antigo
-    if (oldData.itens) {
-      for (const item of oldData.itens) {
-        await updateStock(oldData.idLoja, item.idProduto, item.quantidade);
-      }
-    }
-    // Deduzir estoque novo
-    for (const item of itens) {
-      await updateStock(idLoja, item.idProduto, -item.quantidade);
-    }
+    await applyStockDeltas([
+      ...(oldData.itens || []).map(item => ({ idLoja: oldData.idLoja, idProduto: item.idProduto, delta: item.quantidade })),
+      ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
+    ]);
     
     await docRef.update({
       data: formattedDate,
@@ -502,16 +496,10 @@ router.post("/danificados/editar", async (req, res) => {
     if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
     const itens = itemVal.items;
     
-    // Reverter estoque antigo (adicionar de volta)
-    if (oldData.itens) {
-      for (const item of oldData.itens) {
-        await updateStock(oldData.idLoja, item.idProduto, item.quantidade);
-      }
-    }
-    // Deduzir novo
-    for (const item of itens) {
-      await updateStock(idLoja, item.idProduto, -item.quantidade);
-    }
+    await applyStockDeltas([
+      ...(oldData.itens || []).map(item => ({ idLoja: oldData.idLoja, idProduto: item.idProduto, delta: item.quantidade })),
+      ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
+    ]);
     
     await docRef.update({
       data: formattedDate,
@@ -607,16 +595,10 @@ router.post("/entradas/editar", async (req, res) => {
     if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
     const itens = itemVal.items;
     
-    // Reverter estoque antigo (remover)
-    if (oldData.itens) {
-      for (const item of oldData.itens) {
-        await updateStock(oldData.idLoja, item.idProduto, -item.quantidade);
-      }
-    }
-    // Adicionar novo
-    for (const item of itens) {
-      await updateStock(idLoja, item.idProduto, item.quantidade);
-    }
+    await applyStockDeltas([
+      ...(oldData.itens || []).map(item => ({ idLoja: oldData.idLoja, idProduto: item.idProduto, delta: -item.quantidade })),
+      ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: item.quantidade }))
+    ]);
     
     await docRef.update({
       data: formattedDate,
@@ -733,18 +715,16 @@ router.post("/transferencias/editar", async (req, res) => {
     if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
     const itens = itemVal.items;
     
-    // Reverter estoque antigo (adicionar à origem antiga, remover do destino antigo)
-    if (oldData.itens) {
-      for (const item of oldData.itens) {
-        await updateStock(oldData.idLojaOrigem, item.idProduto, item.quantidade);
-        await updateStock(oldData.idLojaDestino, item.idProduto, -item.quantidade);
-      }
-    }
-    // Aplicar novo estoque (remover da origem, adicionar ao destino)
-    for (const item of itens) {
-      await updateStock(idLojaOrigem, item.idProduto, -item.quantidade);
-      await updateStock(idLojaDestino, item.idProduto, item.quantidade);
-    }
+    await applyStockDeltas([
+      ...(oldData.itens || []).flatMap(item => ([
+        { idLoja: oldData.idLojaOrigem, idProduto: item.idProduto, delta: item.quantidade },
+        { idLoja: oldData.idLojaDestino, idProduto: item.idProduto, delta: -item.quantidade }
+      ])),
+      ...itens.flatMap(item => ([
+        { idLoja: idLojaOrigem, idProduto: item.idProduto, delta: -item.quantidade },
+        { idLoja: idLojaDestino, idProduto: item.idProduto, delta: item.quantidade }
+      ]))
+    ]);
     
     await docRef.update({
       data: formattedDate,
@@ -840,9 +820,7 @@ router.post("/contagens/editar", async (req, res) => {
     if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
     const itens = itemVal.items;
     
-    for (const item of itens) {
-      await setStockAbsolute(idLoja, item.idProduto, item.quantidade);
-    }
+    await applyStockAbsoluteValues(itens.map(item => ({ idLoja, idProduto: item.idProduto, quantidade: item.quantidade })));
     
     await docRef.update({
       data: formattedDate,
