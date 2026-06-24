@@ -10,6 +10,11 @@ const {
   buscarProdutosPorIds, 
   handleCollectionList 
 } = require("./helpers");
+const {
+  validateAndFormatDate,
+  validateStoreByName,
+  validateProductsAndQuantities
+} = require("./validation");
 
 // 1. MOVIMENTAÇÕES
 router.get("/movimentacoes", async (req, res) => {
@@ -99,33 +104,20 @@ router.post("/movimentacoes/nova", async (req, res) => {
   try {
     const { DATA, LOJA, MOVIMENTO_TOTAL, PLANOS, CRIACOES, ACESSORIOS, COSTURAS, MODA_PRAIA, VISA_CREDITO, VISA_DEBITO, MASTER_CREDITO, MASTER_DEBITO, AMEX_CREDITO, HIPERCARD_CREDITO, DEPOSITO_DINHEIRO, DEPOSITO_CHEQUE, QTDE_BONES_BORDADOS, QTDE_BONES_LISOS, DESPESAS, OBSERVACOES, codigo, quantidade, username } = req.body;
     
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
-    
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
     
     const dupCheck = await db.collection("movimentacoes").where("idLoja", "==", idLoja).where("data", "==", formattedDate).limit(1).get();
     if (!dupCheck.empty) return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     const docRef = await db.collection("movimentacoes").add({
       data: formattedDate,
@@ -167,35 +159,22 @@ router.post("/movimentacoes/editar", async (req, res) => {
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Registro não encontrado" } });
     const oldData = oldSnap.data();
     
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
-    
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
     
     const dupCheck = await db.collection("movimentacoes").where("idLoja", "==", idLoja).where("data", "==", formattedDate).get();
     let duplicado = false;
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     // Reverter estoque antigo
     if (oldData.itens) {
@@ -254,7 +233,6 @@ router.get("/trocas", async (req, res) => {
     const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
     
-    // Busca as lojas e dados de usuário em paralelo
     const promises = [db.collection("loja").get()];
     if (username) {
       promises.push(db.collection("usuario").where("username", "==", username).limit(1).get());
@@ -285,7 +263,6 @@ router.get("/trocas", async (req, res) => {
       .limit(200)
       .get();
 
-    // Coleta apenas os IDs de produtos realmente presentes nos resultados
     const produtoIds = [];
     snapshot.forEach(doc => {
       const d = doc.data();
@@ -296,7 +273,6 @@ router.get("/trocas", async (req, res) => {
       if (d.idProdutoSaida) produtoIds.push(d.idProdutoSaida);
     });
 
-    // Busca apenas os produtos necessários do lote de resultados
     const prodMap = {};
     if (produtoIds.length > 0) {
       const prodDocs = await buscarProdutosPorIds(produtoIds);
@@ -335,9 +311,11 @@ router.get("/trocas/:id", async (req, res) => {
     if (!doc.exists) return res.status(404).send("Não encontrado");
     const d = doc.data();
     
-    const lojaDoc = await db.collection("loja").doc(d.idLoja).get();
-    const prodEntradaDoc = await db.collection("produto").doc(d.idProdutoEntrada).get();
-    const prodSaidaDoc = await db.collection("produto").doc(d.idProdutoSaida).get();
+    const [lojaDoc, prodEntradaDoc, prodSaidaDoc] = await Promise.all([
+      db.collection("loja").doc(d.idLoja).get(),
+      db.collection("produto").doc(d.idProdutoEntrada).get(),
+      db.collection("produto").doc(d.idProdutoSaida).get()
+    ]);
     
     res.json({
       id: doc.id,
@@ -354,22 +332,21 @@ router.get("/trocas/:id", async (req, res) => {
 router.post("/trocas/nova", async (req, res) => {
   try {
     const { DATA, LOJA, CODIGO_ORIGEM, QTDE_ORIGEM, CODIGO_DESTINO, QTDE_DESTINO, username } = req.body;
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
     
-    const peSnap = await db.collection("produto").where("codigo", "==", String(CODIGO_ORIGEM).toUpperCase().trim()).limit(1).get();
-    const psSnap = await db.collection("produto").where("codigo", "==", String(CODIGO_DESTINO).toUpperCase().trim()).limit(1).get();
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
+    
+    const [peSnap, psSnap] = await Promise.all([
+      db.collection("produto").where("codigo", "==", String(CODIGO_ORIGEM).toUpperCase().trim()).limit(1).get(),
+      db.collection("produto").where("codigo", "==", String(CODIGO_DESTINO).toUpperCase().trim()).limit(1).get()
+    ]);
     if (peSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + CODIGO_ORIGEM } });
     if (psSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + CODIGO_DESTINO } });
-    
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
     
     const docRef = await db.collection("trocas").add({
       data: formattedDate,
@@ -394,22 +371,20 @@ router.post("/trocas/editar", async (req, res) => {
     const oldSnap = await docRef.get();
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Troca não encontrada" } });
     
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
     
-    const peSnap = await db.collection("produto").where("codigo", "==", String(CODIGO_ORIGEM).toUpperCase().trim()).limit(1).get();
-    const psSnap = await db.collection("produto").where("codigo", "==", String(CODIGO_DESTINO).toUpperCase().trim()).limit(1).get();
+    const [peSnap, psSnap] = await Promise.all([
+      db.collection("produto").where("codigo", "==", String(CODIGO_ORIGEM).toUpperCase().trim()).limit(1).get(),
+      db.collection("produto").where("codigo", "==", String(CODIGO_DESTINO).toUpperCase().trim()).limit(1).get()
+    ]);
     if (peSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + CODIGO_ORIGEM } });
     if (psSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + CODIGO_DESTINO } });
-    
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
     
     await docRef.update({
       data: formattedDate,
@@ -454,33 +429,21 @@ router.get("/danificados/:id", async (req, res) => {
 router.post("/danificados/nova", async (req, res) => {
   try {
     const { DATA, LOJA, codigo, quantidade, username } = req.body;
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
     
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
     
     const dupCheck = await db.collection("danificados").where("idLoja", "==", idLoja).where("data", "==", formattedDate).limit(1).get();
     if (!dupCheck.empty) return res.json({ success: false, errors: { reason: "Já existe um registro para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     const docRef = await db.collection("danificados").add({
       data: formattedDate,
@@ -503,35 +466,22 @@ router.post("/danificados/editar", async (req, res) => {
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Registro não encontrado" } });
     const oldData = oldSnap.data();
     
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
-    
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
     
     const dupCheck = await db.collection("danificados").where("idLoja", "==", idLoja).where("data", "==", formattedDate).get();
     let duplicado = false;
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe um registro para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     // Reverter estoque antigo (adicionar de volta)
     if (oldData.itens) {
@@ -584,33 +534,21 @@ router.get("/entradas/:id", async (req, res) => {
 router.post("/entradas/nova", async (req, res) => {
   try {
     const { DATA, LOJA, codigo, quantidade, username } = req.body;
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
     
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
     
     const dupCheck = await db.collection("entradas").where("idLoja", "==", idLoja).where("data", "==", formattedDate).limit(1).get();
     if (!dupCheck.empty) return res.json({ success: false, errors: { reason: "Já existe uma Entrada para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     const docRef = await db.collection("entradas").add({
       data: formattedDate,
@@ -633,35 +571,22 @@ router.post("/entradas/editar", async (req, res) => {
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Entrada não encontrada" } });
     const oldData = oldSnap.data();
     
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
-    
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
     
     const dupCheck = await db.collection("entradas").where("idLoja", "==", idLoja).where("data", "==", formattedDate).get();
     let duplicado = false;
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe uma Entrada para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     // Reverter estoque antigo (remover)
     if (oldData.itens) {
@@ -704,8 +629,10 @@ router.get("/transferencias/:id", async (req, res) => {
     const doc = await db.collection("transferencias").doc(req.params.id).get();
     if (!doc.exists) return res.status(404).send("Não encontrado");
     const d = doc.data();
-    const lojaOrig = await db.collection("loja").doc(d.idLojaOrigem).get();
-    const lojaDest = await db.collection("loja").doc(d.idLojaDestino).get();
+    const [lojaOrig, lojaDest] = await Promise.all([
+      db.collection("loja").doc(d.idLojaOrigem).get(),
+      db.collection("loja").doc(d.idLojaDestino).get()
+    ]);
     res.json({
       id: doc.id,
       ...d,
@@ -720,36 +647,27 @@ router.get("/transferencias/:id", async (req, res) => {
 router.post("/transferencias/nova", async (req, res) => {
   try {
     const { DATA, LOJA_ORIGEM, LOJA_DESTINO, codigo, quantidade, username } = req.body;
-    const loSnap = await db.collection("loja").where("nome", "==", LOJA_ORIGEM).limit(1).get();
-    const ldSnap = await db.collection("loja").where("nome", "==", LOJA_DESTINO).limit(1).get();
-    if (loSnap.empty || ldSnap.empty) return res.json({ success: false, errors: { reason: "Loja origem ou destino inválida." } });
     
-    const idLojaOrigem = loSnap.docs[0].id;
-    const idLojaDestino = ldSnap.docs[0].id;
-    
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const [storeOrigVal, storeDestVal] = await Promise.all([
+      validateStoreByName(LOJA_ORIGEM),
+      validateStoreByName(LOJA_DESTINO)
+    ]);
+    if (!storeOrigVal.success || !storeDestVal.success) {
+      return res.json({ success: false, errors: { reason: "Loja origem ou destino inválida." } });
     }
+    const idLojaOrigem = storeOrigVal.id;
+    const idLojaDestino = storeDestVal.id;
     
     const dupCheck = await db.collection("transferencias").where("idLojaOrigem", "==", idLojaOrigem).where("idLojaDestino", "==", idLojaDestino).where("data", "==", formattedDate).limit(1).get();
     if (!dupCheck.empty) return res.json({ success: false, errors: { reason: "Já existe uma Transferência para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     const docRef = await db.collection("transferencias").add({
       data: formattedDate,
@@ -773,38 +691,28 @@ router.post("/transferencias/editar", async (req, res) => {
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Transferência não encontrada" } });
     const oldData = oldSnap.data();
     
-    const loSnap = await db.collection("loja").where("nome", "==", LOJA_ORIGEM).limit(1).get();
-    const ldSnap = await db.collection("loja").where("nome", "==", LOJA_DESTINO).limit(1).get();
-    if (loSnap.empty || ldSnap.empty) return res.json({ success: false, errors: { reason: "Loja origem ou destino inválida." } });
-    
-    const idLojaOrigem = loSnap.docs[0].id;
-    const idLojaDestino = ldSnap.docs[0].id;
-    
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const [storeOrigVal, storeDestVal] = await Promise.all([
+      validateStoreByName(LOJA_ORIGEM),
+      validateStoreByName(LOJA_DESTINO)
+    ]);
+    if (!storeOrigVal.success || !storeDestVal.success) {
+      return res.json({ success: false, errors: { reason: "Loja origem ou destino inválida." } });
     }
+    const idLojaOrigem = storeOrigVal.id;
+    const idLojaDestino = storeDestVal.id;
     
     const dupCheck = await db.collection("transferencias").where("idLojaOrigem", "==", idLojaOrigem).where("idLojaDestino", "==", idLojaDestino).where("data", "==", formattedDate).get();
     let duplicado = false;
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe uma Transferência para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     // Reverter estoque antigo (adicionar à origem antiga, remover do destino antigo)
     if (oldData.itens) {
@@ -860,33 +768,21 @@ router.get("/contagens/:id", async (req, res) => {
 router.post("/contagens/nova", async (req, res) => {
   try {
     const { DATA, LOJA, codigo, quantidade, username } = req.body;
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
     
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
     
     const dupCheck = await db.collection("contagens").where("idLoja", "==", idLoja).where("data", "==", formattedDate).limit(1).get();
     if (!dupCheck.empty) return res.json({ success: false, errors: { reason: "Já existe uma Contagem para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     const docRef = await db.collection("contagens").add({
       data: formattedDate,
@@ -908,35 +804,22 @@ router.post("/contagens/editar", async (req, res) => {
     const oldSnap = await docRef.get();
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Contagem não encontrada" } });
     
-    const lojaSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-    if (lojaSnap.empty) return res.json({ success: false, errors: { reason: "Loja inválida." } });
-    const idLoja = lojaSnap.docs[0].id;
-    
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
+
+    const storeVal = await validateStoreByName(LOJA);
+    if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
+    const idLoja = storeVal.id;
     
     const dupCheck = await db.collection("contagens").where("idLoja", "==", idLoja).where("data", "==", formattedDate).get();
     let duplicado = false;
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe uma Contagem para esta loja com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     for (const item of itens) {
       await setStockAbsolute(idLoja, item.idProduto, item.quantidade);
@@ -981,29 +864,16 @@ router.post("/previsoes/nova", async (req, res) => {
   try {
     const { DATA, codigo, quantidade, username } = req.body;
     
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
     
     const dupCheck = await db.collection("previsoes").where("data", "==", formattedDate).limit(1).get();
     if (!dupCheck.empty) return res.json({ success: false, errors: { reason: "Já existe uma Previsão com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     const docRef = await db.collection("previsoes").add({
       data: formattedDate,
@@ -1024,31 +894,18 @@ router.post("/previsoes/editar", async (req, res) => {
     const oldSnap = await docRef.get();
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Previsão não encontrada" } });
     
-    let formattedDate = DATA;
-    if (DATA.includes("/")) {
-      const parts = DATA.split("/");
-      formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-    } else if (DATA.includes("T")) {
-      formattedDate = DATA.split("T")[0];
-    }
+    const dateVal = validateAndFormatDate(DATA);
+    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
+    const formattedDate = dateVal.date;
     
     const dupCheck = await db.collection("previsoes").where("data", "==", formattedDate).get();
     let duplicado = false;
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe uma Previsão com esta data!" } });
     
-    const itens = [];
-    if (codigo) {
-      const cods = Array.isArray(codigo) ? codigo : [codigo];
-      const qts = Array.isArray(quantidade) ? quantidade : [quantidade];
-      for (let i = 0; i < cods.length; i++) {
-        const c = String(cods[i]).toUpperCase().trim();
-        if (!c) continue;
-        const prodSnap = await db.collection("produto").where("codigo", "==", c).limit(1).get();
-        if (prodSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto inexistente: " + c } });
-        itens.push({ idProduto: prodSnap.docs[0].id, codigo: c, quantidade: parseInt(qts[i]) || 0 });
-      }
-    }
+    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
+    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
+    const itens = itemVal.items;
     
     await docRef.update({
       data: formattedDate,
