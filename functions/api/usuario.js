@@ -115,7 +115,7 @@ router.post("/usuarios/editar", async (req, res) => {
   if (!id || !USERNAME || !PASSWORD) return res.json({ success: false, errors: { reason: "ID, Usuário e Senha são obrigatórios" } });
 
   try {
-    const exists = await db.collection("usuario").where("username", "==", USERNAME).get();
+    const exists = await db.collection("usuario").where("username", "==", USERNAME).limit(2).get();
     let duplicado = false;
     exists.forEach(doc => {
       if (doc.id !== id) duplicado = true;
@@ -161,14 +161,15 @@ router.get("/usuario/lojas", async (req, res) => {
     return res.json({ total: 0, results: [] });
   }
   try {
-    const userSnapshot = await db.collection("usuario").where("username", "==", username).limit(1).get();
+    const [userSnapshot, { lojasList }] = await Promise.all([
+      db.collection("usuario").where("username", "==", username).limit(1).get(),
+      getMapeamentosRelatorios()
+    ]);
     if (userSnapshot.empty) {
       return res.json({ total: 0, results: [] });
     }
     const userData = userSnapshot.docs[0].data();
     const isSpecial = userData.perfil === "ADMINISTRADOR" || userData.perfil === "SUPERVISOR";
-    
-    const { lojasList } = await getMapeamentosRelatorios();
     const lojasPermitidas = userData.lojas || [];
     const list = lojasList
       .filter(loja => isSpecial || lojasPermitidas.includes(loja.id))

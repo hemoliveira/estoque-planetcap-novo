@@ -315,16 +315,19 @@ const handleCollectionList = async (collectionName, req, res) => {
   try {
     const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
-    const { lojaMap } = await getMapeamentosRelatorios();
+
+    const promises = [getMapeamentosRelatorios()];
+    if (username) {
+      promises.push(db.collection("usuario").where("username", "==", username).limit(1).get());
+    }
+    const [mapeamentos, uSnap] = await Promise.all(promises);
+    const { lojaMap } = mapeamentos;
 
     let userLojas = null;
-    if (username) {
-      const uSnap = await db.collection("usuario").where("username", "==", username).limit(1).get();
-      if (!uSnap.empty) {
-        const uData = uSnap.docs[0].data();
-        if (uData.perfil !== "ADMINISTRADOR" && uData.perfil !== "SUPERVISOR") {
-          userLojas = uData.lojas || [];
-        }
+    if (username && uSnap && !uSnap.empty) {
+      const uData = uSnap.docs[0].data();
+      if (uData.perfil !== "ADMINISTRADOR" && uData.perfil !== "SUPERVISOR") {
+        userLojas = uData.lojas || [];
       }
     }
 

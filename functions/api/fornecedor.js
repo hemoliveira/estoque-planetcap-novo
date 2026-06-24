@@ -26,7 +26,7 @@ router.post("/novo", async (req, res) => {
   const { nome, ordem } = req.body;
   if (!nome || ordem === undefined) return res.json({ success: false, errors: { reason: "Nome e Ordem são obrigatórios" } });
   try {
-    const snapshot = await db.collection("fornecedor").where("nome", "==", nome.toUpperCase()).get();
+    const snapshot = await db.collection("fornecedor").where("nome", "==", nome.toUpperCase()).limit(1).get();
     if (!snapshot.empty) {
       return res.json({ success: false, errors: { reason: "Fornecedor já existe!" } });
     }
@@ -46,7 +46,7 @@ router.post("/editar", async (req, res) => {
   const { id, nome, ordem } = req.body;
   if (!id || !nome || ordem === undefined) return res.json({ success: false, errors: { reason: "ID, Nome e Ordem são obrigatórios" } });
   try {
-    const snapshot = await db.collection("fornecedor").where("nome", "==", nome.toUpperCase()).get();
+    const snapshot = await db.collection("fornecedor").where("nome", "==", nome.toUpperCase()).limit(2).get();
     let duplicado = false;
     snapshot.forEach(doc => {
       if (doc.id !== id) {

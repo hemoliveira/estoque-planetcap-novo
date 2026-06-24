@@ -325,8 +325,10 @@ router.post("/transferencias", async (req, res) => {
 router.post("/resumo-mensal", async (req, res) => {
   try {
     const { DATA_INICIAL, DATA_FINAL } = req.body;
-    const { lojasList } = await getMapeamentosRelatorios();
-    const financeiro = await obterResumoFinanceiro(DATA_INICIAL, DATA_FINAL);
+    const [{ lojasList }, financeiro] = await Promise.all([
+      getMapeamentosRelatorios(),
+      obterResumoFinanceiro(DATA_INICIAL, DATA_FINAL)
+    ]);
 
     // Listar datas ordenadas
     const datas = Object.keys(financeiro).sort();
@@ -402,8 +404,10 @@ router.post("/resumo-mensal-loja", async (req, res) => {
 router.post("/cartoes", async (req, res) => {
   try {
     const { DATA_INICIAL, DATA_FINAL } = req.body;
-    const { lojasList } = await getMapeamentosRelatorios();
-    const financeiro = await obterResumoFinanceiro(DATA_INICIAL, DATA_FINAL);
+    const [{ lojasList }, financeiro] = await Promise.all([
+      getMapeamentosRelatorios(),
+      obterResumoFinanceiro(DATA_INICIAL, DATA_FINAL)
+    ]);
 
     const datas = Object.keys(financeiro).sort();
     const results = [];

@@ -65,18 +65,17 @@ router.post("/novo", async (req, res) => {
   if (!CODIGO || !DESCRICAO) return res.json({ success: false, errors: { reason: "Código e Descrição são obrigatórios" } });
   
   try {
-    // Verificar se código já existe
-    const exists = await db.collection("produto").where("codigo", "==", CODIGO).limit(1).get();
+    const [exists, { catMap, fornMap }] = await Promise.all([
+      db.collection("produto").where("codigo", "==", CODIGO).limit(1).get(),
+      getMapeamentosRelatorios()
+    ]);
+
     if (!exists.empty) {
       return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
     }
 
-    // Buscar IDs reais a partir do nome
-    const catSnapshot = await db.collection("categoria").where("nome", "==", CATEGORIA).limit(1).get();
-    const fornSnapshot = await db.collection("fornecedor").where("nome", "==", FORNECEDOR).limit(1).get();
-
-    const idCategoria = !catSnapshot.empty ? catSnapshot.docs[0].id : "";
-    const idFornecedor = !fornSnapshot.empty ? fornSnapshot.docs[0].id : "";
+    const idCategoria = CATEGORIA ? (Object.keys(catMap).find(cid => catMap[cid] === CATEGORIA) || "") : "";
+    const idFornecedor = FORNECEDOR ? (Object.keys(fornMap).find(fid => fornMap[fid] === FORNECEDOR) || "") : "";
 
     const custo = Number(String(VALOR_CUSTO).replace(",", "."));
     const venda = Number(String(VALOR_VENDA).replace(",", "."));
@@ -103,7 +102,11 @@ router.post("/editar", async (req, res) => {
   if (!id || !CODIGO || !DESCRICAO) return res.json({ success: false, errors: { reason: "ID, Código e Descrição são obrigatórios" } });
   
   try {
-    const exists = await db.collection("produto").where("codigo", "==", CODIGO).get();
+    const [exists, { catMap, fornMap }] = await Promise.all([
+      db.collection("produto").where("codigo", "==", CODIGO).limit(2).get(),
+      getMapeamentosRelatorios()
+    ]);
+
     let duplicado = false;
     exists.forEach(doc => {
       if (doc.id !== id) duplicado = true;
@@ -113,11 +116,8 @@ router.post("/editar", async (req, res) => {
       return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
     }
 
-    const catSnapshot = await db.collection("categoria").where("nome", "==", CATEGORIA).limit(1).get();
-    const fornSnapshot = await db.collection("fornecedor").where("nome", "==", FORNECEDOR).limit(1).get();
-
-    const idCategoria = !catSnapshot.empty ? catSnapshot.docs[0].id : "";
-    const idFornecedor = !fornSnapshot.empty ? fornSnapshot.docs[0].id : "";
+    const idCategoria = CATEGORIA ? (Object.keys(catMap).find(cid => catMap[cid] === CATEGORIA) || "") : "";
+    const idFornecedor = FORNECEDOR ? (Object.keys(fornMap).find(fid => fornMap[fid] === FORNECEDOR) || "") : "";
 
     const custo = Number(String(VALOR_CUSTO).replace(",", "."));
     const venda = Number(String(VALOR_VENDA).replace(",", "."));
