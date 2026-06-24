@@ -112,6 +112,25 @@ function resolveLojaIdFilter(loja, lojaMap) {
   return lojaId && lojaMap[lojaId] ? lojaId : "";
 }
 
+function resolveLojaIdByNomeOuId(loja, lojaMap) {
+  const filtro = normalizeFiltroId(loja);
+  if (!filtro) return "";
+  if (lojaMap[filtro]) return filtro;
+
+  const filtroLower = filtro.toLowerCase();
+  return Object.keys(lojaMap).find(id => String(lojaMap[id] || "").toLowerCase() === filtroLower) || "";
+}
+
+function aplicarFiltroLojasPermitidas(query, fieldName, userLojas) {
+  if (!userLojas || userLojas.length === 0 || userLojas.length > 30) {
+    return { query, applied: false };
+  }
+  return {
+    query: query.where(fieldName, "in", userLojas),
+    applied: true
+  };
+}
+
 function filtrarProdutoPorCadastro(query, filtros) {
   if (filtros.categoriaId) {
     query = query.where("idCategoria", "==", filtros.categoriaId);
@@ -258,7 +277,11 @@ const handleCollectionList = async (collectionName, req, res) => {
       }
     }
 
-    const lojaIdFiltro = resolveLojaIdFilter(LOJA, lojaMap);
+    if (userLojas && userLojas.length === 0 && collectionName !== "previsoes") {
+      return res.json({ total: 0, results: [] });
+    }
+
+    const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
     const lojaFieldFiltro = lojaIdFiltro && collectionName !== "previsoes"
       ? (collectionName === "transferencias" ? "idLojaOrigem" : "idLoja")
       : "";
@@ -267,6 +290,13 @@ const handleCollectionList = async (collectionName, req, res) => {
       .where("data", "<=", dataFStr);
     if (lojaFieldFiltro) {
       query = query.where(lojaFieldFiltro, "==", lojaIdFiltro);
+    } else if (collectionName !== "previsoes" && userLojas) {
+      const lojaField = collectionName === "transferencias" ? "idLojaOrigem" : "idLoja";
+      const filtroLojas = aplicarFiltroLojasPermitidas(query, lojaField, userLojas);
+      query = filtroLojas.query;
+      if (filtroLojas.applied) {
+        userLojas = null;
+      }
     }
 
     const snapshot = await query
@@ -316,6 +346,8 @@ module.exports = {
   parseDateFilter,
   resolveDateRange,
   resolveLojaIdFilter,
+  resolveLojaIdByNomeOuId,
+  aplicarFiltroLojasPermitidas,
   filtrarProdutoPorCadastro,
   buscarEstoquesPorProdutos,
   buscarProdutosPorIds,

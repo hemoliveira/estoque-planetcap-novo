@@ -1,24 +1,57 @@
 const express = require("express");
 const router = express.Router();
-const { db } = require("./helpers");
+const { db, textoContem } = require("./helpers");
 
 // Endpoints de Produtos
 router.get("/", async (req, res) => {
   try {
-    const snapshot = await db.collection("produto").get();
+    const { CODIGO, DESCRICAO, CATEGORIA, FORNECEDOR, ATIVO } = req.query;
     
     // Obter categorias e fornecedores para mapear o nome amigável no Grid
-    const catsSnapshot = await db.collection("categoria").get();
+    const [catsSnapshot, fornsSnapshot] = await Promise.all([
+      db.collection("categoria").get(),
+      db.collection("fornecedor").get()
+    ]);
     const catMap = {};
-    catsSnapshot.forEach(doc => { catMap[doc.id] = doc.data().nome; });
+    const catNomeToId = {};
+    catsSnapshot.forEach(doc => {
+      const nome = doc.data().nome || "";
+      catMap[doc.id] = nome;
+      catNomeToId[String(nome).toLowerCase()] = doc.id;
+    });
 
-    const fornsSnapshot = await db.collection("fornecedor").get();
     const fornMap = {};
-    fornsSnapshot.forEach(doc => { fornMap[doc.id] = doc.data().nome; });
+    const fornNomeToId = {};
+    fornsSnapshot.forEach(doc => {
+      const nome = doc.data().nome || "";
+      fornMap[doc.id] = nome;
+      fornNomeToId[String(nome).toLowerCase()] = doc.id;
+    });
+
+    const categoriaFiltro = CATEGORIA ? catNomeToId[String(CATEGORIA).toLowerCase()] : "";
+    const fornecedorFiltro = FORNECEDOR ? fornNomeToId[String(FORNECEDOR).toLowerCase()] : "";
+
+    let query = db.collection("produto");
+    if (categoriaFiltro) {
+      query = query.where("idCategoria", "==", categoriaFiltro);
+    }
+    if (fornecedorFiltro) {
+      query = query.where("idFornecedor", "==", fornecedorFiltro);
+    }
+    if (ATIVO) {
+      query = query.where("ativo", "==", ATIVO === "Sim");
+    }
+
+    const snapshot = await query.get();
 
     const list = [];
     snapshot.forEach(doc => {
       const d = doc.data();
+      if (!textoContem(d.codigo, CODIGO)) return;
+      if (!textoContem(d.descricao, DESCRICAO)) return;
+      if (CATEGORIA && !categoriaFiltro && catMap[d.idCategoria] !== CATEGORIA) return;
+      if (FORNECEDOR && !fornecedorFiltro && fornMap[d.idFornecedor] !== FORNECEDOR) return;
+
       list.push({
         ID: doc.id,
         CODIGO: d.codigo,

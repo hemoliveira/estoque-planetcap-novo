@@ -9,6 +9,7 @@ const {
   buscarEstoquesPorProdutos, 
   buscarProdutosPorIds, 
   resolveDateRange, 
+  resolveLojaIdByNomeOuId,
   obterResumoFinanceiro 
 } = require("./helpers");
 
@@ -19,19 +20,27 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
     const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = await getMapeamentosRelatorios();
     const categoriaId = normalizeFiltroId(CATEGORIA_ID);
     const fornecedorId = normalizeFiltroId(FORNECEDOR_ID);
+    const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
 
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
 
-    const snap = await db.collection(collectionName)
+    let query = db.collection(collectionName)
       .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
+      .where("data", "<=", dataFStr);
+
+    if (lojaIdFiltro) {
+      query = query.where("idLoja", "==", lojaIdFiltro);
+    }
+
+    const snap = await query
+      .orderBy("data", "desc")
       .get();
 
     const acumulado = {}; // { idProduto: { idLoja: quantidade } }
     snap.forEach(doc => {
       const d = doc.data();
       const lNome = lojaMap[d.idLoja] || "";
-      if (LOJA && LOJA !== "" && lNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
+      if (!lojaIdFiltro && LOJA && LOJA !== "" && lNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
 
       if (d.itens) {
         d.itens.forEach(it => {
@@ -226,12 +235,24 @@ router.post("/transferencias", async (req, res) => {
     const { catMap, fornMap, fornOrdem, lojaMap } = await getMapeamentosRelatorios();
     const categoriaId = normalizeFiltroId(CATEGORIA_ID);
     const fornecedorId = normalizeFiltroId(FORNECEDOR_ID);
+    const lojaOrigemIdFiltro = resolveLojaIdByNomeOuId(LOJA_ORIGEM, lojaMap);
+    const lojaDestinoIdFiltro = resolveLojaIdByNomeOuId(LOJA_DESTINO, lojaMap);
 
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
 
-    const snap = await db.collection("transferencias")
+    let query = db.collection("transferencias")
       .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
+      .where("data", "<=", dataFStr);
+
+    if (lojaOrigemIdFiltro) {
+      query = query.where("idLojaOrigem", "==", lojaOrigemIdFiltro);
+    }
+    if (lojaDestinoIdFiltro) {
+      query = query.where("idLojaDestino", "==", lojaDestinoIdFiltro);
+    }
+
+    const snap = await query
+      .orderBy("data", "asc")
       .get();
 
     // Busca apenas os produtos envolvidos nas transferências filtradas.
@@ -242,8 +263,8 @@ router.post("/transferencias", async (req, res) => {
       const lOrig = lojaMap[d.idLojaOrigem] || "";
       const lDest = lojaMap[d.idLojaDestino] || "";
 
-      if (LOJA_ORIGEM && LOJA_ORIGEM !== "" && lOrig.toLowerCase() !== LOJA_ORIGEM.toLowerCase() && d.idLojaOrigem !== LOJA_ORIGEM) continue;
-      if (LOJA_DESTINO && LOJA_DESTINO !== "" && lDest.toLowerCase() !== LOJA_DESTINO.toLowerCase() && d.idLojaDestino !== LOJA_DESTINO) continue;
+      if (!lojaOrigemIdFiltro && LOJA_ORIGEM && LOJA_ORIGEM !== "" && lOrig.toLowerCase() !== LOJA_ORIGEM.toLowerCase() && d.idLojaOrigem !== LOJA_ORIGEM) continue;
+      if (!lojaDestinoIdFiltro && LOJA_DESTINO && LOJA_DESTINO !== "" && lDest.toLowerCase() !== LOJA_DESTINO.toLowerCase() && d.idLojaDestino !== LOJA_DESTINO) continue;
 
       if (d.itens) {
         transferenciasFiltradas.push({ d, lOrig, lDest });

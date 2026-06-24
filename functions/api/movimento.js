@@ -3,7 +3,8 @@ const router = express.Router();
 const { 
   db, 
   resolveDateRange, 
-  resolveLojaIdFilter, 
+  resolveLojaIdByNomeOuId, 
+  aplicarFiltroLojasPermitidas,
   floatVal, 
   updateStock, 
   setStockAbsolute, 
@@ -36,12 +37,22 @@ router.get("/movimentacoes", async (req, res) => {
       }
     }
 
-    const lojaIdFiltro = resolveLojaIdFilter(LOJA, lojaMap);
+    if (userLojas && userLojas.length === 0) {
+      return res.json({ total: 0, results: [] });
+    }
+
+    const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
     let query = db.collection("movimentacoes")
       .where("data", ">=", dataIStr)
       .where("data", "<=", dataFStr);
     if (lojaIdFiltro) {
       query = query.where("idLoja", "==", lojaIdFiltro);
+    } else if (userLojas) {
+      const filtroLojas = aplicarFiltroLojasPermitidas(query, "idLoja", userLojas);
+      query = filtroLojas.query;
+      if (filtroLojas.applied) {
+        userLojas = null;
+      }
     }
 
     const snapshot = await query
@@ -250,12 +261,22 @@ router.get("/trocas", async (req, res) => {
       }
     }
 
-    const lojaIdFiltro = resolveLojaIdFilter(LOJA, lojaMap);
+    if (userLojas && userLojas.length === 0) {
+      return res.json({ total: 0, results: [] });
+    }
+
+    const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
     let query = db.collection("trocas")
       .where("data", ">=", dataIStr)
       .where("data", "<=", dataFStr);
     if (lojaIdFiltro) {
       query = query.where("idLoja", "==", lojaIdFiltro);
+    } else if (userLojas) {
+      const filtroLojas = aplicarFiltroLojasPermitidas(query, "idLoja", userLojas);
+      query = filtroLojas.query;
+      if (filtroLojas.applied) {
+        userLojas = null;
+      }
     }
 
     const snapshot = await query

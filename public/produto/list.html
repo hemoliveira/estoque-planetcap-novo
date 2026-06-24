@@ -92,26 +92,18 @@
             }
 
             function carregarProdutos(codigo = '', descricao = '', categoria = '', fornecedor = '', ativo = '') {
-                fetch('/api/produtos')
+                var queryParams = [];
+                if (codigo !== '') queryParams.push('CODIGO=' + encodeURIComponent(codigo));
+                if (descricao !== '') queryParams.push('DESCRICAO=' + encodeURIComponent(descricao));
+                if (categoria !== '') queryParams.push('CATEGORIA=' + encodeURIComponent(categoria));
+                if (fornecedor !== '') queryParams.push('FORNECEDOR=' + encodeURIComponent(fornecedor));
+                if (ativo !== '') queryParams.push('ATIVO=' + encodeURIComponent(ativo));
+
+                var url = '/api/produtos' + (queryParams.length ? '?' + queryParams.join('&') : '');
+                fetch(url)
                     .then(res => res.json())
                     .then(data => {
-                        let filtered = data.results;
-                        if (codigo !== '') {
-                            filtered = filtered.filter(item => item.CODIGO.toLowerCase().includes(codigo.toLowerCase()));
-                        }
-                        if (descricao !== '') {
-                            filtered = filtered.filter(item => item.DESCRICAO.toLowerCase().includes(descricao.toLowerCase()));
-                        }
-                        if (categoria !== '') {
-                            filtered = filtered.filter(item => item.CATEGORIA === categoria);
-                        }
-                        if (fornecedor !== '') {
-                            filtered = filtered.filter(item => item.FORNECEDOR === fornecedor);
-                        }
-                        if (ativo !== '') {
-                            filtered = filtered.filter(item => item.ATIVO === ativo);
-                        }
-                        store.loadData({ total: filtered.length, results: filtered });
+                        store.loadData(data);
                     })
                     .catch(err => {
                         Ext.Msg.alert('Erro', 'Falha ao carregar dados da API: ' + err);
