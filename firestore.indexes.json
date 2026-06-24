@@ -57,6 +57,31 @@
       ]
     },
     {
+      "collectionGroup": "transferencias",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLojaOrigem", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "transferencias",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLojaDestino", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "transferencias",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLojaOrigem", "order": "ASCENDING" },
+        { "fieldPath": "idLojaDestino", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "produto",
       "queryScope": "COLLECTION",
       "fields": [

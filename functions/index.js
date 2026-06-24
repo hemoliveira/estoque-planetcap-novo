@@ -2169,13 +2169,22 @@ app.post("/relatorios/transferencias", async (req, res) => {
     const { catMap, fornMap, fornOrdem, lojaMap } = await getMapeamentosRelatorios();
     const categoriaId = normalizeFiltroId(CATEGORIA_ID);
     const fornecedorId = normalizeFiltroId(FORNECEDOR_ID);
+    const lojaOrigemIdFiltro = resolveLojaIdFilter(LOJA_ORIGEM, lojaMap);
+    const lojaDestinoIdFiltro = resolveLojaIdFilter(LOJA_DESTINO, lojaMap);
 
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
 
-    const snap = await db.collection("transferencias")
+    let query = db.collection("transferencias")
       .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
-      .get();
+      .where("data", "<=", dataFStr);
+    if (lojaOrigemIdFiltro) {
+      query = query.where("idLojaOrigem", "==", lojaOrigemIdFiltro);
+    }
+    if (lojaDestinoIdFiltro) {
+      query = query.where("idLojaDestino", "==", lojaDestinoIdFiltro);
+    }
+
+    const snap = await query.get();
 
     // Busca apenas os produtos envolvidos nas transferências filtradas.
     const transferenciasFiltradas = [];
@@ -2185,8 +2194,8 @@ app.post("/relatorios/transferencias", async (req, res) => {
       const lOrig = lojaMap[d.idLojaOrigem] || "";
       const lDest = lojaMap[d.idLojaDestino] || "";
 
-      if (LOJA_ORIGEM && LOJA_ORIGEM !== "" && lOrig.toLowerCase() !== LOJA_ORIGEM.toLowerCase() && d.idLojaOrigem !== LOJA_ORIGEM) continue;
-      if (LOJA_DESTINO && LOJA_DESTINO !== "" && lDest.toLowerCase() !== LOJA_DESTINO.toLowerCase() && d.idLojaDestino !== LOJA_DESTINO) continue;
+      if (!lojaOrigemIdFiltro && LOJA_ORIGEM && LOJA_ORIGEM !== "" && lOrig.toLowerCase() !== LOJA_ORIGEM.toLowerCase() && d.idLojaOrigem !== LOJA_ORIGEM) continue;
+      if (!lojaDestinoIdFiltro && LOJA_DESTINO && LOJA_DESTINO !== "" && lDest.toLowerCase() !== LOJA_DESTINO.toLowerCase() && d.idLojaDestino !== LOJA_DESTINO) continue;
 
       if (d.itens) {
         transferenciasFiltradas.push({ d, lOrig, lDest });
@@ -2313,7 +2322,7 @@ app.post("/relatorios/resumo-mensal-loja", async (req, res) => {
     
     let idLoja = LOJA;
     // Se LOJA for nome amigável, resolve
-    if (LOJA) {
+    if (LOJA && !lojaMap[LOJA]) {
       const lSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
       if (!lSnap.empty) idLoja = lSnap.docs[0].id;
     }
@@ -2389,7 +2398,7 @@ app.post("/relatorios/cartoes-loja", async (req, res) => {
     const { lojaMap } = await getMapeamentosRelatorios();
 
     let idLoja = LOJA;
-    if (LOJA) {
+    if (LOJA && !lojaMap[LOJA]) {
       const lSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
       if (!lSnap.empty) idLoja = lSnap.docs[0].id;
     }
