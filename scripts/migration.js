@@ -647,11 +647,12 @@ async function runMigration() {
   // 9. Mapeando Estoques Finais (importando diretamente a tabela ESTOQUE)
   console.log("Processando ESTOQUES FINAIS...");
   const ESTOQUES_docs = parsedData.ESTOQUE.map(row => ({
+    id: `${String(row[1])}_${String(row[2])}`,
     idLoja: String(row[1]),
     idProduto: String(row[2]),
     quantidade: Number(row[3]) || 0
   }));
-  await writeBatch("estoques", ESTOQUES_docs);
+  await writeBatch("estoques", ESTOQUES_docs, "id");
 
   console.log("Migração concluída com sucesso no Firestore!");
 }

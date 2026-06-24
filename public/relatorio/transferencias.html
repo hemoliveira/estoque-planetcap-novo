@@ -11,17 +11,21 @@
         
         <script type="text/javascript">
         Ext.onReady(function(){
+            var dataFinalPadrao = new Date();
+            var dataInicialPadrao = new Date();
+            dataInicialPadrao.setDate(dataInicialPadrao.getDate() - 30);
+
             var comboCategorias = new Ext.form.ComboBox({
                 store: new Ext.data.Store({
                     proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'NOME' }])
+                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
                 }),
                 typeAhead: true,
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Categoria',
                 displayField: 'NOME',
-                valueField: 'NOME',
+                valueField: 'ID',
                 name: 'CATEGORIA',
                 id: 'filtro-categoria',
                 mode: 'local',
@@ -32,14 +36,14 @@
             var comboFornecedores = new Ext.form.ComboBox({
                 store: new Ext.data.Store({
                     proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'NOME' }])
+                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
                 }),
                 typeAhead: true,
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Fornecedor',
                 displayField: 'NOME',
-                valueField: 'NOME',
+                valueField: 'ID',
                 name: 'FORNECEDOR',
                 id: 'filtro-fornecedor',
                 mode: 'local',
@@ -96,12 +100,14 @@
                     new Ext.form.DateField({
                         fieldLabel: 'Data Inicial',
                         name: 'DATA_INICIAL',
-                        id: 'filtro-di'
+                        id: 'filtro-di',
+                        value: dataInicialPadrao
                     }),
                     new Ext.form.DateField({
                         fieldLabel: 'Data Final',
                         name: 'DATA_FINAL',
-                        id: 'filtro-df'
+                        id: 'filtro-df',
+                        value: dataFinalPadrao
                     }),
                     comboOrigem, comboDestino, comboFornecedores, comboCategorias,
                     {
@@ -124,6 +130,7 @@
                 }]
             });
             simple.render('filtro');
+            gerarRelatorio();
 
             function gerarRelatorio() {
                 var di = Ext.getCmp('filtro-di').getValue();
@@ -134,8 +141,8 @@
                     DATA_FINAL: df ? df.getFullYear() + '-' + String(df.getMonth()+1).padStart(2, '0') + '-' + String(df.getDate()).padStart(2, '0') : '',
                     LOJA_ORIGEM: Ext.getCmp('filtro-origem').getValue(),
                     LOJA_DESTINO: Ext.getCmp('filtro-destino').getValue(),
-                    FORNECEDOR: Ext.getCmp('filtro-fornecedor').getValue(),
-                    CATEGORIA: Ext.getCmp('filtro-categoria').getValue(),
+                    FORNECEDOR_ID: Ext.getCmp('filtro-fornecedor').getValue(),
+                    CATEGORIA_ID: Ext.getCmp('filtro-categoria').getValue(),
                     CODIGO: Ext.getCmp('filtro-codigo').getValue()
                 };
 

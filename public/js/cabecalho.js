@@ -74,3 +74,21 @@ function formatInt(val) {
     if (val === undefined || val === null || isNaN(val)) return '0';
     return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(val);
 }
+
+function defaultDateRange30() {
+    var dataFinal = new Date();
+    var dataInicial = new Date();
+    dataInicial.setDate(dataInicial.getDate() - 30);
+    return {
+        dataInicial: dataInicial,
+        dataFinal: dataFinal
+    };
+}
+
+function defaultStartDate30() {
+    return defaultDateRange30().dataInicial;
+}
+
+function defaultEndDate30() {
+    return defaultDateRange30().dataFinal;
+}

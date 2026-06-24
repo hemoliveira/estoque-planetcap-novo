@@ -48,14 +48,16 @@
                         name: 'DATA_INICIAL',
                         id: 'filtro-di',
                         format: 'd/m/Y',
-                        allowBlank: false
+                        allowBlank: false,
+                        value: defaultStartDate30()
                     }),
                     new Ext.form.DateField({
                         fieldLabel: 'Data Final',
                         name: 'DATA_FINAL',
                         id: 'filtro-df',
                         format: 'd/m/Y',
-                        allowBlank: false
+                        allowBlank: false,
+                        value: defaultEndDate30()
                     }),
                     comboLojas
                 ],
