@@ -61,7 +61,7 @@
                 triggerAction: 'all',
                 fieldLabel: 'Loja Origem',
                 displayField: 'NOME',
-                valueField: 'NOME',
+                valueField: 'ID',
                 name: 'LOJA_ORIGEM',
                 id: 'filtro-origem',
                 mode: 'local',
@@ -79,7 +79,7 @@
                 triggerAction: 'all',
                 fieldLabel: 'Loja Destino',
                 displayField: 'NOME',
-                valueField: 'NOME',
+                valueField: 'ID',
                 name: 'LOJA_DESTINO',
                 id: 'filtro-destino',
                 mode: 'local',
@@ -133,12 +133,11 @@
             gerarRelatorio();
 
             function gerarRelatorio() {
-                var di = Ext.getCmp('filtro-di').getValue();
-                var df = Ext.getCmp('filtro-df').getValue();
+                var periodo = getDateRangePayload();
                 
                 var payload = {
-                    DATA_INICIAL: di ? di.getFullYear() + '-' + String(di.getMonth()+1).padStart(2, '0') + '-' + String(di.getDate()).padStart(2, '0') : '',
-                    DATA_FINAL: df ? df.getFullYear() + '-' + String(df.getMonth()+1).padStart(2, '0') + '-' + String(df.getDate()).padStart(2, '0') : '',
+                    DATA_INICIAL: periodo.DATA_INICIAL,
+                    DATA_FINAL: periodo.DATA_FINAL,
                     LOJA_ORIGEM: Ext.getCmp('filtro-origem').getValue(),
                     LOJA_DESTINO: Ext.getCmp('filtro-destino').getValue(),
                     FORNECEDOR_ID: Ext.getCmp('filtro-fornecedor').getValue(),

@@ -9,6 +9,54 @@
       ]
     },
     {
+      "collectionGroup": "movimentacoes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "trocas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "entradas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "danificados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "contagens",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "transferencias",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLojaOrigem", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "produto",
       "queryScope": "COLLECTION",
       "fields": [

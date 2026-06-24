@@ -101,19 +101,8 @@
                 buttons: [{
                     text: 'Buscar',
                     handler: function () {
-                        const di = Ext.getCmp('filtro-data-inicial').getValue();
-                        const df = Ext.getCmp('filtro-data-final').getValue();
-
-                        let diStr = "";
-                        let dfStr = "";
-                        if (di instanceof Date) {
-                            diStr = di.getFullYear() + "-" + String(di.getMonth() + 1).padStart(2, '0') + "-" + String(di.getDate()).padStart(2, '0');
-                        }
-                        if (df instanceof Date) {
-                            dfStr = df.getFullYear() + "-" + String(df.getMonth() + 1).padStart(2, '0') + "-" + String(df.getDate()).padStart(2, '0');
-                        }
-
-                        carregarAcessos(diStr, dfStr);
+                        const periodo = getDateRangePayload('filtro-data-inicial', 'filtro-data-final');
+                        carregarAcessos(periodo.DATA_INICIAL, periodo.DATA_FINAL);
                     }
                 }, {
                     text: 'Cancelar',
@@ -158,11 +147,8 @@
 
             grid.render();
             // Carrega com o período padrão dos últimos 30 dias.
-            const di = Ext.getCmp('filtro-data-inicial').getValue();
-            const df = Ext.getCmp('filtro-data-final').getValue();
-            const diStr = di.getFullYear() + "-" + String(di.getMonth() + 1).padStart(2, '0') + "-" + String(di.getDate()).padStart(2, '0');
-            const dfStr = df.getFullYear() + "-" + String(df.getMonth() + 1).padStart(2, '0') + "-" + String(df.getDate()).padStart(2, '0');
-            carregarAcessos(diStr, dfStr);
+            const periodo = getDateRangePayload('filtro-data-inicial', 'filtro-data-final');
+            carregarAcessos(periodo.DATA_INICIAL, periodo.DATA_FINAL);
         });
     </script>
 </head>

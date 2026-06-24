@@ -92,3 +92,27 @@ function defaultStartDate30() {
 function defaultEndDate30() {
     return defaultDateRange30().dataFinal;
 }
+
+function formatDateForApi(date) {
+    if (!(date instanceof Date)) return '';
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+
+function getDateRangePayload(startFieldId, endFieldId) {
+    var startCmp = Ext.getCmp(startFieldId || 'filtro-di');
+    var endCmp = Ext.getCmp(endFieldId || 'filtro-df');
+    return {
+        DATA_INICIAL: startCmp ? formatDateForApi(startCmp.getValue()) : '',
+        DATA_FINAL: endCmp ? formatDateForApi(endCmp.getValue()) : ''
+    };
+}
+
+function addDateRangeQueryParams(queryParams, startFieldId, endFieldId) {
+    var periodo = getDateRangePayload(startFieldId, endFieldId);
+    if (periodo.DATA_INICIAL) {
+        queryParams.push('DATA_INICIAL=' + encodeURIComponent(periodo.DATA_INICIAL));
+    }
+    if (periodo.DATA_FINAL) {
+        queryParams.push('DATA_FINAL=' + encodeURIComponent(periodo.DATA_FINAL));
+    }
+}

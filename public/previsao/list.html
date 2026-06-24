@@ -23,19 +23,9 @@
             });
 
             function carregarDados() {
-                var di = Ext.getCmp('filtro-di').getValue();
-                var df = Ext.getCmp('filtro-df').getValue();
-                
                 var queryParams = [];
                 queryParams.push('username=' + encodeURIComponent(usuario));
-                if(di) {
-                    var dateFormatted = di.getFullYear() + '-' + String(di.getMonth()+1).padStart(2, '0') + '-' + String(di.getDate()).padStart(2, '0');
-                    queryParams.push('DATA_INICIAL=' + dateFormatted);
-                }
-                if(df) {
-                    var dateFormatted = df.getFullYear() + '-' + String(df.getMonth()+1).padStart(2, '0') + '-' + String(df.getDate()).padStart(2, '0');
-                    queryParams.push('DATA_FINAL=' + dateFormatted);
-                }
+                addDateRangeQueryParams(queryParams);
 
                 fetch('/api/previsoes?' + queryParams.join('&'))
                     .then(res => res.json())

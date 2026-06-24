@@ -765,9 +765,15 @@ app.get("/movimentacoes", async (req, res) => {
       }
     }
 
-    const snapshot = await db.collection("movimentacoes")
+    const lojaIdFiltro = resolveLojaIdFilter(LOJA, lojaMap);
+    let query = db.collection("movimentacoes")
       .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
+      .where("data", "<=", dataFStr);
+    if (lojaIdFiltro) {
+      query = query.where("idLoja", "==", lojaIdFiltro);
+    }
+
+    const snapshot = await query
       .orderBy("data", "desc")
       .limit(200)
       .get();
@@ -777,7 +783,7 @@ app.get("/movimentacoes", async (req, res) => {
       const lojaNome = lojaMap[d.idLoja] || "";
       
       if (userLojas && !userLojas.includes(d.idLoja)) return;
-      if (LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
+      if (!lojaIdFiltro && LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
 
       list.push({
         ID: doc.id,
@@ -1000,9 +1006,15 @@ app.get("/trocas", async (req, res) => {
       }
     }
 
-    const snapshot = await db.collection("trocas")
+    const lojaIdFiltro = resolveLojaIdFilter(LOJA, lojaMap);
+    let query = db.collection("trocas")
       .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
+      .where("data", "<=", dataFStr);
+    if (lojaIdFiltro) {
+      query = query.where("idLoja", "==", lojaIdFiltro);
+    }
+
+    const snapshot = await query
       .orderBy("data", "desc")
       .limit(200)
       .get();
@@ -1011,7 +1023,7 @@ app.get("/trocas", async (req, res) => {
       const d = doc.data();
       const lojaNome = lojaMap[d.idLoja] || "";
       if (userLojas && !userLojas.includes(d.idLoja)) return;
-      if (LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
+      if (!lojaIdFiltro && LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
 
       list.push({
         ID: doc.id,
@@ -1158,9 +1170,18 @@ const handleCollectionList = async (collectionName, req, res) => {
       }
     }
 
-    const snapshot = await db.collection(collectionName)
+    const lojaIdFiltro = resolveLojaIdFilter(LOJA, lojaMap);
+    const lojaFieldFiltro = lojaIdFiltro && collectionName !== "previsoes"
+      ? (collectionName === "transferencias" ? "idLojaOrigem" : "idLoja")
+      : "";
+    let query = db.collection(collectionName)
       .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
+      .where("data", "<=", dataFStr);
+    if (lojaFieldFiltro) {
+      query = query.where(lojaFieldFiltro, "==", lojaIdFiltro);
+    }
+
+    const snapshot = await query
       .orderBy("data", "desc")
       .limit(200)
       .get();
@@ -1177,7 +1198,7 @@ const handleCollectionList = async (collectionName, req, res) => {
       if (d.idLoja && userLojas && !userLojas.includes(d.idLoja)) return;
       if (d.idLojaOrigem && userLojas && !userLojas.includes(d.idLojaOrigem)) return;
       
-      if (LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA && d.idLojaOrigem !== LOJA) return;
+      if (!lojaIdFiltro && LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA && d.idLojaOrigem !== LOJA) return;
 
       list.push({
         ID: doc.id,
@@ -1893,6 +1914,11 @@ function resolveDateRange(dataInicial, dataFinal) {
   };
 }
 
+function resolveLojaIdFilter(loja, lojaMap) {
+  const lojaId = normalizeFiltroId(loja);
+  return lojaId && lojaMap[lojaId] ? lojaId : "";
+}
+
 function filtrarProdutoPorCadastro(query, filtros) {
   if (filtros.categoriaId) {
     query = query.where("idCategoria", "==", filtros.categoriaId);
@@ -1914,6 +1940,21 @@ async function buscarEstoquesPorProdutos(produtoIds) {
     const chunk = produtoIds.slice(i, i + 30);
     const snap = await db.collection("estoques")
       .where("idProduto", "in", chunk)
+      .get();
+    docs.push(...snap.docs);
+  }
+  return docs;
+}
+
+async function buscarProdutosPorIds(produtoIds) {
+  const ids = [...new Set(produtoIds.filter(Boolean))];
+  if (ids.length === 0) return [];
+
+  const docs = [];
+  for (let i = 0; i < ids.length; i += 30) {
+    const chunk = ids.slice(i, i + 30);
+    const snap = await db.collection("produto")
+      .where(admin.firestore.FieldPath.documentId(), "in", chunk)
       .get();
     docs.push(...snap.docs);
   }
@@ -2033,19 +2074,24 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
     const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = await getMapeamentosRelatorios();
     const categoriaId = normalizeFiltroId(CATEGORIA_ID);
     const fornecedorId = normalizeFiltroId(FORNECEDOR_ID);
+    const lojaIdFiltro = resolveLojaIdFilter(LOJA, lojaMap);
 
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
 
-    const snap = await db.collection(collectionName)
+    let query = db.collection(collectionName)
       .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
-      .get();
+      .where("data", "<=", dataFStr);
+    if (lojaIdFiltro) {
+      query = query.where("idLoja", "==", lojaIdFiltro);
+    }
+
+    const snap = await query.get();
 
     const acumulado = {}; // { idProduto: { idLoja: quantidade } }
     snap.forEach(doc => {
       const d = doc.data();
       const lNome = lojaMap[d.idLoja] || "";
-      if (LOJA && LOJA !== "" && lNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
+      if (!lojaIdFiltro && LOJA && LOJA !== "" && lNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
 
       if (d.itens) {
         d.itens.forEach(it => {
@@ -2055,17 +2101,17 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
       }
     });
 
-    let produtosQuery = db.collection("produto");
-    produtosQuery = filtrarProdutoPorCadastro(produtosQuery, { categoriaId, fornecedorId });
-    const prodSnap = await produtosQuery.get();
+    const prodDocs = await buscarProdutosPorIds(Object.keys(acumulado));
     const results = [];
-    prodSnap.forEach(d => {
+    prodDocs.forEach(d => {
       const p = d.data();
       if (!acumulado[d.id]) return; // só produtos que tiveram movimentação no período
 
       const catNome = catMap[p.idCategoria] || "";
       const fornNome = fornMap[p.idFornecedor] || "";
 
+      if (categoriaId && p.idCategoria !== categoriaId) return;
+      if (fornecedorId && p.idFornecedor !== fornecedorId) return;
       if (!textoContem(p.codigo, CODIGO)) return;
       if (!fornecedorId && !textoContem(fornNome, FORNECEDOR)) return;
       if (!categoriaId && !textoContem(catNome, CATEGORIA)) return;
@@ -2131,16 +2177,9 @@ app.post("/relatorios/transferencias", async (req, res) => {
       .where("data", "<=", dataFStr)
       .get();
 
-    // Busca todos os produtos uma única vez em lote para evitar N+1 queries e timeouts (502 Bad Gateway)
-    let produtosQuery = db.collection("produto");
-    produtosQuery = filtrarProdutoPorCadastro(produtosQuery, { categoriaId, fornecedorId });
-    const prodSnap = await produtosQuery.get();
-    const prodMap = {};
-    prodSnap.forEach(d => {
-      prodMap[d.id] = d.data();
-    });
-
-    const list = [];
+    // Busca apenas os produtos envolvidos nas transferências filtradas.
+    const transferenciasFiltradas = [];
+    const produtoIds = [];
     for (const doc of snap.docs) {
       const d = doc.data();
       const lOrig = lojaMap[d.idLojaOrigem] || "";
@@ -2150,30 +2189,45 @@ app.post("/relatorios/transferencias", async (req, res) => {
       if (LOJA_DESTINO && LOJA_DESTINO !== "" && lDest.toLowerCase() !== LOJA_DESTINO.toLowerCase() && d.idLojaDestino !== LOJA_DESTINO) continue;
 
       if (d.itens) {
-        for (const it of d.itens) {
-          const p = prodMap[it.idProduto];
-          if (!p) continue;
+        transferenciasFiltradas.push({ d, lOrig, lDest });
+        d.itens.forEach(it => produtoIds.push(it.idProduto));
+      }
+    }
 
-          const catNome = catMap[p.idCategoria] || "";
-          const fornNome = fornMap[p.idFornecedor] || "";
+    const prodDocs = await buscarProdutosPorIds(produtoIds);
+    const prodMap = {};
+    prodDocs.forEach(d => {
+      prodMap[d.id] = d.data();
+    });
 
-          if (!textoContem(p.codigo, CODIGO)) continue;
-          if (!fornecedorId && !textoContem(fornNome, FORNECEDOR)) continue;
-          if (!categoriaId && !textoContem(catNome, CATEGORIA)) continue;
+    const list = [];
+    for (const transferencia of transferenciasFiltradas) {
+      const { d, lOrig, lDest } = transferencia;
+      for (const it of d.itens) {
+        const p = prodMap[it.idProduto];
+        if (!p) continue;
 
-          list.push({
-            data: d.data,
-            origem: lOrig,
-            destino: lDest,
-            codigo: p.codigo,
-            descricao: p.descricao,
-            quantidade: it.quantidade || 0,
-            custo: p.valorCusto || 0,
-            venda: p.valorVenda || 0,
-            fornecedor: fornNome,
-            ordemFornecedor: fornOrdem[p.idFornecedor] || 999
-          });
-        }
+        const catNome = catMap[p.idCategoria] || "";
+        const fornNome = fornMap[p.idFornecedor] || "";
+
+        if (categoriaId && p.idCategoria !== categoriaId) continue;
+        if (fornecedorId && p.idFornecedor !== fornecedorId) continue;
+        if (!textoContem(p.codigo, CODIGO)) continue;
+        if (!fornecedorId && !textoContem(fornNome, FORNECEDOR)) continue;
+        if (!categoriaId && !textoContem(catNome, CATEGORIA)) continue;
+
+        list.push({
+          data: d.data,
+          origem: lOrig,
+          destino: lDest,
+          codigo: p.codigo,
+          descricao: p.descricao,
+          quantidade: it.quantidade || 0,
+          custo: p.valorCusto || 0,
+          venda: p.valorVenda || 0,
+          fornecedor: fornNome,
+          ordemFornecedor: fornOrdem[p.idFornecedor] || 999
+        });
       }
     }
 
