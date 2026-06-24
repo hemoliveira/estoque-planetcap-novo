@@ -142,16 +142,16 @@
                     // Totais row
                     html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
                     html += '<td>TOTAL</td>';
-                    html += '<td>' + totMov.toFixed(2) + '</td>';
-                    html += '<td>' + totBB + '</td>';
-                    html += '<td>' + totBL + '</td>';
-                    html += '<td>' + totPl.toFixed(2) + '</td>';
-                    html += '<td>' + totCr.toFixed(2) + '</td>';
-                    html += '<td>' + totAc.toFixed(2) + '</td>';
-                    html += '<td>' + totCo.toFixed(2) + '</td>';
-                    html += '<td>' + totMp.toFixed(2) + '</td>';
-                    html += '<td>' + totDepD.toFixed(2) + '</td>';
-                    html += '<td>' + totDepC.toFixed(2) + '</td>';
+                    html += '<td>' + formatDecimal(totMov) + '</td>';
+                    html += '<td>' + formatInt(totBB) + '</td>';
+                    html += '<td>' + formatInt(totBL) + '</td>';
+                    html += '<td>' + formatDecimal(totPl) + '</td>';
+                    html += '<td>' + formatDecimal(totCr) + '</td>';
+                    html += '<td>' + formatDecimal(totAc) + '</td>';
+                    html += '<td>' + formatDecimal(totCo) + '</td>';
+                    html += '<td>' + formatDecimal(totMp) + '</td>';
+                    html += '<td>' + formatDecimal(totDepD) + '</td>';
+                    html += '<td>' + formatDecimal(totDepC) + '</td>';
                     html += '<td>&nbsp;</td>';
                     html += '</tr>';
                     html += '</table>';

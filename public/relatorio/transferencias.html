@@ -157,7 +157,7 @@
                     var totalQtd = 0;
                     data.results.forEach(rec => {
                         html += '<tr>';
-                        html += '<td>' + rec.data + '</td>';
+                        html += '<td>' + (rec.data ? rec.data.split('-').reverse().join('/') : '') + '</td>';
                         html += '<td>' + rec.origem + '</td>';
                         html += '<td>' + rec.destino + '</td>';
                         html += '<td>' + rec.codigo + '</td>';

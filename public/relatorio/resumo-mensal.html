@@ -97,7 +97,7 @@
 
                     data.results.forEach(rec => {
                         html += '<tr>';
-                        html += '<td>' + rec.data + '</td>';
+                        html += '<td>' + (rec.data ? rec.data.split('-').reverse().join('/') : '') + '</td>';
                         
                         data.lojas.forEach(l => {
                             var ljInfo = rec.lojas[l.nome] || {};
