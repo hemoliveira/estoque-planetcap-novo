@@ -151,7 +151,7 @@
                 .then(data => {
                     var html = '<table border="1" cellpadding="5" cellspacing="0" style="font-family: verdana; font-size: 11px; border-collapse: collapse;">';
                     html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
-                    html += '<td>Data</td><td>Origem</td><td>Destino</td><td>Código</td><td>Descrição</td><td>Quantidade</td><td>Custo</td><td>Venda</td>';
+                    html += '<td>Data</td><td>Origem</td><td>Destino</td><td>Código</td><td>Descrição</td><td>Quantidade</td><td class="col-custo">Custo</td><td class="col-venda">Venda</td>';
                     html += '</tr>';
 
                     var totalQtd = 0;
@@ -161,17 +161,17 @@
                         html += '<td>' + rec.origem + '</td>';
                         html += '<td>' + rec.destino + '</td>';
                         html += '<td>' + rec.codigo + '</td>';
-                        html += '<td>' + rec.descricao + '</td>';
-                        html += '<td>' + rec.quantidade + '</td>';
-                        html += '<td>' + Number(rec.custo).toFixed(2) + '</td>';
-                        html += '<td>' + Number(rec.venda).toFixed(2) + '</td>';
+                        html += '<td class="col-left">' + rec.descricao + '</td>';
+                        html += '<td>' + formatInt(rec.quantidade) + '</td>';
+                        html += '<td class="col-custo">' + formatDecimal(rec.custo) + '</td>';
+                        html += '<td class="col-venda">' + formatDecimal(rec.venda) + '</td>';
                         html += '</tr>';
                         totalQtd += rec.quantidade;
                     });
 
                     html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
-                    html += '<td colspan="5">TOTAL</td>';
-                    html += '<td>' + totalQtd + '</td>';
+                    html += '<td class="col-left" colspan="5">TOTAL</td>';
+                    html += '<td>' + formatInt(totalQtd) + '</td>';
                     html += '<td colspan="2">&nbsp;</td>';
                     html += '</tr>';
                     html += '</table>';
@@ -184,6 +184,20 @@
             }
         });
         </script>
+        
+        <style type="text/css">
+        #relatorio-tabela table td {
+            text-align: center;
+        }
+        #relatorio-tabela table td.col-left {
+            text-align: left;
+        }
+        #relatorio-tabela table td.col-custo,
+        #relatorio-tabela table td.col-venda {
+            width: 85px;
+            min-width: 85px;
+        }
+        </style>
     </head>
     <body>
         <div id="filtro" style="padding: 20px"></div>

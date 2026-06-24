@@ -90,12 +90,14 @@
                     new Ext.form.DateField({
                         fieldLabel: 'Data Inicial',
                         name: 'DATA_INICIAL',
-                        id: 'filtro-di'
+                        id: 'filtro-di',
+                        format: 'd/m/Y'
                     }),
                     new Ext.form.DateField({
                         fieldLabel: 'Data Final',
                         name: 'DATA_FINAL',
-                        id: 'filtro-df'
+                        id: 'filtro-df',
+                        format: 'd/m/Y'
                     }),
                     comboLojas, comboFornecedores, comboCategorias,
                     {
@@ -144,7 +146,7 @@
                 .then(data => {
                     var html = '<table border="1" cellpadding="5" cellspacing="0" style="font-family: verdana; font-size: 11px; border-collapse: collapse;">';
                     html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
-                    html += '<td>Código</td><td>Descrição</td><td>Custo</td><td>Venda</td>';
+                    html += '<td>Código</td><td>Descrição</td><td class="col-custo">Custo</td><td class="col-venda">Venda</td>';
                     data.lojas.forEach(l => {
                         html += '<td>' + l.nome + '</td>';
                     });
@@ -159,34 +161,34 @@
                     data.results.forEach(rec => {
                         if (rec.fornecedor !== currentForn) {
                             var colsCount = 5 + data.lojas.length;
-                            html += '<tr style="font-weight: bold; background-color: #E0E0E0;"><td colspan="' + colsCount + '">' + rec.fornecedor + '</td></tr>';
+                            html += '<tr style="font-weight: bold; background-color: #E0E0E0;"><td class="col-left" colspan="' + colsCount + '">' + rec.fornecedor + '</td></tr>';
                             currentForn = rec.fornecedor;
                         }
 
                         html += '<tr>';
                         html += '<td>' + rec.codigo + '</td>';
-                        html += '<td>' + rec.descricao + '</td>';
-                        html += '<td>' + Number(rec.valorCusto).toFixed(2) + '</td>';
-                        html += '<td>' + Number(rec.valorVenda).toFixed(2) + '</td>';
+                        html += '<td class="col-left">' + rec.descricao + '</td>';
+                        html += '<td class="col-custo">' + formatDecimal(rec.valorCusto) + '</td>';
+                        html += '<td class="col-venda">' + formatDecimal(rec.valorVenda) + '</td>';
 
                         data.lojas.forEach(l => {
                             var qtd = rec.lojas[l.nome] || 0;
-                            html += '<td>' + qtd + '</td>';
+                            html += '<td>' + formatInt(qtd) + '</td>';
                             totalGeralLojas[l.nome] += qtd;
                         });
 
-                        html += '<td style="font-weight: bold;">' + rec.total + '</td>';
+                        html += '<td style="font-weight: bold;">' + formatInt(rec.total) + '</td>';
                         totalGeralTotal += rec.total;
                         html += '</tr>';
                     });
 
                     // Totais row
                     html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
-                    html += '<td colspan="4">TOTAL</td>';
+                    html += '<td class="col-left" colspan="4">TOTAL</td>';
                     data.lojas.forEach(l => {
-                        html += '<td>' + totalGeralLojas[l.nome] + '</td>';
+                        html += '<td>' + formatInt(totalGeralLojas[l.nome]) + '</td>';
                     });
-                    html += '<td>' + totalGeralTotal + '</td>';
+                    html += '<td>' + formatInt(totalGeralTotal) + '</td>';
                     html += '</tr>';
                     html += '</table>';
                     
@@ -198,6 +200,20 @@
             }
         });
         </script>
+        
+        <style type="text/css">
+        #relatorio-tabela table td {
+            text-align: center;
+        }
+        #relatorio-tabela table td.col-left {
+            text-align: left;
+        }
+        #relatorio-tabela table td.col-custo,
+        #relatorio-tabela table td.col-venda {
+            width: 85px;
+            min-width: 85px;
+        }
+        </style>
     </head>
     <body>
         <div id="filtro" style="padding: 20px"></div>

@@ -83,10 +83,12 @@
                     width: 230
                 },
                 items: [{
+                    xtype: 'textfield',
                     fieldLabel: 'Código',
                     name: 'CODIGO',
                     id: 'filtro-codigo'
                 },{
+                    xtype: 'textfield',
                     fieldLabel: 'Descrição',
                     name: 'DESCRICAO',
                     id: 'filtro-descricao'
@@ -131,11 +133,11 @@
                     
                     // Header row
                     html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
-                    html += '<td>Código</td><td>Descrição</td>';
+                    html += '<td>Código</td><td class="col-left">Descrição</td>';
                     if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
-                        html += '<td>Custo</td>';
+                        html += '<td class="col-custo">Custo</td>';
                     }
-                    html += '<td>Venda</td>';
+                    html += '<td class="col-venda">Venda</td>';
                     
                     data.lojas.forEach(l => {
                         html += '<td>' + l.nome + '</td>';
@@ -156,43 +158,43 @@
                     data.results.forEach(rec => {
                         if (rec.fornecedor !== currentForn) {
                             var colsCount = 4 + data.lojas.length + (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR' ? 2 : 0);
-                            html += '<tr style="font-weight: bold; background-color: #E0E0E0;"><td colspan="' + colsCount + '">' + rec.fornecedor + '</td></tr>';
+                            html += '<tr style="font-weight: bold; background-color: #E0E0E0;"><td class="col-left" colspan="' + colsCount + '">' + rec.fornecedor + '</td></tr>';
                             currentForn = rec.fornecedor;
                         }
 
                         html += '<tr>';
                         html += '<td>' + rec.codigo + '</td>';
-                        html += '<td>' + rec.descricao + '</td>';
+                        html += '<td class="col-left">' + rec.descricao + '</td>';
                         if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
-                            html += '<td>' + Number(rec.valorCusto).toFixed(2) + '</td>';
+                            html += '<td class="col-custo">' + formatDecimal(rec.valorCusto) + '</td>';
                         }
-                        html += '<td>' + Number(rec.valorVenda).toFixed(2) + '</td>';
+                        html += '<td class="col-venda">' + formatDecimal(rec.valorVenda) + '</td>';
 
                         data.lojas.forEach(l => {
                             var qtd = rec.lojas[l.nome] || 0;
-                            html += '<td>' + qtd + '</td>';
+                            html += '<td>' + formatInt(qtd) + '</td>';
                             totalGeralLojas[l.nome] += qtd;
                         });
 
-                        html += '<td style="font-weight: bold; background-color: #E5E5E5;">' + rec.total + '</td>';
+                        html += '<td style="font-weight: bold; background-color: #E5E5E5;">' + formatInt(rec.total) + '</td>';
                         totalGeralTotal += rec.total;
                         totalGeralCusto += (rec.valorCusto * rec.total);
                         totalGeralVenda += (rec.valorVenda * rec.total);
 
                         if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
-                            html += '<td>' + (rec.vendasPeriodo || 0) + '</td>';
+                            html += '<td>' + formatInt(rec.vendasPeriodo || 0) + '</td>';
                         }
                         html += '</tr>';
                     });
 
                     // Totais row
                     html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
-                    html += '<td colspan="' + (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR' ? 3 : 2) + '">TOTAL</td>';
+                    html += '<td class="col-left" colspan="' + (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR' ? 3 : 2) + '">TOTAL</td>';
                     html += '<td>&nbsp;</td>';
                     data.lojas.forEach(l => {
-                        html += '<td>' + totalGeralLojas[l.nome] + '</td>';
+                        html += '<td>' + formatInt(totalGeralLojas[l.nome]) + '</td>';
                     });
-                    html += '<td>' + totalGeralTotal + '</td>';
+                    html += '<td>' + formatInt(totalGeralTotal) + '</td>';
                     if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
                         html += '<td>&nbsp;</td>';
                     }
@@ -201,20 +203,20 @@
                     if (perfil === 'ADMINISTRADOR') {
                         // Custo Total row
                         html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
-                        html += '<td colspan="4">CUSTO TOTAL</td>';
+                        html += '<td class="col-left" colspan="4">CUSTO TOTAL</td>';
                         data.lojas.forEach(l => {
                             html += '<td>&nbsp;</td>';
                         });
-                        html += '<td colspan="' + (data.lojas.length + 2) + '">' + totalGeralCusto.toFixed(2) + '</td>';
+                        html += '<td colspan="' + (data.lojas.length + 2) + '">' + formatDecimal(totalGeralCusto) + '</td>';
                         html += '</tr>';
 
                         // Venda Total row
                         html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
-                        html += '<td colspan="4">VENDA TOTAL</td>';
+                        html += '<td class="col-left" colspan="4">VENDA TOTAL</td>';
                         data.lojas.forEach(l => {
                             html += '<td>&nbsp;</td>';
                         });
-                        html += '<td colspan="' + (data.lojas.length + 2) + '">' + totalGeralVenda.toFixed(2) + '</td>';
+                        html += '<td colspan="' + (data.lojas.length + 2) + '">' + formatDecimal(totalGeralVenda) + '</td>';
                         html += '</tr>';
                     }
 
@@ -227,6 +229,20 @@
             }
         });
         </script>
+        
+        <style type="text/css">
+        #estoque-tabela table td {
+            text-align: center;
+        }
+        #estoque-tabela table td.col-left {
+            text-align: left;
+        }
+        #estoque-tabela table td.col-custo,
+        #estoque-tabela table td.col-venda {
+            width: 85px;
+            min-width: 85px;
+        }
+        </style>
     </head>
     <body>
         <div id="filtro" style="padding: 20px"></div>

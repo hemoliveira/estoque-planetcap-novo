@@ -63,3 +63,14 @@ if (typeof Ext !== 'undefined') {
 document.write('<div id="cabecalho" style="padding-left: 20px; padding-top: 20px; font-family: verdana; font-size: 9px">');
 document.write('Usuário: <b>' + (usuario || '') + '</b>, <a href="/senha.html">Alterar Senha</a>, <a href="#" onclick="logout(); return false;">Sair do Sistema</a><br>');
 document.write('</div>');
+
+// Helpers de formatação de números para relatórios
+function formatDecimal(val) {
+    if (val === undefined || val === null || isNaN(val)) return '0,00';
+    return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
+}
+
+function formatInt(val) {
+    if (val === undefined || val === null || isNaN(val)) return '0';
+    return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(val);
+}

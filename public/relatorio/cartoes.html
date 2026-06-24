@@ -28,12 +28,14 @@
                     new Ext.form.DateField({
                         fieldLabel: 'Data Inicial',
                         name: 'DATA_INICIAL',
-                        id: 'filtro-di'
+                        id: 'filtro-di',
+                        format: 'd/m/Y'
                     }),
                     new Ext.form.DateField({
                         fieldLabel: 'Data Final',
                         name: 'DATA_FINAL',
-                        id: 'filtro-df'
+                        id: 'filtro-df',
+                        format: 'd/m/Y'
                     })
                 ],
                 buttons: [{
@@ -95,16 +97,16 @@
 
                     data.results.forEach(rec => {
                         html += '<tr>';
-                        html += '<td>' + rec.data + '</td>';
+                        html += '<td>' + (rec.data ? rec.data.split('-').reverse().join('/') : '') + '</td>';
                         
                         data.lojas.forEach(l => {
                             var ljInfo = rec.lojas[l.nome] || {};
-                            html += '<td>' + (ljInfo.visaCredito ? Number(ljInfo.visaCredito).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.visaDebito ? Number(ljInfo.visaDebito).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.masterCredito ? Number(ljInfo.masterCredito).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.masterDebito ? Number(ljInfo.masterDebito).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.amexCredito ? Number(ljInfo.amexCredito).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.hipercardCredito ? Number(ljInfo.hipercardCredito).toFixed(2) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.visaCredito ? formatDecimal(ljInfo.visaCredito) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.visaDebito ? formatDecimal(ljInfo.visaDebito) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.masterCredito ? formatDecimal(ljInfo.masterCredito) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.masterDebito ? formatDecimal(ljInfo.masterDebito) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.amexCredito ? formatDecimal(ljInfo.amexCredito) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.hipercardCredito ? formatDecimal(ljInfo.hipercardCredito) : '&nbsp;') + '</td>';
 
                             totaisLojas[l.nome].visaCredito += (ljInfo.visaCredito || 0);
                             totaisLojas[l.nome].visaDebito += (ljInfo.visaDebito || 0);
@@ -121,12 +123,12 @@
                     html += '<td>TOTAL</td>';
                     data.lojas.forEach(l => {
                         var tot = totaisLojas[l.nome];
-                        html += '<td>' + tot.visaCredito.toFixed(2) + '</td>';
-                        html += '<td>' + tot.visaDebito.toFixed(2) + '</td>';
-                        html += '<td>' + tot.masterCredito.toFixed(2) + '</td>';
-                        html += '<td>' + tot.masterDebito.toFixed(2) + '</td>';
-                        html += '<td>' + tot.amexCredito.toFixed(2) + '</td>';
-                        html += '<td>' + tot.hipercardCredito.toFixed(2) + '</td>';
+                        html += '<td>' + formatDecimal(tot.visaCredito) + '</td>';
+                        html += '<td>' + formatDecimal(tot.visaDebito) + '</td>';
+                        html += '<td>' + formatDecimal(tot.masterCredito) + '</td>';
+                        html += '<td>' + formatDecimal(tot.masterDebito) + '</td>';
+                        html += '<td>' + formatDecimal(tot.amexCredito) + '</td>';
+                        html += '<td>' + formatDecimal(tot.hipercardCredito) + '</td>';
                     });
                     html += '</tr>';
                     html += '</table>';
@@ -139,6 +141,12 @@
             }
         });
         </script>
+        
+        <style type="text/css">
+        #relatorio-tabela table td {
+            text-align: center;
+        }
+        </style>
     </head>
     <body>
         <div id="filtro" style="padding: 20px"></div>

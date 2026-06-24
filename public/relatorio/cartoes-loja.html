@@ -47,12 +47,14 @@
                         fieldLabel: 'Data Inicial',
                         name: 'DATA_INICIAL',
                         id: 'filtro-di',
+                        format: 'd/m/Y',
                         allowBlank: false
                     }),
                     new Ext.form.DateField({
                         fieldLabel: 'Data Final',
                         name: 'DATA_FINAL',
                         id: 'filtro-df',
+                        format: 'd/m/Y',
                         allowBlank: false
                     }),
                     comboLojas
@@ -111,14 +113,14 @@
 
                     data.results.forEach(rec => {
                         html += '<tr>';
-                        html += '<td>' + rec.data + '</td>';
-                        html += '<td>' + Number(rec.visaCredito).toFixed(2) + '</td>';
-                        html += '<td>' + Number(rec.visaDebito).toFixed(2) + '</td>';
-                        html += '<td>' + Number(rec.masterCredito).toFixed(2) + '</td>';
-                        html += '<td>' + Number(rec.masterDebito).toFixed(2) + '</td>';
-                        html += '<td>' + Number(rec.amexCredito).toFixed(2) + '</td>';
-                        html += '<td>' + Number(rec.hipercardCredito).toFixed(2) + '</td>';
-                        html += '<td style="font-weight: bold;">' + Number(rec.total).toFixed(2) + '</td>';
+                        html += '<td>' + (rec.data ? rec.data.split('-').reverse().join('/') : '') + '</td>';
+                        html += '<td>' + formatDecimal(rec.visaCredito) + '</td>';
+                        html += '<td>' + formatDecimal(rec.visaDebito) + '</td>';
+                        html += '<td>' + formatDecimal(rec.masterCredito) + '</td>';
+                        html += '<td>' + formatDecimal(rec.masterDebito) + '</td>';
+                        html += '<td>' + formatDecimal(rec.amexCredito) + '</td>';
+                        html += '<td>' + formatDecimal(rec.hipercardCredito) + '</td>';
+                        html += '<td style="font-weight: bold;">' + formatDecimal(rec.total) + '</td>';
                         html += '</tr>';
 
                         totVC += rec.visaCredito;
@@ -133,13 +135,13 @@
                     // Totais row
                     html += '<tr style="font-weight: bold; background-color: #C0C0C0;">';
                     html += '<td>TOTAL</td>';
-                    html += '<td>' + totVC.toFixed(2) + '</td>';
-                    html += '<td>' + totVD.toFixed(2) + '</td>';
-                    html += '<td>' + totMC.toFixed(2) + '</td>';
-                    html += '<td>' + totMD.toFixed(2) + '</td>';
-                    html += '<td>' + totAX.toFixed(2) + '</td>';
-                    html += '<td>' + totHC.toFixed(2) + '</td>';
-                    html += '<td>' + totT.toFixed(2) + '</td>';
+                    html += '<td>' + formatDecimal(totVC) + '</td>';
+                    html += '<td>' + formatDecimal(totVD) + '</td>';
+                    html += '<td>' + formatDecimal(totMC) + '</td>';
+                    html += '<td>' + formatDecimal(totMD) + '</td>';
+                    html += '<td>' + formatDecimal(totAX) + '</td>';
+                    html += '<td>' + formatDecimal(totHC) + '</td>';
+                    html += '<td>' + formatDecimal(totT) + '</td>';
                     html += '</tr>';
                     html += '</table>';
                     
@@ -151,6 +153,12 @@
             }
         });
         </script>
+
+        <style type="text/css">
+        #relatorio-tabela table td {
+            text-align: center;
+        }
+        </style>
     </head>
     <body>
         <div id="filtro" style="padding: 20px"></div>

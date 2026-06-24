@@ -28,12 +28,14 @@
                     new Ext.form.DateField({
                         fieldLabel: 'Data Inicial',
                         name: 'DATA_INICIAL',
-                        id: 'filtro-di'
+                        id: 'filtro-di',
+                        format: 'd/m/Y'
                     }),
                     new Ext.form.DateField({
                         fieldLabel: 'Data Final',
                         name: 'DATA_FINAL',
-                        id: 'filtro-df'
+                        id: 'filtro-df',
+                        format: 'd/m/Y'
                     })
                 ],
                 buttons: [{
@@ -99,14 +101,14 @@
                         
                         data.lojas.forEach(l => {
                             var ljInfo = rec.lojas[l.nome] || {};
-                            html += '<td>' + (ljInfo.movimentoTotal ? Number(ljInfo.movimentoTotal).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.qtdeBonesBordados || '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.qtdeBonesLisos || '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.planos ? Number(ljInfo.planos).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.criacoes ? Number(ljInfo.criacoes).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.acessorios ? Number(ljInfo.acessorios).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.costuras ? Number(ljInfo.costuras).toFixed(2) : '&nbsp;') + '</td>';
-                            html += '<td>' + (ljInfo.modaPraia ? Number(ljInfo.modaPraia).toFixed(2) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.movimentoTotal ? formatDecimal(ljInfo.movimentoTotal) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.qtdeBonesBordados ? formatInt(ljInfo.qtdeBonesBordados) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.qtdeBonesLisos ? formatInt(ljInfo.qtdeBonesLisos) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.planos ? formatDecimal(ljInfo.planos) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.criacoes ? formatDecimal(ljInfo.criacoes) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.acessorios ? formatDecimal(ljInfo.acessorios) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.costuras ? formatDecimal(ljInfo.costuras) : '&nbsp;') + '</td>';
+                            html += '<td>' + (ljInfo.modaPraia ? formatDecimal(ljInfo.modaPraia) : '&nbsp;') + '</td>';
 
                             totaisLojas[l.nome].movimentoTotal += (ljInfo.movimentoTotal || 0);
                             totaisLojas[l.nome].bb += (ljInfo.qtdeBonesBordados || 0);
@@ -125,14 +127,14 @@
                     html += '<td>TOTAL</td>';
                     data.lojas.forEach(l => {
                         var tot = totaisLojas[l.nome];
-                        html += '<td>' + tot.movimentoTotal.toFixed(2) + '</td>';
-                        html += '<td>' + tot.bb + '</td>';
-                        html += '<td>' + tot.bl + '</td>';
-                        html += '<td>' + tot.plans.toFixed(2) + '</td>';
-                        html += '<td>' + tot.criacoes.toFixed(2) + '</td>';
-                        html += '<td>' + tot.acessorios.toFixed(2) + '</td>';
-                        html += '<td>' + tot.costuras.toFixed(2) + '</td>';
-                        html += '<td>' + tot.modaPraia.toFixed(2) + '</td>';
+                        html += '<td>' + formatDecimal(tot.movimentoTotal) + '</td>';
+                        html += '<td>' + formatInt(tot.bb) + '</td>';
+                        html += '<td>' + formatInt(tot.bl) + '</td>';
+                        html += '<td>' + formatDecimal(tot.plans) + '</td>';
+                        html += '<td>' + formatDecimal(tot.criacoes) + '</td>';
+                        html += '<td>' + formatDecimal(tot.acessorios) + '</td>';
+                        html += '<td>' + formatDecimal(tot.costuras) + '</td>';
+                        html += '<td>' + formatDecimal(tot.modaPraia) + '</td>';
                     });
                     html += '</tr>';
                     html += '</table>';

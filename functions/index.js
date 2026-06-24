@@ -3,6 +3,15 @@ const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated } = require("fir
 const admin = require("firebase-admin");
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
+const fs = require("fs");
+
+if (process.env.FUNCTIONS_EMULATOR) {
+  const keyPath = path.join(__dirname, "..", "estoque-planetcap-firebase-adminsdk-fbsvc-c314e622c7.json");
+  if (fs.existsSync(keyPath)) {
+    process.env.GOOGLE_APPLICATION_CREDENTIALS = keyPath;
+  }
+}
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -2015,6 +2024,13 @@ app.post("/relatorios/transferencias", async (req, res) => {
       .where("data", "<=", dataFStr)
       .get();
 
+    // Busca todos os produtos uma única vez em lote para evitar N+1 queries e timeouts (502 Bad Gateway)
+    const prodSnap = await db.collection("produto").get();
+    const prodMap = {};
+    prodSnap.forEach(d => {
+      prodMap[d.id] = d.data();
+    });
+
     const list = [];
     for (const doc of snap.docs) {
       const d = doc.data();
@@ -2026,9 +2042,9 @@ app.post("/relatorios/transferencias", async (req, res) => {
 
       if (d.itens) {
         for (const it of d.itens) {
-          const pDoc = await db.collection("produto").doc(it.idProduto).get();
-          if (!pDoc.exists) continue;
-          const p = pDoc.data();
+          const p = prodMap[it.idProduto];
+          if (!p) continue;
+
           const catNome = catMap[p.idCategoria] || "";
           const fornNome = fornMap[p.idFornecedor] || "";
 
@@ -2145,17 +2161,20 @@ app.post("/relatorios/resumo-mensal-loja", async (req, res) => {
     const dataIStr = DATA_INICIAL ? (DATA_INICIAL.includes("/") ? DATA_INICIAL.split("/").reverse().join("-") : DATA_INICIAL.split("T")[0]) : "1970-01-01";
     const dataFStr = DATA_FINAL ? (DATA_FINAL.includes("/") ? DATA_FINAL.split("/").reverse().join("-") : DATA_FINAL.split("T")[0]) : "2999-12-31";
 
+    // Query only by idLoja to avoid needing a composite index;
+    // date filtering is applied in-memory below.
     const snap = await db.collection("movimentacoes")
       .where("idLoja", "==", idLoja)
-      .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
       .get();
 
     const results = [];
     snap.forEach(doc => {
       const d = doc.data();
+      const dataDoc = d.data || "";
+      // In-memory date range filter
+      if (dataDoc < dataIStr || dataDoc > dataFStr) return;
       results.push({
-        data: d.data,
+        data: dataDoc,
         movimentoTotal: d.movimentoTotal || 0,
         planos: d.planos || 0,
         criacoes: d.criacoes || 0,
@@ -2170,7 +2189,7 @@ app.post("/relatorios/resumo-mensal-loja", async (req, res) => {
       });
     });
 
-    results.sort((a, b) => a.data.localeCompare(b.data));
+    results.sort((a, b) => (a.data || "").localeCompare(b.data || ""));
     res.json({ lojaNome: lojaMap[idLoja] || "", results });
   } catch (error) {
     res.status(500).send(error.toString());
