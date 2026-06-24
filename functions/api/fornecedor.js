@@ -1,0 +1,85 @@
+const express = require("express");
+const router = express.Router();
+const { db } = require("./helpers");
+
+// Endpoints de Fornecedores
+router.get("/", async (req, res) => {
+  try {
+    const snapshot = await db.collection("fornecedor").orderBy("ordem").get();
+    const list = [];
+    snapshot.forEach(doc => {
+      const d = doc.data();
+      list.push({
+        ID: doc.id,
+        NOME: d.nome,
+        ORDEM: d.ordem || 0
+      });
+    });
+    res.json({ total: list.length, results: list });
+  } catch (error) {
+    res.status(500).send(error.toString());
+  }
+});
+
+router.post("/novo", async (req, res) => {
+  const { nome, ordem } = req.body;
+  if (!nome || ordem === undefined) return res.json({ success: false, errors: { reason: "Nome e Ordem são obrigatórios" } });
+  try {
+    const snapshot = await db.collection("fornecedor").where("nome", "==", nome.toUpperCase()).get();
+    if (!snapshot.empty) {
+      return res.json({ success: false, errors: { reason: "Fornecedor já existe!" } });
+    }
+
+    const docRef = await db.collection("fornecedor").add({ 
+      nome: nome.toUpperCase(), 
+      ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) 
+    });
+    res.json({ success: true, id: docRef.id });
+  } catch (error) {
+    res.json({ success: false, errors: { reason: error.toString() } });
+  }
+});
+
+router.post("/editar", async (req, res) => {
+  const { id, nome, ordem } = req.body;
+  if (!id || !nome || ordem === undefined) return res.json({ success: false, errors: { reason: "ID, Nome e Ordem são obrigatórios" } });
+  try {
+    const snapshot = await db.collection("fornecedor").where("nome", "==", nome.toUpperCase()).get();
+    let duplicado = false;
+    snapshot.forEach(doc => {
+      if (doc.id !== id) {
+        duplicado = true;
+      }
+    });
+
+    if (duplicado) {
+      return res.json({ success: false, errors: { reason: "Fornecedor já existe com este nome!" } });
+    }
+
+    await db.collection("fornecedor").doc(id).update({ 
+      nome: nome.toUpperCase(), 
+      ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) 
+    });
+    res.json({ success: true });
+  } catch (error) {
+    res.json({ success: false, errors: { reason: error.toString() } });
+  }
+});
+
+router.post("/deletar", async (req, res) => {
+  const { id } = req.body;
+  if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
+  try {
+    const prodSnapshot = await db.collection("produto").where("idFornecedor", "==", id).limit(1).get();
+    if (!prodSnapshot.empty) {
+      return res.json({ success: false, errors: { reason: "Fornecedor não pôde ser removido, está sendo referenciado em um produto!" } });
+    }
+
+    await db.collection("fornecedor").doc(id).delete();
+    res.json({ success: true });
+  } catch (error) {
+    res.json({ success: false, errors: { reason: error.toString() } });
+  }
+});
+
+module.exports = router;
