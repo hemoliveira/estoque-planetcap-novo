@@ -5,6 +5,7 @@ const {
   resolveDateRange, 
   resolveLojaIdByNomeOuId, 
   aplicarFiltroLojasPermitidas,
+  getMapeamentosRelatorios,
   floatVal, 
   updateStock, 
   setStockAbsolute, 
@@ -22,9 +23,7 @@ router.get("/movimentacoes", async (req, res) => {
   try {
     const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
-    const lojasSnapshot = await db.collection("loja").get();
-    const lojaMap = {};
-    lojasSnapshot.forEach(doc => { lojaMap[doc.id] = doc.data().nome; });
+    const { lojaMap } = await getMapeamentosRelatorios();
     
     let userLojas = null;
     if (username) {
@@ -244,14 +243,13 @@ router.get("/trocas", async (req, res) => {
     const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
     
-    const promises = [db.collection("loja").get()];
+    const promises = [getMapeamentosRelatorios()];
     if (username) {
       promises.push(db.collection("usuario").where("username", "==", username).limit(1).get());
     }
-    const [lojasSnapshot, uSnap] = await Promise.all(promises);
+    const [mapeamentos, uSnap] = await Promise.all(promises);
 
-    const lojaMap = {};
-    lojasSnapshot.forEach(doc => { lojaMap[doc.id] = doc.data().nome; });
+    const { lojaMap } = mapeamentos;
     
     let userLojas = null;
     if (username && uSnap && !uSnap.empty) {

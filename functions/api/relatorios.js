@@ -357,8 +357,7 @@ router.post("/resumo-mensal-loja", async (req, res) => {
     let idLoja = LOJA;
     // Se LOJA for nome amigável, resolve
     if (LOJA) {
-      const lSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-      if (!lSnap.empty) idLoja = lSnap.docs[0].id;
+      idLoja = resolveLojaIdByNomeOuId(LOJA, lojaMap) || LOJA;
     }
 
     if (!idLoja) return res.json({ success: false, errors: { reason: "Selecione uma loja." } });
@@ -432,8 +431,7 @@ router.post("/cartoes-loja", async (req, res) => {
 
     let idLoja = LOJA;
     if (LOJA) {
-      const lSnap = await db.collection("loja").where("nome", "==", LOJA).limit(1).get();
-      if (!lSnap.empty) idLoja = lSnap.docs[0].id;
+      idLoja = resolveLojaIdByNomeOuId(LOJA, lojaMap) || LOJA;
     }
 
     if (!idLoja) return res.json({ success: false, errors: { reason: "Selecione uma loja." } });

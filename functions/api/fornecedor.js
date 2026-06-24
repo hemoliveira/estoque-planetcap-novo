@@ -1,20 +1,21 @@
 const express = require("express");
 const router = express.Router();
-const { db } = require("./helpers");
+const { db, getMapeamentosRelatorios, invalidateMapeamentosRelatorios } = require("./helpers");
 
 // Endpoints de Fornecedores
 router.get("/", async (req, res) => {
   try {
-    const snapshot = await db.collection("fornecedor").orderBy("ordem").get();
-    const list = [];
-    snapshot.forEach(doc => {
-      const d = doc.data();
-      list.push({
-        ID: doc.id,
-        NOME: d.nome,
-        ORDEM: d.ordem || 0
+    const { fornMap, fornOrdem } = await getMapeamentosRelatorios();
+    const list = Object.keys(fornMap)
+      .map(id => ({
+        ID: id,
+        NOME: fornMap[id],
+        ORDEM: fornOrdem[id] || 0
+      }))
+      .sort((a, b) => {
+        if (a.ORDEM !== b.ORDEM) return a.ORDEM - b.ORDEM;
+        return String(a.NOME || "").localeCompare(String(b.NOME || ""));
       });
-    });
     res.json({ total: list.length, results: list });
   } catch (error) {
     res.status(500).send(error.toString());
@@ -34,6 +35,7 @@ router.post("/novo", async (req, res) => {
       nome: nome.toUpperCase(), 
       ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) 
     });
+    invalidateMapeamentosRelatorios();
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -60,6 +62,7 @@ router.post("/editar", async (req, res) => {
       nome: nome.toUpperCase(), 
       ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) 
     });
+    invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -76,6 +79,7 @@ router.post("/deletar", async (req, res) => {
     }
 
     await db.collection("fornecedor").doc(id).delete();
+    invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });

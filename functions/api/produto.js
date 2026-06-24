@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { db, textoContem } = require("./helpers");
+const { db, textoContem, getMapeamentosRelatorios } = require("./helpers");
 
 // Endpoints de Produtos
 router.get("/", async (req, res) => {
@@ -8,24 +8,15 @@ router.get("/", async (req, res) => {
     const { CODIGO, DESCRICAO, CATEGORIA, FORNECEDOR, ATIVO } = req.query;
     
     // Obter categorias e fornecedores para mapear o nome amigável no Grid
-    const [catsSnapshot, fornsSnapshot] = await Promise.all([
-      db.collection("categoria").get(),
-      db.collection("fornecedor").get()
-    ]);
-    const catMap = {};
+    const { catMap, fornMap } = await getMapeamentosRelatorios();
     const catNomeToId = {};
-    catsSnapshot.forEach(doc => {
-      const nome = doc.data().nome || "";
-      catMap[doc.id] = nome;
-      catNomeToId[String(nome).toLowerCase()] = doc.id;
+    Object.keys(catMap).forEach(id => {
+      catNomeToId[String(catMap[id] || "").toLowerCase()] = id;
     });
 
-    const fornMap = {};
     const fornNomeToId = {};
-    fornsSnapshot.forEach(doc => {
-      const nome = doc.data().nome || "";
-      fornMap[doc.id] = nome;
-      fornNomeToId[String(nome).toLowerCase()] = doc.id;
+    Object.keys(fornMap).forEach(id => {
+      fornNomeToId[String(fornMap[id] || "").toLowerCase()] = id;
     });
 
     const categoriaFiltro = CATEGORIA ? catNomeToId[String(CATEGORIA).toLowerCase()] : "";

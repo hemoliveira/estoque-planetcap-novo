@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { db, resolveDateRange } = require("./helpers");
+const { db, resolveDateRange, getMapeamentosRelatorios } = require("./helpers");
 
 // Endpoint de login customizado que consulta a coleção 'usuario'
 router.post("/login", async (req, res) => {
@@ -62,12 +62,6 @@ router.post("/login", async (req, res) => {
 router.get("/usuarios", async (req, res) => {
   try {
     const snapshot = await db.collection("usuario").orderBy("username").get();
-    
-    // Pegar nomes de lojas amigáveis
-    const lojasSnapshot = await db.collection("loja").get();
-    const lojaMap = {};
-    lojasSnapshot.forEach(doc => { lojaMap[doc.id] = doc.data().nome; });
-
     const list = [];
     snapshot.forEach(doc => {
       const d = doc.data();
@@ -174,17 +168,14 @@ router.get("/usuario/lojas", async (req, res) => {
     const userData = userSnapshot.docs[0].data();
     const isSpecial = userData.perfil === "ADMINISTRADOR" || userData.perfil === "SUPERVISOR";
     
-    const lojasSnapshot = await db.collection("loja").orderBy("nome").get();
-    const list = [];
-    lojasSnapshot.forEach(doc => {
-      const d = doc.data();
-      if (isSpecial || (userData.lojas && userData.lojas.includes(doc.id))) {
-        list.push({
-          ID: doc.id,
-          NOME: d.nome
-        });
-      }
-    });
+    const { lojasList } = await getMapeamentosRelatorios();
+    const lojasPermitidas = userData.lojas || [];
+    const list = lojasList
+      .filter(loja => isSpecial || lojasPermitidas.includes(loja.id))
+      .map(loja => ({
+        ID: loja.id,
+        NOME: loja.nome
+      }));
     res.json({ total: list.length, results: list });
   } catch (error) {
     res.status(500).send(error.toString());

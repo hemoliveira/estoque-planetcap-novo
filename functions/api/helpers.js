@@ -224,6 +224,11 @@ async function getMapeamentosRelatorios() {
   return cacheMapeamentos;
 }
 
+function invalidateMapeamentosRelatorios() {
+  cacheMapeamentos = null;
+  cacheMapeamentosTime = 0;
+}
+
 const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
   const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
 
@@ -262,9 +267,7 @@ const handleCollectionList = async (collectionName, req, res) => {
   try {
     const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
-    const lojasSnapshot = await db.collection("loja").get();
-    const lojaMap = {};
-    lojasSnapshot.forEach(doc => { lojaMap[doc.id] = doc.data().nome; });
+    const { lojaMap } = await getMapeamentosRelatorios();
 
     let userLojas = null;
     if (username) {
@@ -352,6 +355,7 @@ module.exports = {
   buscarEstoquesPorProdutos,
   buscarProdutosPorIds,
   getMapeamentosRelatorios,
+  invalidateMapeamentosRelatorios,
   obterResumoFinanceiro,
   handleCollectionList
 };

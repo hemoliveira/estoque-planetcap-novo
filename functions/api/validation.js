@@ -1,4 +1,4 @@
-const { db } = require("./helpers");
+const { db, getMapeamentosRelatorios } = require("./helpers");
 
 /**
  * Normaliza e valida uma data para o formato YYYY-MM-DD.
@@ -42,15 +42,13 @@ async function validateStoreByName(storeName) {
     return { success: false, reason: "Identificação da loja é obrigatória." };
   }
   try {
-    const snap = await db.collection("loja")
-      .where("nome", "==", storeName.trim())
-      .limit(1)
-      .get();
-    if (snap.empty) {
+    const { lojaMap } = await getMapeamentosRelatorios();
+    const nomeFiltro = storeName.trim();
+    const id = Object.keys(lojaMap).find(lojaId => lojaMap[lojaId] === nomeFiltro);
+    if (!id) {
       return { success: false, reason: `Loja '${storeName}' inválida ou não encontrada.` };
     }
-    const doc = snap.docs[0];
-    return { success: true, id: doc.id, nome: doc.data().nome };
+    return { success: true, id, nome: lojaMap[id] };
   } catch (error) {
     return { success: false, reason: "Erro ao validar loja: " + error.message };
   }

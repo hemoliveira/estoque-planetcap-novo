@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { db } = require("./helpers");
+const { db, invalidateMapeamentosRelatorios } = require("./helpers");
 
 // Endpoints de Categorias
 router.get("/", async (req, res) => {
@@ -32,6 +32,7 @@ router.post("/nova", async (req, res) => {
     }
 
     const docRef = await db.collection("categoria").add({ nome: nome.toUpperCase() });
+    invalidateMapeamentosRelatorios();
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -55,6 +56,7 @@ router.post("/editar", async (req, res) => {
     }
 
     await db.collection("categoria").doc(id).update({ nome: nome.toUpperCase() });
+    invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -66,6 +68,7 @@ router.post("/deletar", async (req, res) => {
   if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
   try {
     await db.collection("categoria").doc(id).delete();
+    invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
