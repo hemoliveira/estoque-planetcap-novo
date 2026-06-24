@@ -15,23 +15,13 @@
         }
 
         Ext.onReady(function(){
-            var comboLojas = new Ext.form.ComboBox({
-                store: new Ext.data.Store({
-                    proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'NOME' }])
-                }),
-                typeAhead: true,
-                forceSelection: true,
-                triggerAction: 'all',
+            var comboLojas = createRemoteCombo({
                 fieldLabel: 'Loja',
-                displayField: 'NOME',
-                valueField: 'ID',
                 name: 'LOJA',
                 id: 'filtro-loja',
-                mode: 'local',
+                url: '/api/lojas',
                 allowBlank: false
             });
-            fetch('/api/lojas').then(res => res.json()).then(data => comboLojas.store.loadData(data));
 
             var simple = new Ext.FormPanel({
                 labelWidth: 75,
@@ -173,3 +163,4 @@
         <div id="relatorio-tabela" style="padding: 20px; overflow-x: auto;"></div>
     </body>
 </html>
+

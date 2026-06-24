@@ -22,44 +22,18 @@
                 value: '3'
             });
 
-            var categoriasStore = new Ext.data.Store({
-                proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
-            });
-            fetch('/api/categorias').then(res => res.json()).then(data => categoriasStore.loadData(data));
-
-            var comboCategorias = new Ext.form.ComboBox({
-                store: categoriasStore,
-                typeAhead: true,
-                forceSelection: true,
-                triggerAction: 'all',
+            var comboCategorias = createRemoteCombo({
                 fieldLabel: 'Categoria',
-                displayField: 'NOME',
-                valueField: 'ID',
                 name: 'CATEGORIA',
                 id: 'filtro-categoria',
-                mode: 'local',
-                allowBlank: true
+                url: '/api/categorias'
             });
 
-            var fornecedoresStore = new Ext.data.Store({
-                proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
-            });
-            fetch('/api/fornecedores').then(res => res.json()).then(data => fornecedoresStore.loadData(data));
-
-            var comboFornecedores = new Ext.form.ComboBox({
-                store: fornecedoresStore,
-                typeAhead: true,
-                forceSelection: true,
-                triggerAction: 'all',
+            var comboFornecedores = createRemoteCombo({
                 fieldLabel: 'Fornecedor',
-                displayField: 'NOME',
-                valueField: 'ID',
                 name: 'FORNECEDOR',
                 id: 'filtro-fornecedor',
-                mode: 'local',
-                allowBlank: true
+                url: '/api/fornecedores'
             });
 
             var comboAtivo = new Ext.form.ComboBox({
@@ -258,3 +232,4 @@
         <div id="estoque-tabela" style="padding: 20px;"></div>
     </body>
 </html>
+

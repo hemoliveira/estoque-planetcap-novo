@@ -15,77 +15,33 @@
             var dataInicialPadrao = new Date();
             dataInicialPadrao.setDate(dataInicialPadrao.getDate() - 30);
 
-            var comboCategorias = new Ext.form.ComboBox({
-                store: new Ext.data.Store({
-                    proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
-                }),
-                typeAhead: true,
-                forceSelection: true,
-                triggerAction: 'all',
+            var comboCategorias = createRemoteCombo({
                 fieldLabel: 'Categoria',
-                displayField: 'NOME',
-                valueField: 'ID',
                 name: 'CATEGORIA',
                 id: 'filtro-categoria',
-                mode: 'local',
-                allowBlank: true
+                url: '/api/categorias'
             });
-            fetch('/api/categorias').then(res => res.json()).then(data => comboCategorias.store.loadData(data));
 
-            var comboFornecedores = new Ext.form.ComboBox({
-                store: new Ext.data.Store({
-                    proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
-                }),
-                typeAhead: true,
-                forceSelection: true,
-                triggerAction: 'all',
+            var comboFornecedores = createRemoteCombo({
                 fieldLabel: 'Fornecedor',
-                displayField: 'NOME',
-                valueField: 'ID',
                 name: 'FORNECEDOR',
                 id: 'filtro-fornecedor',
-                mode: 'local',
-                allowBlank: true
+                url: '/api/fornecedores'
             });
-            fetch('/api/fornecedores').then(res => res.json()).then(data => comboFornecedores.store.loadData(data));
 
-            var comboOrigem = new Ext.form.ComboBox({
-                store: new Ext.data.Store({
-                    proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'NOME' }])
-                }),
-                typeAhead: true,
-                forceSelection: true,
-                triggerAction: 'all',
+            var comboOrigem = createRemoteCombo({
                 fieldLabel: 'Loja Origem',
-                displayField: 'NOME',
-                valueField: 'ID',
                 name: 'LOJA_ORIGEM',
                 id: 'filtro-origem',
-                mode: 'local',
-                allowBlank: true
+                url: '/api/lojas'
             });
-            fetch('/api/lojas').then(res => res.json()).then(data => comboOrigem.store.loadData(data));
 
-            var comboDestino = new Ext.form.ComboBox({
-                store: new Ext.data.Store({
-                    proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                    reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'NOME' }])
-                }),
-                typeAhead: true,
-                forceSelection: true,
-                triggerAction: 'all',
+            var comboDestino = createRemoteCombo({
                 fieldLabel: 'Loja Destino',
-                displayField: 'NOME',
-                valueField: 'ID',
                 name: 'LOJA_DESTINO',
                 id: 'filtro-destino',
-                mode: 'local',
-                allowBlank: true
+                url: '/api/lojas'
             });
-            fetch('/api/lojas').then(res => res.json()).then(data => comboDestino.store.loadData(data));
 
             var simple = new Ext.FormPanel({
                 labelWidth: 100,
@@ -210,3 +166,4 @@
         <div id="relatorio-tabela" style="padding: 20px;"></div>
     </body>
 </html>
+

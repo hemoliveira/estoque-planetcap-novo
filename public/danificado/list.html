@@ -23,29 +23,15 @@
                 ])
             });
 
-            var lojasStore = new Ext.data.Store({
-                proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
-            });
-
-            fetch('/api/usuario/lojas?username=' + encodeURIComponent(usuario))
-                .then(res => res.json())
-                .then(data => {
-                    lojasStore.loadData(data);
-                });
-
-            var comboLojas = new Ext.form.ComboBox({
+            var lojasStore = createRemoteComboStore([{ name: 'ID' }, { name: 'NOME' }]);
+            loadRemoteComboStore(lojasStore, '/api/usuario/lojas?username=' + encodeURIComponent(usuario));
+            var comboLojas = createRemoteCombo({
                 store: lojasStore,
-                typeAhead: true,
-                forceSelection: true,
-                triggerAction: 'all',
                 fieldLabel: 'Loja',
-                displayField:'NOME',
+                displayField: 'NOME',
                 valueField: 'ID',
                 name: 'LOJA',
-                id: 'filtro-loja',
-                mode: 'local',
-                allowBlank: true
+                id: 'filtro-loja'
             });
 
             function carregarDados() {

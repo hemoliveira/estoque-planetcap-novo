@@ -987,22 +987,22 @@ app.get("/trocas", async (req, res) => {
   try {
     const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
-    const lojasSnapshot = await db.collection("loja").get();
+    
+    // Busca as lojas e dados de usuário em paralelo
+    const promises = [db.collection("loja").get()];
+    if (username) {
+      promises.push(db.collection("usuario").where("username", "==", username).limit(1).get());
+    }
+    const [lojasSnapshot, uSnap] = await Promise.all(promises);
+
     const lojaMap = {};
     lojasSnapshot.forEach(doc => { lojaMap[doc.id] = doc.data().nome; });
     
-    const prodSnapshot = await db.collection("produto").get();
-    const prodMap = {};
-    prodSnapshot.forEach(doc => { prodMap[doc.id] = doc.data().codigo; });
-
     let userLojas = null;
-    if (username) {
-      const uSnap = await db.collection("usuario").where("username", "==", username).limit(1).get();
-      if (!uSnap.empty) {
-        const uData = uSnap.docs[0].data();
-        if (uData.perfil !== "ADMINISTRADOR" && uData.perfil !== "SUPERVISOR") {
-          userLojas = uData.lojas || [];
-        }
+    if (username && uSnap && !uSnap.empty) {
+      const uData = uSnap.docs[0].data();
+      if (uData.perfil !== "ADMINISTRADOR" && uData.perfil !== "SUPERVISOR") {
+        userLojas = uData.lojas || [];
       }
     }
 
@@ -1018,6 +1018,27 @@ app.get("/trocas", async (req, res) => {
       .orderBy("data", "desc")
       .limit(200)
       .get();
+
+    // Coleta apenas os IDs de produtos realmente presentes nos resultados
+    const produtoIds = [];
+    snapshot.forEach(doc => {
+      const d = doc.data();
+      const lojaNome = lojaMap[d.idLoja] || "";
+      if (userLojas && !userLojas.includes(d.idLoja)) return;
+      if (!lojaIdFiltro && LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
+      if (d.idProdutoEntrada) produtoIds.push(d.idProdutoEntrada);
+      if (d.idProdutoSaida) produtoIds.push(d.idProdutoSaida);
+    });
+
+    // Busca apenas os produtos necessários do lote de resultados
+    const prodMap = {};
+    if (produtoIds.length > 0) {
+      const prodDocs = await buscarProdutosPorIds(produtoIds);
+      prodDocs.forEach(doc => {
+        prodMap[doc.id] = doc.data().codigo;
+      });
+    }
+
     const list = [];
     snapshot.forEach(doc => {
       const d = doc.data();
@@ -1856,8 +1877,27 @@ app.post("/previsoes/deletar", async (req, res) => {
 
 // --- ENDPOINTS DE RELATÓRIOS ---
 
+const RELATORIOS_MAPEAMENTOS_CACHE_TTL_MS = 5 * 60 * 1000;
+let relatoriosMapeamentosCache = null;
+let relatoriosMapeamentosCacheExpiresAt = 0;
+
+function cloneMapeamentosRelatorios(mapeamentos) {
+  return {
+    catMap: { ...mapeamentos.catMap },
+    fornMap: { ...mapeamentos.fornMap },
+    fornOrdem: { ...mapeamentos.fornOrdem },
+    lojasList: mapeamentos.lojasList.map(l => ({ ...l })),
+    lojaMap: { ...mapeamentos.lojaMap }
+  };
+}
+
 // helper para resolver nomes de categorias e fornecedores
 async function getMapeamentosRelatorios() {
+  const now = Date.now();
+  if (relatoriosMapeamentosCache && relatoriosMapeamentosCacheExpiresAt > now) {
+    return cloneMapeamentosRelatorios(relatoriosMapeamentosCache);
+  }
+
   const cats = await db.collection("categoria").get();
   const catMap = {};
   cats.forEach(d => { catMap[d.id] = d.data().nome; });
@@ -1878,7 +1918,10 @@ async function getMapeamentosRelatorios() {
     lojaMap[d.id] = d.data().nome;
   });
 
-  return { catMap, fornMap, fornOrdem, lojasList, lojaMap };
+  relatoriosMapeamentosCache = { catMap, fornMap, fornOrdem, lojasList, lojaMap };
+  relatoriosMapeamentosCacheExpiresAt = now + RELATORIOS_MAPEAMENTOS_CACHE_TTL_MS;
+
+  return cloneMapeamentosRelatorios(relatoriosMapeamentosCache);
 }
 
 function normalizeFiltroId(value) {
@@ -2331,18 +2374,17 @@ app.post("/relatorios/resumo-mensal-loja", async (req, res) => {
 
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
 
-    // Query only by idLoja to avoid needing a composite index;
-    // date filtering is applied in-memory below.
+    // Consulta otimizada utilizando filtro de data no banco via índice composto
     const snap = await db.collection("movimentacoes")
       .where("idLoja", "==", idLoja)
+      .where("data", ">=", dataIStr)
+      .where("data", "<=", dataFStr)
       .get();
 
     const results = [];
     snap.forEach(doc => {
       const d = doc.data();
       const dataDoc = d.data || "";
-      // In-memory date range filter
-      if (dataDoc < dataIStr || dataDoc > dataFStr) return;
       results.push({
         data: dataDoc,
         movimentoTotal: d.movimentoTotal || 0,

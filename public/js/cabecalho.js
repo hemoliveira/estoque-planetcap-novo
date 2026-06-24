@@ -116,3 +116,38 @@ function addDateRangeQueryParams(queryParams, startFieldId, endFieldId) {
         queryParams.push('DATA_FINAL=' + encodeURIComponent(periodo.DATA_FINAL));
     }
 }
+
+function createRemoteComboStore(fields) {
+    return new Ext.data.Store({
+        proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
+        reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, fields)
+    });
+}
+
+function loadRemoteComboStore(store, url) {
+    fetch(url)
+        .then(function (res) { return res.json(); })
+        .then(function (data) { store.loadData(data); });
+    return store;
+}
+
+function createRemoteCombo(config) {
+    var store = config.store || createRemoteComboStore(config.fields || [{ name: 'ID' }, { name: 'NOME' }]);
+    if (config.url) {
+        loadRemoteComboStore(store, config.url);
+    }
+
+    return new Ext.form.ComboBox({
+        store: store,
+        typeAhead: true,
+        forceSelection: true,
+        triggerAction: 'all',
+        fieldLabel: config.fieldLabel,
+        displayField: config.displayField || 'NOME',
+        valueField: config.valueField || 'ID',
+        name: config.name,
+        id: config.id,
+        mode: 'local',
+        allowBlank: config.allowBlank !== undefined ? config.allowBlank : true
+    });
+}
