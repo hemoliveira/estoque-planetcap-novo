@@ -21,13 +21,11 @@ router.post("/login", async (req, res) => {
     }
 
     const userData = snapshot.docs[0].data();
-    if (userData.estoque !== 1) {
-      return res.json({ success: false, errors: { reason: "Usuário sem permissão de acesso!" } });
-    }
 
     // Registrar histórico de acesso
     try {
       const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
+      const ipClean = String(ip).replace('::ffff:', '');
       const agora = new Date();
       const dataStr = agora.getFullYear() + "-" + 
                       String(agora.getMonth() + 1).padStart(2, '0') + "-" + 
@@ -36,12 +34,27 @@ router.post("/login", async (req, res) => {
                       String(agora.getMinutes()).padStart(2, '0') + ":" + 
                       String(agora.getSeconds()).padStart(2, '0');
       
-      await db.collection("usuario_acesso").add({
+      const deleteAt = new Date();
+      deleteAt.setDate(deleteAt.getDate() + 90);
+
+      // Grava no log de acesso histórico (com TTL)
+      const addAcesso = db.collection("usuario_acesso").add({
         username: userData.username,
         data: dataStr,
-        ip: String(ip).replace('::ffff:', ''),
-        sistema: "ESTOQUE"
+        ip: ipClean,
+        sistema: "ESTOQUE",
+        deleteAt
       });
+
+      // Salva último acesso diretamente no documento do usuário
+      const updateUser = db.collection("usuario").doc(snapshot.docs[0].id).update({
+        ultimoAcesso: {
+          data: dataStr,
+          ip: ipClean
+        }
+      });
+
+      await Promise.all([addAcesso, updateUser]);
     } catch (e) {
       console.error("Erro ao gravar histórico de acesso:", e);
     }
@@ -70,9 +83,6 @@ router.get("/usuarios", async (req, res) => {
         USERNAME: d.username,
         PASSWORD: d.password || "",
         PERFIL: d.perfil,
-        ESTOQUE: d.estoque === 1 ? "Sim" : "Não",
-        CONTROLE_CI: d.controle_ci === 1 ? "Sim" : "Não",
-        CADASTRO_CLIENTE: d.cadastro === 1 ? "Sim" : "Não",
         LOJAS: d.lojas || []
       });
     });
@@ -83,7 +93,7 @@ router.get("/usuarios", async (req, res) => {
 });
 
 router.post("/usuarios/novo", async (req, res) => {
-  const { USERNAME, PASSWORD, PERFIL, ESTOQUE, CONTROLE_CI, CADASTRO_CLIENTE, LOJAS } = req.body;
+  const { USERNAME, PASSWORD, PERFIL, LOJAS } = req.body;
   if (!USERNAME || !PASSWORD) return res.json({ success: false, errors: { reason: "Usuário e Senha são obrigatórios" } });
 
   try {
@@ -98,9 +108,6 @@ router.post("/usuarios/novo", async (req, res) => {
       username: USERNAME,
       password: PASSWORD,
       perfil: PERFIL,
-      estoque: ESTOQUE === "Sim" ? 1 : 0,
-      controle_ci: CONTROLE_CI === "Sim" ? 1 : 0,
-      cadastro: CADASTRO_CLIENTE === "Sim" ? 1 : 0,
       lojas: arrayLojas
     });
 
@@ -111,7 +118,7 @@ router.post("/usuarios/novo", async (req, res) => {
 });
 
 router.post("/usuarios/editar", async (req, res) => {
-  const { id, USERNAME, PASSWORD, PERFIL, ESTOQUE, CONTROLE_CI, CADASTRO_CLIENTE, LOJAS } = req.body;
+  const { id, USERNAME, PASSWORD, PERFIL, LOJAS } = req.body;
   if (!id || !USERNAME || !PASSWORD) return res.json({ success: false, errors: { reason: "ID, Usuário e Senha são obrigatórios" } });
 
   try {
@@ -131,9 +138,6 @@ router.post("/usuarios/editar", async (req, res) => {
       username: USERNAME,
       password: PASSWORD,
       perfil: PERFIL,
-      estoque: ESTOQUE === "Sim" ? 1 : 0,
-      controle_ci: CONTROLE_CI === "Sim" ? 1 : 0,
-      cadastro: CADASTRO_CLIENTE === "Sim" ? 1 : 0,
       lojas: arrayLojas
     });
 

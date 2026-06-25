@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { db, getMapeamentosRelatorios, invalidateMapeamentosRelatorios } = require("./helpers");
+const { db, getMapeamentosRelatorios, invalidateMapeamentosRelatorios, syncNomeProdutos } = require("./helpers");
 
 // Endpoints de Fornecedores
 router.get("/", async (req, res) => {
@@ -58,10 +58,11 @@ router.post("/editar", async (req, res) => {
       return res.json({ success: false, errors: { reason: "Fornecedor já existe com este nome!" } });
     }
 
-    await db.collection("fornecedor").doc(id).update({ 
-      nome: nome.toUpperCase(), 
-      ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) 
-    });
+    const novoNome = nome.toUpperCase();
+    await Promise.all([
+      db.collection("fornecedor").doc(id).update({ nome: novoNome, ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) }),
+      syncNomeProdutos("idFornecedor", id, novoNome)
+    ]);
     invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {

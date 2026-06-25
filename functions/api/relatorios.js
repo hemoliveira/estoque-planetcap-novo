@@ -102,7 +102,7 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
 // 8.1. Relatório de Estoque Geral
 router.post("/estoque-geral", async (req, res) => {
   try {
-    const { CODIGO, DESCRICAO, CATEGORIA, CATEGORIA_ID, FORNECEDOR, FORNECEDOR_ID, ATIVO, PERIODO } = req.body;
+    const { CODIGO, DESCRICAO, CATEGORIA, CATEGORIA_ID, FORNECEDOR, FORNECEDOR_ID, ATIVO, PERIODO, LOJA_ID } = req.body;
     const categoriaId = normalizeFiltroId(CATEGORIA_ID);
     const fornecedorId = normalizeFiltroId(FORNECEDOR_ID);
 
@@ -118,7 +118,12 @@ router.post("/estoque-geral", async (req, res) => {
       getMapeamentosRelatorios(),
       produtosQuery.get()
     ]);
-    const { catMap, fornMap, fornOrdem, lojasList } = mapeamentos;
+    const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = mapeamentos;
+    console.log("DEBUG: LOJA_ID received in body =", LOJA_ID);
+    const lojaId = resolveLojaIdByNomeOuId(LOJA_ID, lojaMap);
+    console.log("DEBUG: lojaId resolved =", lojaId);
+    const lojasFiltered = lojaId ? lojasList.filter(l => l.id === lojaId) : lojasList;
+    console.log("DEBUG: lojasFiltered =", lojasFiltered.map(l => l.nome));
 
     let produtos = [];
     prodSnap.forEach(d => {
@@ -156,12 +161,11 @@ router.post("/estoque-geral", async (req, res) => {
       const dataIStr = dataI.toISOString().split('T')[0];
       const dataFStr = dataF.toISOString().split('T')[0];
 
-      promises.push(
-        db.collection("movimentacoes")
-          .where("data", ">=", dataIStr)
-          .where("data", "<=", dataFStr)
-          .get()
-      );
+      let movsQuery = db.collection("movimentacoes")
+        .where("data", ">=", dataIStr)
+        .where("data", "<=", dataFStr);
+      if (lojaId) movsQuery = movsQuery.where("idLoja", "==", lojaId);
+      promises.push(movsQuery.get());
     }
 
     const [estoqueDocs, movsSnap] = await Promise.all(promises);
@@ -186,23 +190,28 @@ router.post("/estoque-geral", async (req, res) => {
       });
     }
 
-    // Montar resultado final
-    const results = produtos.map(p => {
+    // Montar resultado final (apenas produtos com estoque > 0)
+    const results = produtos.reduce((acc, p) => {
       const lojaEstoque = {};
       let totalEstoque = 0;
-      lojasList.forEach(l => {
+      lojasFiltered.forEach(l => {
         const qtd = (estoqueMap[p.id] && estoqueMap[p.id][l.id]) || 0;
         lojaEstoque[l.nome] = qtd;
         totalEstoque += qtd;
       });
 
-      return {
+      // Inclui o produto se ele tem estoque > 0 ou se possui registro explícito (mesmo que quantidade = 0) nas lojas do filtro
+      const temRegistroEstoque = lojasFiltered.some(l => estoqueMap[p.id] && estoqueMap[p.id][l.id] !== undefined);
+      if (totalEstoque === 0 && !temRegistroEstoque) return acc; // omite produtos sem nenhum registro de estoque nas lojas filtradas
+
+      acc.push({
         ...p,
         lojas: lojaEstoque,
         total: totalEstoque,
         vendasPeriodo: vendasPeriodoMap[p.id] || 0
-      };
-    });
+      });
+      return acc;
+    }, []);
 
     // Ordenar por fornecedor e código
     results.sort((a, b) => {
@@ -210,7 +219,7 @@ router.post("/estoque-geral", async (req, res) => {
       return a.codigo.localeCompare(b.codigo);
     });
 
-    res.json({ lojas: lojasList, results });
+    res.json({ lojas: lojasFiltered, results });
   } catch (error) {
     res.status(500).send(error.toString());
   }

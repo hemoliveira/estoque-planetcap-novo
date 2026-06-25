@@ -1,5 +1,17 @@
 {
+  "name": "estoque-planetcap-novo",
+  "version": "1.0.0",
+  "description": "Controle de estoque Planet Cap",
+  "scripts": {
+    "build": "gulp build"
+  },
   "dependencies": {
     "firebase-admin": "^14.0.0"
+  },
+  "devDependencies": {
+    "gulp": "^5.0.0",
+    "gulp-clean": "^0.4.0",
+    "gulp-htmlmin": "^5.0.1",
+    "gulp-terser": "^2.1.0"
   }
 }

@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { db, invalidateMapeamentosRelatorios } = require("./helpers");
+const { db, invalidateMapeamentosRelatorios, syncNomeProdutos } = require("./helpers");
 
 // Endpoints de Categorias
 router.get("/", async (req, res) => {
@@ -55,7 +55,11 @@ router.post("/editar", async (req, res) => {
       return res.json({ success: false, errors: { reason: "Categoria já existe com este nome!" } });
     }
 
-    await db.collection("categoria").doc(id).update({ nome: nome.toUpperCase() });
+    const novoNome = nome.toUpperCase();
+    await Promise.all([
+      db.collection("categoria").doc(id).update({ nome: novoNome }),
+      syncNomeProdutos("idCategoria", id, novoNome)
+    ]);
     invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {

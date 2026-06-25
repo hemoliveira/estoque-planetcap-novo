@@ -408,15 +408,14 @@ async function runMigration() {
   // 2. Mapeamento das tabelas cadastrais
   const CATEGORIA_docs = parsedData.CATEGORIA.map(row => ({ id_mysql: row[0], nome: row[1] }));
   const FORNECEDOR_docs = parsedData.FORNECEDOR.map(row => ({ id_mysql: row[0], nome: row[1], ordem: row[2] }));
-  const LOJA_docs = parsedData.LOJA.map(row => ({ id_mysql: row[0], nome: row[1] }));
+  const LOJA_docs = parsedData.LOJA
+    .filter(row => row[0] !== 5 && row[0] !== 6 && row[0] !== 4)
+    .map(row => ({ id_mysql: row[0], nome: row[1] === 'Iguatemi' ? 'Villa Romana' : row[1] }));
   const USUARIO_docs = parsedData.USUARIO.map(row => ({
     id_mysql: row[0],
     username: row[1],
     password: row[2],
-    perfil: row[3],
-    estoque: row[4],
-    controle_ci: row[5],
-    cadastro: row[6]
+    perfil: row[3]
   }));
   const USUARIO_ACESSO_docs = parsedData.USUARIO_ACESSO.map(row => ({
     id_mysql: row[0],
@@ -425,16 +424,29 @@ async function runMigration() {
     sistema: row[3],
     ip: row[4]
   }));
-  const PRODUTO_docs = parsedData.PRODUTO.map(row => ({
-    id_mysql: row[0],
-    codigo: String(row[1]).toUpperCase().trim(),
-    descricao: row[2],
-    valorCusto: row[3],
-    valorVenda: row[4],
-    idFornecedor: row[5],
-    ativo: row[8] === 1,
-    idCategoria: row[9]
-  }));
+  // Mapeamento para desnormalização de nomes de Categoria e Fornecedor
+  const catNamesMap = {};
+  parsedData.CATEGORIA.forEach(row => { catNamesMap[String(row[0])] = row[1]; });
+
+  const fornNamesMap = {};
+  parsedData.FORNECEDOR.forEach(row => { fornNamesMap[String(row[0])] = row[1]; });
+
+  const PRODUTO_docs = parsedData.PRODUTO.map(row => {
+    const idFornecedor = row[5] !== null && row[5] !== undefined ? String(row[5]) : "";
+    const idCategoria = row[9] !== null && row[9] !== undefined ? String(row[9]) : "";
+    return {
+      id_mysql: row[0],
+      codigo: String(row[1]).toUpperCase().trim(),
+      descricao: row[2],
+      valorCusto: row[3],
+      valorVenda: row[4],
+      idFornecedor,
+      fornecedorNome: fornNamesMap[idFornecedor] || "",
+      ativo: row[8] === 1,
+      idCategoria,
+      categoriaNome: catNamesMap[idCategoria] || ""
+    };
+  });
 
   // Importa tabelas cadastrais
   await writeBatch("categoria", CATEGORIA_docs, "id_mysql");
@@ -448,6 +460,7 @@ async function runMigration() {
   console.log("Processando ENTRADAS...");
   const combinedEntradas = {};
   for (const [id, row] of Object.entries(parsedData.ENTRADA)) {
+    if (row[2] === 5 || row[2] === 6 || row[2] === 4) continue;
     combinedEntradas[id] = {
       data: row[1],
       idLoja: String(row[2]),
@@ -481,6 +494,7 @@ async function runMigration() {
   console.log("Processando DANIFICADOS...");
   const combinedDanificados = {};
   for (const [id, row] of Object.entries(parsedData.DANIFICADO)) {
+    if (row[2] === 5 || row[2] === 6 || row[2] === 4) continue;
     combinedDanificados[id] = {
       data: row[1],
       idLoja: String(row[2]),
@@ -514,6 +528,7 @@ async function runMigration() {
   console.log("Processando CONTAGENS...");
   const combinedContagens = {};
   for (const [id, row] of Object.entries(parsedData.CONTAGEM)) {
+    if (row[2] === 5 || row[2] === 6 || row[2] === 4) continue;
     combinedContagens[id] = {
       data: row[1],
       idLoja: String(row[2]),
@@ -547,6 +562,7 @@ async function runMigration() {
   console.log("Processando MOVIMENTAÇÕES...");
   const combinedMovimentacoes = {};
   for (const [id, row] of Object.entries(parsedData.MOVIMENTO)) {
+    if (row[2] === 5 || row[2] === 6 || row[2] === 4) continue;
     combinedMovimentacoes[id] = {
       data: row[1],
       idLoja: String(row[2]),
@@ -598,6 +614,7 @@ async function runMigration() {
   console.log("Processando TRANSFERÊNCIAS...");
   const combinedTransferencias = {};
   for (const [id, row] of Object.entries(parsedData.TRANSFERENCIA)) {
+    if (row[2] === 5 || row[2] === 6 || row[2] === 4 || row[3] === 5 || row[3] === 6 || row[3] === 4) continue;
     combinedTransferencias[id] = {
       data: row[1],
       idLojaOrigem: String(row[2]),
@@ -630,28 +647,32 @@ async function runMigration() {
 
   // 8. Mapeando Trocas (Tabela direta sem tabela de itens)
   console.log("Processando TROCAS...");
-  const TROCAS_docs = parsedData.TROCA.map(row => ({
-    id_mysql: row[0],
-    data: row[1],
-    idLoja: String(row[2]),
-    idProdutoEntrada: String(row[3]),
-    quantidadeEntrada: Number(row[4]) || 0,
-    idProdutoSaida: String(row[5]),
-    quantidadeSaida: Number(row[6]) || 0,
-    dataAtualizacao: row[7],
-    usuario: row[8] || "sistema",
-    isMigration: true
-  }));
+  const TROCAS_docs = parsedData.TROCA
+    .filter(row => row[2] !== 5 && row[2] !== 6 && row[2] !== 4)
+    .map(row => ({
+      id_mysql: row[0],
+      data: row[1],
+      idLoja: String(row[2]),
+      idProdutoEntrada: String(row[3]),
+      quantidadeEntrada: Number(row[4]) || 0,
+      idProdutoSaida: String(row[5]),
+      quantidadeSaida: Number(row[6]) || 0,
+      dataAtualizacao: row[7],
+      usuario: row[8] || "sistema",
+      isMigration: true
+    }));
   await writeBatch("trocas", TROCAS_docs, "id_mysql");
 
   // 9. Mapeando Estoques Finais (importando diretamente a tabela ESTOQUE)
   console.log("Processando ESTOQUES FINAIS...");
-  const ESTOQUES_docs = parsedData.ESTOQUE.map(row => ({
-    id: `${String(row[1])}_${String(row[2])}`,
-    idLoja: String(row[1]),
-    idProduto: String(row[2]),
-    quantidade: Number(row[3]) || 0
-  }));
+  const ESTOQUES_docs = parsedData.ESTOQUE
+    .filter(row => row[1] !== 5 && row[1] !== 6 && row[1] !== 4)
+    .map(row => ({
+      id: `${String(row[1])}_${String(row[2])}`,
+      idLoja: String(row[1]),
+      idProduto: String(row[2]),
+      quantidade: Number(row[3]) || 0
+    }));
   await writeBatch("estoques", ESTOQUES_docs, "id");
 
   console.log("Migração concluída com sucesso no Firestore!");

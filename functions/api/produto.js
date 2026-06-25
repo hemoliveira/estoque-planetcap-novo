@@ -5,22 +5,12 @@ const { db, textoContem, getMapeamentosRelatorios } = require("./helpers");
 // Endpoints de Produtos
 router.get("/", async (req, res) => {
   try {
-    const { CODIGO, DESCRICAO, CATEGORIA, FORNECEDOR, ATIVO } = req.query;
-    
-    // Obter categorias e fornecedores para mapear o nome amigável no Grid
+    const { CODIGO, DESCRICAO, CATEGORIA_ID, FORNECEDOR_ID, ATIVO } = req.query;
+
     const { catMap, fornMap } = await getMapeamentosRelatorios();
-    const catNomeToId = {};
-    Object.keys(catMap).forEach(id => {
-      catNomeToId[String(catMap[id] || "").toLowerCase()] = id;
-    });
 
-    const fornNomeToId = {};
-    Object.keys(fornMap).forEach(id => {
-      fornNomeToId[String(fornMap[id] || "").toLowerCase()] = id;
-    });
-
-    const categoriaFiltro = CATEGORIA ? catNomeToId[String(CATEGORIA).toLowerCase()] : "";
-    const fornecedorFiltro = FORNECEDOR ? fornNomeToId[String(FORNECEDOR).toLowerCase()] : "";
+    const categoriaFiltro = CATEGORIA_ID ? String(CATEGORIA_ID).trim() : "";
+    const fornecedorFiltro = FORNECEDOR_ID ? String(FORNECEDOR_ID).trim() : "";
 
     let query = db.collection("produto");
     if (categoriaFiltro) {
@@ -40,8 +30,6 @@ router.get("/", async (req, res) => {
       const d = doc.data();
       if (!textoContem(d.codigo, CODIGO)) return;
       if (!textoContem(d.descricao, DESCRICAO)) return;
-      if (CATEGORIA && !categoriaFiltro && catMap[d.idCategoria] !== CATEGORIA) return;
-      if (FORNECEDOR && !fornecedorFiltro && fornMap[d.idFornecedor] !== FORNECEDOR) return;
 
       list.push({
         ID: doc.id,
@@ -49,12 +37,40 @@ router.get("/", async (req, res) => {
         DESCRICAO: d.descricao,
         VALOR_CUSTO: d.valorCusto !== undefined ? Number(d.valorCusto).toFixed(2) : "0.00",
         VALOR_VENDA: d.valorVenda !== undefined ? Number(d.valorVenda).toFixed(2) : "0.00",
-        CATEGORIA: catMap[d.idCategoria] || "",
-        FORNECEDOR: fornMap[d.idFornecedor] || "",
+        CATEGORIA: d.categoriaNome || catMap[d.idCategoria] || "",
+        FORNECEDOR: d.fornecedorNome || fornMap[d.idFornecedor] || "",
         ATIVO: d.ativo ? "Sim" : "Não"
       });
     });
     res.json({ total: list.length, results: list });
+  } catch (error) {
+    res.status(500).send(error.toString());
+  }
+});
+
+router.get("/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const doc = await db.collection("produto").doc(id).get();
+    if (!doc.exists) {
+      return res.status(404).json({ success: false, errors: { reason: "Produto não encontrado!" } });
+    }
+    const d = doc.data();
+    const { catMap, fornMap } = await getMapeamentosRelatorios();
+    
+    res.json({
+      success: true,
+      data: {
+        ID: doc.id,
+        CODIGO: d.codigo,
+        DESCRICAO: d.descricao,
+        VALOR_CUSTO: d.valorCusto !== undefined ? Number(d.valorCusto).toFixed(2) : "0.00",
+        VALOR_VENDA: d.valorVenda !== undefined ? Number(d.valorVenda).toFixed(2) : "0.00",
+        CATEGORIA: d.categoriaNome || catMap[d.idCategoria] || "",
+        FORNECEDOR: d.fornecedorNome || fornMap[d.idFornecedor] || "",
+        ATIVO: d.ativo ? "Sim" : "Não"
+      }
+    });
   } catch (error) {
     res.status(500).send(error.toString());
   }
@@ -86,7 +102,9 @@ router.post("/novo", async (req, res) => {
       valorCusto: isNaN(custo) ? 0 : custo,
       valorVenda: isNaN(venda) ? 0 : venda,
       idCategoria,
+      categoriaNome: CATEGORIA || "",
       idFornecedor,
+      fornecedorNome: FORNECEDOR || "",
       ativo: ATIVO === "Sim",
       dataAtualizacao: new Date().toISOString().split('T')[0]
     });
@@ -128,7 +146,9 @@ router.post("/editar", async (req, res) => {
       valorCusto: isNaN(custo) ? 0 : custo,
       valorVenda: isNaN(venda) ? 0 : venda,
       idCategoria,
+      categoriaNome: CATEGORIA || "",
       idFornecedor,
+      fornecedorNome: FORNECEDOR || "",
       ativo: ATIVO === "Sim",
       dataAtualizacao: new Date().toISOString().split('T')[0]
     });

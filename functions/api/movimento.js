@@ -160,6 +160,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
       observacoes: OBSERVACOES || "",
       itens
     });
+    await applyStockDeltas(itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -193,11 +194,14 @@ router.post("/movimentacoes/editar", async (req, res) => {
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
     
-    await applyStockDeltas([
-      ...(oldData.itens || []).map(item => ({ idLoja: oldData.idLoja, idProduto: item.idProduto, delta: item.quantidade })),
-      ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
+    await Promise.all([
+      docRef.collection("historico").add({ ...oldData, _savedAt: new Date().toISOString(), _savedBy: username || "sistema" }),
+      applyStockDeltas([
+        ...(oldData.itens || []).map(item => ({ idLoja: oldData.idLoja, idProduto: item.idProduto, delta: item.quantidade })),
+        ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
+      ])
     ]);
-    
+
     await docRef.update({
       data: formattedDate,
       idLoja,
@@ -231,7 +235,13 @@ router.post("/movimentacoes/editar", async (req, res) => {
 
 router.post("/movimentacoes/deletar", async (req, res) => {
   try {
-    await db.collection("movimentacoes").doc(req.body.id).delete();
+    const docRef = db.collection("movimentacoes").doc(req.body.id);
+    const snap = await docRef.get();
+    if (snap.exists) {
+      const d = snap.data();
+      if (d.itens) await applyStockDeltas(d.itens.map(item => ({ idLoja: d.idLoja, idProduto: item.idProduto, delta: item.quantidade })));
+    }
+    await docRef.delete();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -283,22 +293,18 @@ router.get("/trocas", async (req, res) => {
       .limit(200)
       .get();
 
-    const produtoIds = [];
+    const semCodigo = [];
     snapshot.forEach(doc => {
       const d = doc.data();
-      const lojaNome = lojaMap[d.idLoja] || "";
       if (userLojas && !userLojas.includes(d.idLoja)) return;
-      if (!lojaIdFiltro && LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
-      if (d.idProdutoEntrada) produtoIds.push(d.idProdutoEntrada);
-      if (d.idProdutoSaida) produtoIds.push(d.idProdutoSaida);
+      if (!d.codigoEntrada && d.idProdutoEntrada) semCodigo.push(d.idProdutoEntrada);
+      if (!d.codigoSaida && d.idProdutoSaida) semCodigo.push(d.idProdutoSaida);
     });
 
     const prodMap = {};
-    if (produtoIds.length > 0) {
-      const prodDocs = await buscarProdutosPorIds(produtoIds);
-      prodDocs.forEach(doc => {
-        prodMap[doc.id] = doc.data().codigo;
-      });
+    if (semCodigo.length > 0) {
+      const prodDocs = await buscarProdutosPorIds(semCodigo);
+      prodDocs.forEach(doc => { prodMap[doc.id] = doc.data().codigo; });
     }
 
     const list = [];
@@ -313,9 +319,9 @@ router.get("/trocas", async (req, res) => {
         DATA: d.data,
         LOJA: lojaNome,
         idLoja: d.idLoja,
-        CODIGO_ORIGEM: prodMap[d.idProdutoEntrada] || "",
+        CODIGO_ORIGEM: d.codigoEntrada || prodMap[d.idProdutoEntrada] || "",
         QTDE_ORIGEM: d.quantidadeEntrada,
-        CODIGO_DESTINO: prodMap[d.idProdutoSaida] || "",
+        CODIGO_DESTINO: d.codigoSaida || prodMap[d.idProdutoSaida] || "",
         QTDE_DESTINO: d.quantidadeSaida
       });
     });
@@ -330,19 +336,23 @@ router.get("/trocas/:id", async (req, res) => {
     const doc = await db.collection("trocas").doc(req.params.id).get();
     if (!doc.exists) return res.status(404).send("Não encontrado");
     const d = doc.data();
-    
-    const [{ lojaMap }, prodEntradaDoc, prodSaidaDoc] = await Promise.all([
-      getMapeamentosRelatorios(),
-      db.collection("produto").doc(d.idProdutoEntrada).get(),
-      db.collection("produto").doc(d.idProdutoSaida).get()
-    ]);
+
+    const needsLookup = !d.codigoEntrada || !d.codigoSaida;
+    const promises = [getMapeamentosRelatorios()];
+    if (needsLookup) {
+      promises.push(
+        db.collection("produto").doc(d.idProdutoEntrada).get(),
+        db.collection("produto").doc(d.idProdutoSaida).get()
+      );
+    }
+    const [{ lojaMap }, prodEntradaDoc, prodSaidaDoc] = await Promise.all(promises);
 
     res.json({
       id: doc.id,
       ...d,
       lojaNome: lojaMap[d.idLoja] || "",
-      CODIGO_ORIGEM: prodEntradaDoc.exists ? prodEntradaDoc.data().codigo : "",
-      CODIGO_DESTINO: prodSaidaDoc.exists ? prodSaidaDoc.data().codigo : ""
+      CODIGO_ORIGEM: d.codigoEntrada || (prodEntradaDoc && prodEntradaDoc.exists ? prodEntradaDoc.data().codigo : ""),
+      CODIGO_DESTINO: d.codigoSaida || (prodSaidaDoc && prodSaidaDoc.exists ? prodSaidaDoc.data().codigo : "")
     });
   } catch (error) {
     res.status(500).send(error.toString());
@@ -371,12 +381,18 @@ router.post("/trocas/nova", async (req, res) => {
       data: formattedDate,
       idLoja,
       idProdutoEntrada: peSnap.docs[0].id,
+      codigoEntrada: String(CODIGO_ORIGEM).toUpperCase().trim(),
       quantidadeEntrada: parseInt(QTDE_ORIGEM) || 0,
       idProdutoSaida: psSnap.docs[0].id,
+      codigoSaida: String(CODIGO_DESTINO).toUpperCase().trim(),
       quantidadeSaida: parseInt(QTDE_DESTINO) || 0,
       dataAtualizacao: new Date().toISOString().split('T')[0],
       usuario: username || "sistema"
     });
+    await applyStockDeltas([
+      { idLoja, idProduto: peSnap.docs[0].id, delta: parseInt(QTDE_ORIGEM) || 0 },
+      { idLoja, idProduto: psSnap.docs[0].id, delta: -(parseInt(QTDE_DESTINO) || 0) }
+    ]);
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -403,13 +419,25 @@ router.post("/trocas/editar", async (req, res) => {
     if (peSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + CODIGO_ORIGEM } });
     if (psSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + CODIGO_DESTINO } });
     const idLoja = storeVal.id;
-    
+    const oldData = oldSnap.data();
+
+    await Promise.all([
+      docRef.collection("historico").add({ ...oldData, _savedAt: new Date().toISOString(), _savedBy: username || "sistema" }),
+      applyStockDeltas([
+        { idLoja: oldData.idLoja, idProduto: oldData.idProdutoEntrada, delta: -oldData.quantidadeEntrada },
+        { idLoja: oldData.idLoja, idProduto: oldData.idProdutoSaida, delta: oldData.quantidadeSaida },
+        { idLoja, idProduto: peSnap.docs[0].id, delta: parseInt(QTDE_ORIGEM) || 0 },
+        { idLoja, idProduto: psSnap.docs[0].id, delta: -(parseInt(QTDE_DESTINO) || 0) }
+      ])
+    ]);
     await docRef.update({
       data: formattedDate,
       idLoja,
       idProdutoEntrada: peSnap.docs[0].id,
+      codigoEntrada: String(CODIGO_ORIGEM).toUpperCase().trim(),
       quantidadeEntrada: parseInt(QTDE_ORIGEM) || 0,
       idProdutoSaida: psSnap.docs[0].id,
+      codigoSaida: String(CODIGO_DESTINO).toUpperCase().trim(),
       quantidadeSaida: parseInt(QTDE_DESTINO) || 0,
       dataAtualizacao: new Date().toISOString().split('T')[0],
       usuario: username || "sistema"
@@ -422,7 +450,16 @@ router.post("/trocas/editar", async (req, res) => {
 
 router.post("/trocas/deletar", async (req, res) => {
   try {
-    await db.collection("trocas").doc(req.body.id).delete();
+    const docRef = db.collection("trocas").doc(req.body.id);
+    const snap = await docRef.get();
+    if (snap.exists) {
+      const d = snap.data();
+      await applyStockDeltas([
+        { idLoja: d.idLoja, idProduto: d.idProdutoSaida, delta: d.quantidadeSaida },
+        { idLoja: d.idLoja, idProduto: d.idProdutoEntrada, delta: -d.quantidadeEntrada }
+      ]);
+    }
+    await docRef.delete();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -473,6 +510,7 @@ router.post("/danificados/nova", async (req, res) => {
       usuario: username || "sistema",
       itens
     });
+    await applyStockDeltas(itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -505,11 +543,14 @@ router.post("/danificados/editar", async (req, res) => {
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe um registro para esta loja com esta data!" } });
     
-    await applyStockDeltas([
-      ...(oldData.itens || []).map(item => ({ idLoja: oldData.idLoja, idProduto: item.idProduto, delta: item.quantidade })),
-      ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
+    await Promise.all([
+      docRef.collection("historico").add({ ...oldData, _savedAt: new Date().toISOString(), _savedBy: username || "sistema" }),
+      applyStockDeltas([
+        ...(oldData.itens || []).map(item => ({ idLoja: oldData.idLoja, idProduto: item.idProduto, delta: item.quantidade })),
+        ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
+      ])
     ]);
-    
+
     await docRef.update({
       data: formattedDate,
       idLoja,
@@ -525,7 +566,13 @@ router.post("/danificados/editar", async (req, res) => {
 
 router.post("/danificados/deletar", async (req, res) => {
   try {
-    await db.collection("danificados").doc(req.body.id).delete();
+    const docRef = db.collection("danificados").doc(req.body.id);
+    const snap = await docRef.get();
+    if (snap.exists) {
+      const d = snap.data();
+      if (d.itens) await applyStockDeltas(d.itens.map(item => ({ idLoja: d.idLoja, idProduto: item.idProduto, delta: item.quantidade })));
+    }
+    await docRef.delete();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -576,6 +623,7 @@ router.post("/entradas/nova", async (req, res) => {
       usuario: username || "sistema",
       itens
     });
+    await applyStockDeltas(itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: item.quantidade })));
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -608,11 +656,14 @@ router.post("/entradas/editar", async (req, res) => {
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe uma Entrada para esta loja com esta data!" } });
     
-    await applyStockDeltas([
-      ...(oldData.itens || []).map(item => ({ idLoja: oldData.idLoja, idProduto: item.idProduto, delta: -item.quantidade })),
-      ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: item.quantidade }))
+    await Promise.all([
+      docRef.collection("historico").add({ ...oldData, _savedAt: new Date().toISOString(), _savedBy: username || "sistema" }),
+      applyStockDeltas([
+        ...(oldData.itens || []).map(item => ({ idLoja: oldData.idLoja, idProduto: item.idProduto, delta: -item.quantidade })),
+        ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: item.quantidade }))
+      ])
     ]);
-    
+
     await docRef.update({
       data: formattedDate,
       idLoja,
@@ -628,7 +679,13 @@ router.post("/entradas/editar", async (req, res) => {
 
 router.post("/entradas/deletar", async (req, res) => {
   try {
-    await db.collection("entradas").doc(req.body.id).delete();
+    const docRef = db.collection("entradas").doc(req.body.id);
+    const snap = await docRef.get();
+    if (snap.exists) {
+      const d = snap.data();
+      if (d.itens) await applyStockDeltas(d.itens.map(item => ({ idLoja: d.idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
+    }
+    await docRef.delete();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -689,6 +746,10 @@ router.post("/transferencias/nova", async (req, res) => {
       usuario: username || "sistema",
       itens
     });
+    await applyStockDeltas(itens.flatMap(item => ([
+      { idLoja: idLojaOrigem, idProduto: item.idProduto, delta: -item.quantidade },
+      { idLoja: idLojaDestino, idProduto: item.idProduto, delta: item.quantidade }
+    ])));
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -725,17 +786,20 @@ router.post("/transferencias/editar", async (req, res) => {
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe uma Transferência para esta loja com esta data!" } });
     
-    await applyStockDeltas([
-      ...(oldData.itens || []).flatMap(item => ([
-        { idLoja: oldData.idLojaOrigem, idProduto: item.idProduto, delta: item.quantidade },
-        { idLoja: oldData.idLojaDestino, idProduto: item.idProduto, delta: -item.quantidade }
-      ])),
-      ...itens.flatMap(item => ([
-        { idLoja: idLojaOrigem, idProduto: item.idProduto, delta: -item.quantidade },
-        { idLoja: idLojaDestino, idProduto: item.idProduto, delta: item.quantidade }
-      ]))
+    await Promise.all([
+      docRef.collection("historico").add({ ...oldData, _savedAt: new Date().toISOString(), _savedBy: username || "sistema" }),
+      applyStockDeltas([
+        ...(oldData.itens || []).flatMap(item => ([
+          { idLoja: oldData.idLojaOrigem, idProduto: item.idProduto, delta: item.quantidade },
+          { idLoja: oldData.idLojaDestino, idProduto: item.idProduto, delta: -item.quantidade }
+        ])),
+        ...itens.flatMap(item => ([
+          { idLoja: idLojaOrigem, idProduto: item.idProduto, delta: -item.quantidade },
+          { idLoja: idLojaDestino, idProduto: item.idProduto, delta: item.quantidade }
+        ]))
+      ])
     ]);
-    
+
     await docRef.update({
       data: formattedDate,
       idLojaOrigem,
@@ -752,7 +816,16 @@ router.post("/transferencias/editar", async (req, res) => {
 
 router.post("/transferencias/deletar", async (req, res) => {
   try {
-    await db.collection("transferencias").doc(req.body.id).delete();
+    const docRef = db.collection("transferencias").doc(req.body.id);
+    const snap = await docRef.get();
+    if (snap.exists) {
+      const d = snap.data();
+      if (d.itens) await applyStockDeltas(d.itens.flatMap(item => ([
+        { idLoja: d.idLojaOrigem, idProduto: item.idProduto, delta: item.quantidade },
+        { idLoja: d.idLojaDestino, idProduto: item.idProduto, delta: -item.quantidade }
+      ])));
+    }
+    await docRef.delete();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -803,6 +876,7 @@ router.post("/contagens/nova", async (req, res) => {
       usuario: username || "sistema",
       itens
     });
+    await applyStockAbsoluteValues(itens.map(item => ({ idLoja, idProduto: item.idProduto, quantidade: item.quantidade })));
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -834,8 +908,11 @@ router.post("/contagens/editar", async (req, res) => {
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe uma Contagem para esta loja com esta data!" } });
     
-    await applyStockAbsoluteValues(itens.map(item => ({ idLoja, idProduto: item.idProduto, quantidade: item.quantidade })));
-    
+    await Promise.all([
+      docRef.collection("historico").add({ ...oldSnap.data(), _savedAt: new Date().toISOString(), _savedBy: username || "sistema" }),
+      applyStockAbsoluteValues(itens.map(item => ({ idLoja, idProduto: item.idProduto, quantidade: item.quantidade })))
+    ]);
+
     await docRef.update({
       data: formattedDate,
       idLoja,
@@ -920,6 +997,7 @@ router.post("/previsoes/editar", async (req, res) => {
     if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
     const itens = itemVal.items;
     
+    await docRef.collection("historico").add({ ...oldSnap.data(), _savedAt: new Date().toISOString(), _savedBy: username || "sistema" });
     await docRef.update({
       data: formattedDate,
       dataAtualizacao: new Date().toISOString().split('T')[0],

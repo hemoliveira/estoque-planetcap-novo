@@ -88,23 +88,25 @@ async function validateProductsAndQuantities(codes, quantities) {
     }
     const snapshots = await Promise.all(promises);
     const prodMap = {};
-    
+
     snapshots.forEach(snap => {
       snap.forEach(doc => {
-        prodMap[doc.data().codigo] = doc.id;
+        const d = doc.data();
+        prodMap[d.codigo] = { id: doc.id, descricao: d.descricao || "" };
       });
     });
 
     const items = [];
     for (let i = 0; i < cleanCods.length; i++) {
       const c = cleanCods[i];
-      const idProduto = prodMap[c];
-      if (!idProduto) {
+      const prodInfo = prodMap[c];
+      if (!prodInfo) {
         return { success: false, reason: `Código de Produto inexistente: ${c}` };
       }
       items.push({
-        idProduto,
+        idProduto: prodInfo.id,
         codigo: c,
+        descricao: prodInfo.descricao,
         quantidade: normalizedQts[i]
       });
     }
