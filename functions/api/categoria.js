@@ -71,6 +71,11 @@ router.post("/deletar", async (req, res) => {
   const { id } = req.body;
   if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
   try {
+    const prodSnapshot = await db.collection("produto").where("idCategoria", "==", id).limit(1).get();
+    if (!prodSnapshot.empty) {
+      return res.json({ success: false, errors: { reason: "Categoria não pôde ser removida, está sendo referenciada em um produto!" } });
+    }
+
     await db.collection("categoria").doc(id).delete();
     invalidateMapeamentosRelatorios();
     res.json({ success: true });

@@ -161,11 +161,6 @@ function resolveDateRange(dataInicial, dataFinal) {
   };
 }
 
-function resolveLojaIdFilter(loja, lojaMap) {
-  const lojaId = normalizeFiltroId(loja);
-  return lojaId && lojaMap[lojaId] ? lojaId : "";
-}
-
 function resolveLojaIdByNomeOuId(loja, lojaMap) {
   const filtro = normalizeFiltroId(loja);
   if (!filtro) return "";
@@ -312,6 +307,7 @@ const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
   const snap = await db.collection("movimentacoes")
     .where("data", ">=", dataIStr)
     .where("data", "<=", dataFStr)
+    .limit(1000)
     .get();
 
   const financeiro = {}; // { data: { idLoja: { movimentoTotal, etc } } }

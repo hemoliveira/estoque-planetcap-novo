@@ -68,6 +68,7 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
 
     const snap = await query
       .orderBy("data", "desc")
+      .limit(1000)
       .get();
 
     const acumulado = {}; // { idProduto: { idLoja: quantidade } }
