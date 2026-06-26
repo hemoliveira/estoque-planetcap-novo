@@ -49,24 +49,6 @@
       ]
     },
     {
-      "collectionGroup": "movimentacoes",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "idLoja", "order": "ASCENDING" },
-        { "fieldPath": "tipo", "order": "ASCENDING" },
-        { "fieldPath": "data", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "movimentacoes",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "idLoja", "order": "ASCENDING" },
-        { "fieldPath": "tipo", "order": "ASCENDING" },
-        { "fieldPath": "data", "order": "ASCENDING" }
-      ]
-    },
-    {
       "collectionGroup": "produto",
       "queryScope": "COLLECTION",
       "fields": [
@@ -140,5 +122,12 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "usuario_acesso",
+      "fieldPath": "deleteAt",
+      "ttl": true,
+      "indexes": []
+    }
+  ]
 }

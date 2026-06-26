@@ -1,6 +1,7 @@
 /**
  * delete_old_usuario_acesso.js
- * Apaga registros da colecao usuario_acesso com mais de 6 meses no Firestore.
+ * Apaga registros da colecao usuario_acesso com mais de 90 dias no Firestore.
+ * Antes de deletar, exporta um backup local da colecao.
  */
 
 const { initializeApp, cert } = require('firebase-admin/app');
@@ -23,6 +24,35 @@ if (!credentialPath) {
 
 initializeApp({ credential: cert(credentialPath), projectId: 'estoque-planetcap' });
 const db = getFirestore();
+const RETENTION_DAYS = 90;
+
+function serialize(value) {
+  if (value instanceof Date) return { __type: 'Date', value: value.toISOString() };
+  if (value && typeof value.toDate === 'function') return { __type: 'Timestamp', value: value.toDate().toISOString() };
+  if (Array.isArray(value)) return value.map(serialize);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, serialize(v)]));
+  }
+  return value;
+}
+
+function timestampForFilename() {
+  return new Date().toISOString().replace(/[:.]/g, '-');
+}
+
+async function backupUsuarioAcesso(docs) {
+  const backupDir = path.join(process.cwd(), 'backups');
+  fs.mkdirSync(backupDir, { recursive: true });
+  const outPath = path.join(backupDir, `usuario_acesso-backup-${timestampForFilename()}.json`);
+  const payload = {
+    generatedAt: new Date().toISOString(),
+    collection: 'usuario_acesso',
+    total: docs.length,
+    docs: docs.map(doc => ({ id: doc.id, data: serialize(doc.data()) }))
+  };
+  fs.writeFileSync(outPath, JSON.stringify(payload, null, 2));
+  console.log(`Backup gerado: ${outPath}`);
+}
 
 async function deletarEmLotes(docs, label) {
   let batch = db.batch();
@@ -44,8 +74,8 @@ async function deletarEmLotes(docs, label) {
 }
 
 async function main() {
-  const hoje = new Date();
-  const limite = new Date(hoje.setMonth(hoje.getMonth() - 6));
+  const limite = new Date();
+  limite.setDate(limite.getDate() - RETENTION_DAYS);
   
   const year = limite.getFullYear();
   const month = String(limite.getMonth() + 1).padStart(2, '0');
@@ -58,6 +88,7 @@ async function main() {
   console.log(`Excluindo acessos anteriores a: ${dataLimiteStr}...`);
 
   const snap = await db.collection('usuario_acesso').get();
+  await backupUsuarioAcesso(snap.docs);
   
   const docsParaDeletar = [];
   snap.forEach(doc => {

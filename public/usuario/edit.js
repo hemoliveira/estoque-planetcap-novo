@@ -39,6 +39,26 @@ const editId = localStorage.getItem('edit_usuario_id');
                 fromStore: lojasStore
             });
 
+            function aplicarLojasSelecionadas(ids) {
+                const idsSelecionados = (ids || []).map(String);
+                const selecionadas = [];
+
+                idsSelecionados.forEach(id => {
+                    lojasStore.each(record => {
+                        if (String(record.get('ID')) === id) {
+                            selecionadas.push(record);
+                            return false;
+                        }
+                    });
+                });
+
+                selecionadas.forEach(record => {
+                    lojasStore.remove(record);
+                    selector.toStore.add(record);
+                });
+                selector.valueChanged(selector.toStore);
+            }
+
             var simple = new Ext.FormPanel({
                 labelWidth: 170,
                 labelAlign: 'right',
@@ -75,6 +95,9 @@ const editId = localStorage.getItem('edit_usuario_id');
                     handler: function() {
                         simple.getForm().submit({
                             method: 'POST',
+                            params: {
+                                LOJAS: selector.getValue()
+                            },
                             waitTitle: 'Salvando',
                             waitMsg: 'Salvando usuário...',
                             success: function() {
@@ -116,7 +139,7 @@ const editId = localStorage.getItem('edit_usuario_id');
 
                     // Carrega as lojas que este usuário possui permissão de acesso
                     if (record.LOJAS && record.LOJAS.length > 0) {
-                        selector.setValue(record.LOJAS.join(','));
+                        aplicarLojasSelecionadas(record.LOJAS);
                     }
                 } else {
                     Ext.Msg.alert('Erro', 'Usuário não encontrado!', function() {

@@ -284,6 +284,7 @@ async function runMigration() {
     FORNECEDOR: [],
     LOJA: [],
     USUARIO: [],
+    USUARIO_LOJA: [],
     USUARIO_ACESSO: [],
     PRODUTO: [],
     ESTOQUE: [],
@@ -411,11 +412,21 @@ async function runMigration() {
   const LOJA_docs = parsedData.LOJA
     .filter(row => row[0] !== 5 && row[0] !== 6 && row[0] !== 4)
     .map(row => ({ id_mysql: row[0], nome: row[1] === 'Iguatemi' ? 'Villa Romana' : row[1] }));
+  const lojaIdsAtivas = new Set(LOJA_docs.map(loja => String(loja.id_mysql)));
+  const userLojasMap = {};
+  parsedData.USUARIO_LOJA.forEach(row => {
+    const idUsuario = String(row[1]);
+    const idLoja = String(row[2]);
+    if (!lojaIdsAtivas.has(idLoja)) return;
+    if (!userLojasMap[idUsuario]) userLojasMap[idUsuario] = new Set();
+    userLojasMap[idUsuario].add(idLoja);
+  });
   const USUARIO_docs = parsedData.USUARIO.map(row => ({
     id_mysql: row[0],
     username: row[1],
     password: row[2],
-    perfil: row[3]
+    perfil: row[3],
+    lojas: [...(userLojasMap[String(row[0])] || [])].sort((a, b) => Number(a) - Number(b))
   }));
   const USUARIO_ACESSO_docs = parsedData.USUARIO_ACESSO.map(row => ({
     id_mysql: row[0],

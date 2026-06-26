@@ -1,73 +1,28 @@
 const express = require("express");
 const router = express.Router();
+// Lazy-load node-fetch inside the login handler to speed up cold start
 const { db, resolveDateRange, getMapeamentosRelatorios } = require("./helpers");
 
-// Endpoint de login customizado que consulta a coleção 'usuario'
+// Proxy de login que encaminha a requisição ao serviço Cloud Run e devolve a resposta com cabeçalhos CORS
 router.post("/login", async (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) {
     return res.json({ success: false, errors: { reason: "Usuário e senha são obrigatórios." } });
   }
-
   try {
-    const snapshot = await db.collection("usuario")
-      .where("username", "==", username)
-      .where("password", "==", password)
-      .limit(1)
-      .get();
-
-    if (snapshot.empty) {
-      return res.json({ success: false, errors: { reason: "Usuário ou Senha inválida. Tente novamente!" } });
-    }
-
-    const userData = snapshot.docs[0].data();
-
-    // Registrar histórico de acesso
-    try {
-      const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
-      const ipClean = String(ip).replace('::ffff:', '');
-      const agora = new Date();
-      const dataStr = agora.getFullYear() + "-" + 
-                      String(agora.getMonth() + 1).padStart(2, '0') + "-" + 
-                      String(agora.getDate()).padStart(2, '0') + " " + 
-                      String(agora.getHours()).padStart(2, '0') + ":" + 
-                      String(agora.getMinutes()).padStart(2, '0') + ":" + 
-                      String(agora.getSeconds()).padStart(2, '0');
-      
-      const deleteAt = new Date();
-      deleteAt.setDate(deleteAt.getDate() + 90);
-
-      // Grava no log de acesso histórico (com TTL)
-      const addAcesso = db.collection("usuario_acesso").add({
-        username: userData.username,
-        data: dataStr,
-        ip: ipClean,
-        sistema: "ESTOQUE",
-        deleteAt
-      });
-
-      // Salva último acesso diretamente no documento do usuário
-      const updateUser = db.collection("usuario").doc(snapshot.docs[0].id).update({
-        ultimoAcesso: {
-          data: dataStr,
-          ip: ipClean
-        }
-      });
-
-      await Promise.all([addAcesso, updateUser]);
-    } catch (e) {
-      console.error("Erro ao gravar histórico de acesso:", e);
-    }
-
-    res.json({
-      success: true,
-      user: {
-        username: userData.username,
-        perfil: userData.perfil
-      }
-    });
-  } catch (error) {
-    res.json({ success: false, errors: { reason: "Erro ao processar login: " + error.toString() } });
+    const fetch = require("node-fetch");
+const response = await fetch("https://api-gchbaaojxa-uc.a.run.app/api/login", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ username, password })
+});
+    const data = await response.json();
+    // Garante cabeçalho CORS
+    res.set("Access-Control-Allow-Origin", "*");
+    res.json(data);
+  } catch (err) {
+    console.error("Erro ao chamar Cloud Run:", err);
+    res.json({ success: false, errors: { reason: "Erro ao conectar ao serviço de login." } });
   }
 });
 
@@ -95,22 +50,18 @@ router.get("/usuarios", async (req, res) => {
 router.post("/usuarios/novo", async (req, res) => {
   const { USERNAME, PASSWORD, PERFIL, LOJAS } = req.body;
   if (!USERNAME || !PASSWORD) return res.json({ success: false, errors: { reason: "Usuário e Senha são obrigatórios" } });
-
   try {
     const exists = await db.collection("usuario").where("username", "==", USERNAME).limit(1).get();
     if (!exists.empty) {
       return res.json({ success: false, errors: { reason: "Usuário já cadastrado!" } });
     }
-
     const arrayLojas = LOJAS ? LOJAS.split(",").filter(x => x !== "") : [];
-
     const docRef = await db.collection("usuario").add({
       username: USERNAME,
       password: PASSWORD,
       perfil: PERFIL,
       lojas: arrayLojas
     });
-
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -120,27 +71,20 @@ router.post("/usuarios/novo", async (req, res) => {
 router.post("/usuarios/editar", async (req, res) => {
   const { id, USERNAME, PASSWORD, PERFIL, LOJAS } = req.body;
   if (!id || !USERNAME || !PASSWORD) return res.json({ success: false, errors: { reason: "ID, Usuário e Senha são obrigatórios" } });
-
   try {
     const exists = await db.collection("usuario").where("username", "==", USERNAME).limit(2).get();
     let duplicado = false;
-    exists.forEach(doc => {
-      if (doc.id !== id) duplicado = true;
-    });
-
+    exists.forEach(doc => { if (doc.id !== id) duplicado = true; });
     if (duplicado) {
       return res.json({ success: false, errors: { reason: "Nome de Usuário já está sendo utilizado!" } });
     }
-
     const arrayLojas = LOJAS ? LOJAS.split(",").filter(x => x !== "") : [];
-
     await db.collection("usuario").doc(id).update({
       username: USERNAME,
       password: PASSWORD,
       perfil: PERFIL,
       lojas: arrayLojas
     });
-
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -177,10 +121,7 @@ router.get("/usuario/lojas", async (req, res) => {
     const lojasPermitidas = userData.lojas || [];
     const list = lojasList
       .filter(loja => isSpecial || lojasPermitidas.includes(loja.id))
-      .map(loja => ({
-        ID: loja.id,
-        NOME: loja.nome
-      }));
+      .map(loja => ({ ID: loja.id, NOME: loja.nome }));
     res.json({ total: list.length, results: list });
   } catch (error) {
     res.status(500).send(error.toString());
@@ -199,11 +140,9 @@ router.post("/usuarios/alterar-senha", async (req, res) => {
       .where("password", "==", currentPassword)
       .limit(1)
       .get();
-    
     if (snapshot.empty) {
       return res.json({ success: false, errors: { reason: "Senha atual incorreta." } });
     }
-    
     const docId = snapshot.docs[0].id;
     await db.collection("usuario").doc(docId).update({ password: newPassword });
     res.json({ success: true });
@@ -218,11 +157,9 @@ router.get("/usuarios/acessos", async (req, res) => {
     const { DATA_INICIAL, DATA_FINAL } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
     let query = db.collection("usuario_acesso");
-
     query = query
-      .where("data", ">=", dataIStr + "T00:00:00")
-      .where("data", "<=", dataFStr + "T23:59:59");
-
+      .where("data", ">=", dataIStr + " 00:00:00")
+      .where("data", "<=", dataFStr + " 23:59:59");
     const snapshot = await query.orderBy("data", "desc").limit(300).get();
     const list = [];
     snapshot.forEach(doc => {

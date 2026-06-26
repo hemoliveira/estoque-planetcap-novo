@@ -21,14 +21,14 @@ Ext.onReady(function(){
                 fieldLabel: 'Loja Origem',
                 name: 'LOJA_ORIGEM',
                 id: 'filtro-origem',
-                url: '/api/lojas'
+                url: '/api/usuario/lojas?username=' + encodeURIComponent(usuario)
             });
 
             var comboDestino = createRemoteCombo({
                 fieldLabel: 'Loja Destino',
                 name: 'LOJA_DESTINO',
                 id: 'filtro-destino',
-                url: '/api/lojas'
+                url: '/api/usuario/lojas?username=' + encodeURIComponent(usuario)
             });
 
             var simple = new Ext.FormPanel({
@@ -80,6 +80,7 @@ Ext.onReady(function(){
                 var periodo = getDateRangePayload();
                 
                 var payload = {
+                    username: usuario,
                     DATA_INICIAL: periodo.DATA_INICIAL,
                     DATA_FINAL: periodo.DATA_FINAL,
                     LOJA_ORIGEM: Ext.getCmp('filtro-origem').getValue(),

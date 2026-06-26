@@ -17,7 +17,7 @@ Ext.onReady(function(){
                 fieldLabel: 'Loja',
                 name: 'LOJA',
                 id: 'filtro-loja',
-                url: '/api/lojas'
+                url: '/api/usuario/lojas?username=' + encodeURIComponent(usuario)
             });
 
             var simple = new Ext.FormPanel({
@@ -77,6 +77,7 @@ Ext.onReady(function(){
                 var periodo = getDateRangePayload();
                 
                 var payload = {
+                    username: usuario,
                     DATA_INICIAL: periodo.DATA_INICIAL,
                     DATA_FINAL: periodo.DATA_FINAL,
                     LOJA: Ext.getCmp('filtro-loja').getValue(),

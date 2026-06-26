@@ -7,7 +7,7 @@ if (perfil !== 'ADMINISTRADOR') {
                 fieldLabel: 'Loja',
                 name: 'LOJA',
                 id: 'filtro-loja',
-                url: '/api/lojas',
+                url: '/api/usuario/lojas?username=' + encodeURIComponent(usuario),
                 allowBlank: false
             });
 
@@ -65,6 +65,7 @@ if (perfil !== 'ADMINISTRADOR') {
                 }
                 
                 var payload = {
+                    username: usuario,
                     DATA_INICIAL: periodo.DATA_INICIAL,
                     DATA_FINAL: periodo.DATA_FINAL,
                     LOJA: lj

@@ -52,4 +52,4 @@ app.use("/produtos", produtoRouter);
 app.use("/", movimentoRouter);
 app.use("/relatorios", relatoriosRouter);
 
-exports.api = onRequest({ region: REGION }, app);
+exports.api = onRequest({ region: REGION, timeoutSeconds: 60 }, app);

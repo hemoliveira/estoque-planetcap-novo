@@ -46,6 +46,7 @@ if (perfil !== 'ADMINISTRADOR') {
                 var periodo = getDateRangePayload();
                 
                 var payload = {
+                    username: usuario,
                     DATA_INICIAL: periodo.DATA_INICIAL,
                     DATA_FINAL: periodo.DATA_FINAL
                 };

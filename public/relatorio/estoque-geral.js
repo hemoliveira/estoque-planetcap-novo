@@ -28,7 +28,7 @@ Ext.onReady(function(){
                 fieldLabel: 'Loja',
                 name: 'LOJA',
                 id: 'filtro-loja',
-                url: '/api/lojas',
+                url: '/api/usuario/lojas?username=' + encodeURIComponent(usuario),
                 listeners: {
                     blur: function(combo) {
                         // Limpa o valor interno quando o usuário apaga o texto do campo
@@ -101,6 +101,7 @@ Ext.onReady(function(){
                 }
 
                 var payload = {
+                    username: usuario,
                     CODIGO: Ext.getCmp('filtro-codigo').getValue(),
                     DESCRICAO: Ext.getCmp('filtro-descricao').getValue(),
                     CATEGORIA_ID: Ext.getCmp('filtro-categoria').getValue(),

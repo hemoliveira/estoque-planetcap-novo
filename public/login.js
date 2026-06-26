@@ -9,27 +9,7 @@
             document.cookie = name + "=" + (value || "")  + expires + "; path=/";
         }
 
-        // Redireciona as requisições /api para produção quando rodando localmente
-        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-            // Intercepta ExtJS Ajax requests
-            if (typeof Ext !== 'undefined') {
-                Ext.Ajax.on('beforerequest', function(conn, options) {
-                    if (options.url && options.url.startsWith('/api/')) {
-                        options.url = 'https://api-gchbaaojxa-uc.a.run.app' + options.url;
-                    }
-                });
-            }
-            // Intercepta native fetch requests
-            const originalFetch = window.fetch;
-            window.fetch = function(input, init) {
-                if (typeof input === 'string' && input.startsWith('/api/')) {
-                    input = 'https://api-gchbaaojxa-uc.a.run.app' + input;
-                } else if (input instanceof URL && input.pathname.startsWith('/api/')) {
-                    return originalFetch(new URL(input.pathname, 'https://api-gchbaaojxa-uc.a.run.app'), init);
-                }
-                return originalFetch(input, init);
-            };
-        }
+        // When running on localhost the requests are sent to the local proxy (Firebase Functions). No rewrite needed.
 
         Ext.onReady(function(){
             Ext.QuickTips.init();
