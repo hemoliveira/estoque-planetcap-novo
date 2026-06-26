@@ -46,10 +46,6 @@ router.post("/login", async (req, res) => {
       return res.json({ success: false, errors: { reason: "Usuário ou Senha inválida. Tente novamente!" } });
     }
 
-    if (userData.estoque !== 1) {
-      return res.json({ success: false, errors: { reason: "Usuário sem permissão de acesso!" } });
-    }
-
     // Registrar histórico de acesso
     try {
       const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
@@ -94,9 +90,6 @@ router.get("/usuarios", async (req, res) => {
         ID: doc.id,
         USERNAME: d.username,
         PERFIL: d.perfil,
-        ESTOQUE: d.estoque === 1 ? "Sim" : "Não",
-        CONTROLE_CI: d.controle_ci === 1 ? "Sim" : "Não",
-        CADASTRO_CLIENTE: d.cadastro === 1 ? "Sim" : "Não",
         LOJAS: d.lojas || []
       });
     });
@@ -123,9 +116,6 @@ router.post("/usuarios/novo", async (req, res) => {
       username: USERNAME,
       password: hash,
       perfil: PERFIL,
-      estoque: 1,
-      controle_ci: 0,
-      cadastro: 0,
       lojas: arrayLojas
     });
 
