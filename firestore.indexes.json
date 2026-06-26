@@ -120,6 +120,14 @@
         { "fieldPath": "username", "order": "ASCENDING" },
         { "fieldPath": "data", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "estoques",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "idProduto", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": [
