@@ -1,8 +1,0 @@
-{
-  "name": "estoque-planetcap-novo",
-  "version": "1.0.0",
-  "description": "Controle de estoque Planet Cap",
-  "dependencies": {
-    "firebase-admin": "^14.0.0"
-  }
-}
