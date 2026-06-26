@@ -1,0 +1,9 @@
+{
+  "name": "scripts",
+  "description": "Scripts utilitários de manutenção do banco de dados",
+  "private": true,
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "firebase-admin": "^13.10.0"
+  }
+}

@@ -1,6 +1,7 @@
 # Dependências e Pacotes
 node_modules/
 functions/node_modules/
+scripts/node_modules/
 jspm_packages/
 web_components/
 
