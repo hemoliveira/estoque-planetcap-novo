@@ -44,8 +44,15 @@ service-account*.json
 *.sln
 *.sw?
 
+# Build artifacts
+dist/
+
 # Arquivos do Sistema Operacional
 .DS_Store
 Thumbs.db
 ehthumbs.db
 desktop.ini
+
+# Agentes e Inteligência Artificial (Antigravity)
+.gemini/
+.agents/

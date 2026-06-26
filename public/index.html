@@ -11,20 +11,7 @@
         <!-- Cabeçalho Dinâmico Unificado (verifica cookies, executa overrides e renderiza o topo) -->
         <script type="text/javascript" src="/js/cabecalho.js"></script>
         
-        <script type="text/javascript">
-            // Exibição dos menus dinâmicos baseados no perfil obtido de cabecalho.js
-            Ext.onReady(function(){
-                if (perfil === 'GERENTE' || perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
-                    document.getElementById("secao-gerentes").style.display = "block";
-                }
-                if (perfil === 'SUPERVISOR' || perfil === 'ADMINISTRADOR') {
-                    document.getElementById("secao-supervisores").style.display = "block";
-                }
-                if (perfil === 'ADMINISTRADOR') {
-                    document.getElementById("secao-administradores").style.display = "block";
-                }
-            });
-        </script>
+        <script type="text/javascript" src="index.js"></script>
     </head>
     <body>        
         <div id="formulario" style="font-family: verdana;font-size: 11px;padding:20px; vertical-align: top"> 
@@ -38,7 +25,7 @@
                 <div id="secao-gerentes" style="display: none;">
                     <br>Gerentes<br><br>
                     <a href="/entrada/list.html">Entrada de Produtos</a><br><br>
-                    <a href="/transferencia/list.html">Transferência de Produtos</a><br><br>
+                    <!-- <a href="/transferencia/list.html">Transferência de Produtos</a><br><br> -->
                     <a href="/contagem/list.html">Contagem de Estoque</a><br><br>
                 </div>
 
@@ -49,7 +36,7 @@
                     <a href="/produto/list.html">Cadastro de Produtos</a><br><br>
                     <a href="/relatorio/movimentos.html">Relatório de Movimentos</a><br><br>
                     <a href="/relatorio/entradas.html">Relatório de Entradas</a><br><br>
-                    <a href="/relatorio/transferencias.html">Relatório de Transferências</a><br><br>
+                    <!-- <a href="/relatorio/transferencias.html">Relatório de Transferências</a><br><br> -->
                     <a href="/relatorio/contagens.html">Relatório de Contagens</a><br><br>
                     <a href="/relatorio/danificados.html">Relatório de Produtos Danificados</a><br><br>
                 </div>

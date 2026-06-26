@@ -1,5 +1,11 @@
 const admin = require("firebase-admin");
-const db = admin.firestore();
+let _db = null;
+const db = new Proxy({}, {
+  get(_, prop) {
+    if (!_db) _db = admin.firestore();
+    return _db[prop].bind(_db);
+  }
+});
 
 function stockDocId(idLoja, idProduto) {
   return `${idLoja}_${idProduto}`;
@@ -257,8 +263,18 @@ async function getMapeamentosRelatorios() {
   const lojasList = [];
   const lojaMap = {};
   lojas.forEach(d => {
-    lojasList.push({ id: d.id, nome: d.data().nome });
-    lojaMap[d.id] = d.data().nome;
+    const data = d.data();
+    lojasList.push({
+      id: d.id,
+      nome: data.nome,
+      ordem: data.ordem || 0,
+      email: data.email || ""
+    });
+    lojaMap[d.id] = data.nome;
+  });
+  lojasList.sort((a, b) => {
+    if (a.ordem !== b.ordem) return a.ordem - b.ordem;
+    return a.nome.localeCompare(b.nome);
   });
 
   cacheMapeamentos = { catMap, fornMap, fornOrdem, lojasList, lojaMap };
@@ -270,6 +286,19 @@ async function getMapeamentosRelatorios() {
 function invalidateMapeamentosRelatorios() {
   cacheMapeamentos = null;
   cacheMapeamentosTime = 0;
+}
+
+async function syncNomeProdutos(idCampo, id, novoNome) {
+  const nomeCampo = idCampo === "idCategoria" ? "categoriaNome" : "fornecedorNome";
+  const snapshot = await db.collection("produto").where(idCampo, "==", id).get();
+  if (snapshot.empty) return;
+  for (let i = 0; i < snapshot.docs.length; i += 500) {
+    const batch = db.batch();
+    snapshot.docs.slice(i, i + 500).forEach(doc => {
+      batch.update(doc.ref, { [nomeCampo]: novoNome });
+    });
+    await batch.commit();
+  }
 }
 
 const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
@@ -401,6 +430,7 @@ module.exports = {
   buscarProdutosPorIds,
   getMapeamentosRelatorios,
   invalidateMapeamentosRelatorios,
+  syncNomeProdutos,
   obterResumoFinanceiro,
   handleCollectionList
 };

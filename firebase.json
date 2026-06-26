@@ -28,7 +28,7 @@
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "public, max-age=31536000, immutable"
+            "value": "public, max-age=300"
           }
         ]
       },
@@ -37,7 +37,7 @@
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "public, max-age=31536000, immutable"
+            "value": "public, max-age=300"
           }
         ]
       },
@@ -54,11 +54,8 @@
     "rewrites": [
       {
         "source": "/api/**",
-        "function": "api"
-      },
-      {
-        "source": "**",
-        "destination": "/index.html"
+        "function": "api",
+        "region": "southamerica-east1"
       }
     ]
   },

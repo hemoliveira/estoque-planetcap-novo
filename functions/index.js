@@ -1,12 +1,13 @@
-const functions = require("firebase-functions");
-const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated } = require("firebase-functions/v2/firestore");
+const { onRequest } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
 
-if (process.env.FUNCTIONS_EMULATOR) {
+const REGION = "southamerica-east1";
+
+if (process.env.FUNCTIONS_EMULATOR === "true") {
   const keyPath = path.join(__dirname, "..", "estoque-planetcap-firebase-adminsdk-fbsvc-c314e622c7.json");
   if (fs.existsSync(keyPath)) {
     process.env.GOOGLE_APPLICATION_CREDENTIALS = keyPath;
@@ -14,9 +15,6 @@ if (process.env.FUNCTIONS_EMULATOR) {
 }
 
 admin.initializeApp();
-
-// Importação de Helpers e Módulos de Rotas (após inicialização do Firebase Admin)
-const { applyStockDeltas, applyStockAbsoluteValues } = require("./api/helpers");
 
 const categoriaRouter = require("./api/categoria");
 const fornecedorRouter = require("./api/fornecedor");
@@ -138,10 +136,14 @@ app.use(cors({ origin: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Middleware para remover o prefixo /api enviado pelo Firebase Hosting
+// Middleware para remover o prefixo /api enviado pelo Firebase Hosting ou emulador
 app.use((req, res, next) => {
-  if (req.url.startsWith('/api')) {
-    req.url = req.url.replace('/api', '');
+  const apiIndex = req.url.indexOf('/api');
+  if (apiIndex !== -1) {
+    req.url = req.url.substring(apiIndex + 4);
+    if (!req.url.startsWith('/')) {
+      req.url = '/' + req.url;
+    }
   }
   next();
 });
@@ -155,4 +157,4 @@ app.use("/produtos", produtoRouter);
 app.use("/", movimentoRouter);
 app.use("/relatorios", relatoriosRouter);
 
-exports.api = functions.https.onRequest(app);
+exports.api = onRequest({ region: REGION, timeoutSeconds: 60 }, app);

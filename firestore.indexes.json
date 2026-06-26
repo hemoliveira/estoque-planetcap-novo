@@ -49,39 +49,6 @@
       ]
     },
     {
-      "collectionGroup": "transferencias",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "idLojaOrigem", "order": "ASCENDING" },
-        { "fieldPath": "data", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "transferencias",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "idLojaOrigem", "order": "ASCENDING" },
-        { "fieldPath": "data", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "transferencias",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "idLojaDestino", "order": "ASCENDING" },
-        { "fieldPath": "data", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "transferencias",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "idLojaOrigem", "order": "ASCENDING" },
-        { "fieldPath": "idLojaDestino", "order": "ASCENDING" },
-        { "fieldPath": "data", "order": "ASCENDING" }
-      ]
-    },
-    {
       "collectionGroup": "produto",
       "queryScope": "COLLECTION",
       "fields": [
@@ -113,7 +80,54 @@
         { "fieldPath": "idCategoria", "order": "ASCENDING" },
         { "fieldPath": "idFornecedor", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "entradas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "danificados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "contagens",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "trocas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "idLoja", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "usuario_acesso",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "username", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "DESCENDING" }
+      ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "usuario_acesso",
+      "fieldPath": "deleteAt",
+      "ttl": true,
+      "indexes": []
+    }
+  ]
 }
