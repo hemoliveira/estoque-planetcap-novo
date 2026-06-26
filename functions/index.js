@@ -63,11 +63,6 @@ exports.onCreateContagem = onDocumentCreated("contagens/{id}", async (event) => 
   await applyStockAbsoluteValues(data.itens.map(item => ({ idLoja: data.idLoja, idProduto: item.idProduto, quantidade: item.quantidade })));
 });
 
-// 6. CONTAGEM_PRODUTO: onDelete (Opcional, apenas remove histórico)
-exports.onDeleteContagem = onDocumentDeleted("contagens/{id}", async (event) => {
-  // Lógica opcional se houver necessidade de reverter contagem anterior
-});
-
 // 7. MOVIMENTO_PRODUTO: onCreate
 exports.onCreateMovimento = onDocumentCreated("movimentacoes/{id}", async (event) => {
   const data = event.data.data();
