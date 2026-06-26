@@ -1,8 +1,15 @@
 const express = require("express");
 const router = express.Router();
+const bcrypt = require("bcrypt");
 const { db, resolveDateRange, getMapeamentosRelatorios } = require("./helpers");
 
-// Endpoint de login customizado que consulta a coleção 'usuario'
+const SALT_ROUNDS = 10;
+
+function isBcryptHash(str) {
+  return typeof str === "string" && (str.startsWith("$2b$") || str.startsWith("$2a$"));
+}
+
+// Endpoint de login
 router.post("/login", async (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) {
@@ -12,7 +19,6 @@ router.post("/login", async (req, res) => {
   try {
     const snapshot = await db.collection("usuario")
       .where("username", "==", username)
-      .where("password", "==", password)
       .limit(1)
       .get();
 
@@ -20,7 +26,26 @@ router.post("/login", async (req, res) => {
       return res.json({ success: false, errors: { reason: "Usuário ou Senha inválida. Tente novamente!" } });
     }
 
-    const userData = snapshot.docs[0].data();
+    const doc = snapshot.docs[0];
+    const userData = doc.data();
+    const storedPassword = userData.password || "";
+
+    let senhaValida = false;
+    if (isBcryptHash(storedPassword)) {
+      senhaValida = await bcrypt.compare(password, storedPassword);
+    } else {
+      // Senha ainda em texto puro (pré-migração): compara diretamente e migra
+      senhaValida = password === storedPassword;
+      if (senhaValida) {
+        const hash = await bcrypt.hash(storedPassword, SALT_ROUNDS);
+        await db.collection("usuario").doc(doc.id).update({ password: hash });
+      }
+    }
+
+    if (!senhaValida) {
+      return res.json({ success: false, errors: { reason: "Usuário ou Senha inválida. Tente novamente!" } });
+    }
+
     if (userData.estoque !== 1) {
       return res.json({ success: false, errors: { reason: "Usuário sem permissão de acesso!" } });
     }
@@ -29,13 +54,13 @@ router.post("/login", async (req, res) => {
     try {
       const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
       const agora = new Date();
-      const dataStr = agora.getFullYear() + "-" + 
-                      String(agora.getMonth() + 1).padStart(2, '0') + "-" + 
-                      String(agora.getDate()).padStart(2, '0') + " " + 
-                      String(agora.getHours()).padStart(2, '0') + ":" + 
-                      String(agora.getMinutes()).padStart(2, '0') + ":" + 
+      const dataStr = agora.getFullYear() + "-" +
+                      String(agora.getMonth() + 1).padStart(2, '0') + "-" +
+                      String(agora.getDate()).padStart(2, '0') + " " +
+                      String(agora.getHours()).padStart(2, '0') + ":" +
+                      String(agora.getMinutes()).padStart(2, '0') + ":" +
                       String(agora.getSeconds()).padStart(2, '0');
-      
+
       await db.collection("usuario_acesso").add({
         username: userData.username,
         data: dataStr,
@@ -68,7 +93,6 @@ router.get("/usuarios", async (req, res) => {
       list.push({
         ID: doc.id,
         USERNAME: d.username,
-        PASSWORD: d.password || "",
         PERFIL: d.perfil,
         ESTOQUE: d.estoque === 1 ? "Sim" : "Não",
         CONTROLE_CI: d.controle_ci === 1 ? "Sim" : "Não",
@@ -93,10 +117,11 @@ router.post("/usuarios/novo", async (req, res) => {
     }
 
     const arrayLojas = LOJAS ? LOJAS.split(",").filter(x => x !== "") : [];
+    const hash = await bcrypt.hash(PASSWORD, SALT_ROUNDS);
 
     const docRef = await db.collection("usuario").add({
       username: USERNAME,
-      password: PASSWORD,
+      password: hash,
       perfil: PERFIL,
       estoque: ESTOQUE === "Sim" ? 1 : 0,
       controle_ci: CONTROLE_CI === "Sim" ? 1 : 0,
@@ -112,7 +137,7 @@ router.post("/usuarios/novo", async (req, res) => {
 
 router.post("/usuarios/editar", async (req, res) => {
   const { id, USERNAME, PASSWORD, PERFIL, ESTOQUE, CONTROLE_CI, CADASTRO_CLIENTE, LOJAS } = req.body;
-  if (!id || !USERNAME || !PASSWORD) return res.json({ success: false, errors: { reason: "ID, Usuário e Senha são obrigatórios" } });
+  if (!id || !USERNAME) return res.json({ success: false, errors: { reason: "ID e Usuário são obrigatórios" } });
 
   try {
     const exists = await db.collection("usuario").where("username", "==", USERNAME).limit(2).get();
@@ -127,16 +152,21 @@ router.post("/usuarios/editar", async (req, res) => {
 
     const arrayLojas = LOJAS ? LOJAS.split(",").filter(x => x !== "") : [];
 
-    await db.collection("usuario").doc(id).update({
+    const update = {
       username: USERNAME,
-      password: PASSWORD,
       perfil: PERFIL,
       estoque: ESTOQUE === "Sim" ? 1 : 0,
       controle_ci: CONTROLE_CI === "Sim" ? 1 : 0,
       cadastro: CADASTRO_CLIENTE === "Sim" ? 1 : 0,
       lojas: arrayLojas
-    });
+    };
 
+    // Só atualiza a senha se uma nova senha foi enviada
+    if (PASSWORD && PASSWORD.trim() !== "") {
+      update.password = isBcryptHash(PASSWORD) ? PASSWORD : await bcrypt.hash(PASSWORD, SALT_ROUNDS);
+    }
+
+    await db.collection("usuario").doc(id).update(update);
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -192,16 +222,29 @@ router.post("/usuarios/alterar-senha", async (req, res) => {
   try {
     const snapshot = await db.collection("usuario")
       .where("username", "==", username)
-      .where("password", "==", currentPassword)
       .limit(1)
       .get();
-    
+
     if (snapshot.empty) {
+      return res.json({ success: false, errors: { reason: "Usuário não encontrado." } });
+    }
+
+    const doc = snapshot.docs[0];
+    const storedPassword = doc.data().password || "";
+
+    let senhaValida = false;
+    if (isBcryptHash(storedPassword)) {
+      senhaValida = await bcrypt.compare(currentPassword, storedPassword);
+    } else {
+      senhaValida = currentPassword === storedPassword;
+    }
+
+    if (!senhaValida) {
       return res.json({ success: false, errors: { reason: "Senha atual incorreta." } });
     }
-    
-    const docId = snapshot.docs[0].id;
-    await db.collection("usuario").doc(docId).update({ password: newPassword });
+
+    const hash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    await db.collection("usuario").doc(doc.id).update({ password: hash });
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
