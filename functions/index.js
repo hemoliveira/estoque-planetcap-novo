@@ -1,4 +1,5 @@
 const { onRequest } = require("firebase-functions/v2/https");
+const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const admin = require("firebase-admin");
 const express = require("express");
 const cors = require("cors");
@@ -23,6 +24,7 @@ const produtoRouter = require("./api/produto");
 const usuarioRouter = require("./api/usuario");
 const movimentoRouter = require("./api/movimento");
 const relatoriosRouter = require("./api/relatorios");
+const { applyStockDeltas, applyStockAbsoluteValues } = require("./api/helpers");
 
 // --- Triggers Firestore correspondentes às 13 Triggers MySQL ---
 

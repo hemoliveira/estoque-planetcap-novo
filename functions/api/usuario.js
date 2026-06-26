@@ -10,15 +10,12 @@ function isBcryptHash(str) {
 }
 
 // Endpoint de login
-// Lazy-load node-fetch inside the login handler to speed up cold start
-const { db, resolveDateRange, getMapeamentosRelatorios } = require("./helpers");
-
-// Proxy de login que encaminha a requisição ao serviço Cloud Run e devolve a resposta com cabeçalhos CORS
 router.post("/login", async (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) {
     return res.json({ success: false, errors: { reason: "Usuário e senha são obrigatórios." } });
   }
+
   try {
     const snapshot = await db.collection("usuario")
       .where("username", "==", username)
@@ -83,19 +80,6 @@ router.post("/login", async (req, res) => {
     });
   } catch (error) {
     res.json({ success: false, errors: { reason: "Erro ao processar login: " + error.toString() } });
-    const fetch = require("node-fetch");
-const response = await fetch("https://api-gchbaaojxa-uc.a.run.app/api/login", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ username, password })
-});
-    const data = await response.json();
-    // Garante cabeçalho CORS
-    res.set("Access-Control-Allow-Origin", "*");
-    res.json(data);
-  } catch (err) {
-    console.error("Erro ao chamar Cloud Run:", err);
-    res.json({ success: false, errors: { reason: "Erro ao conectar ao serviço de login." } });
   }
 });
 
@@ -110,6 +94,9 @@ router.get("/usuarios", async (req, res) => {
         ID: doc.id,
         USERNAME: d.username,
         PERFIL: d.perfil,
+        ESTOQUE: d.estoque === 1 ? "Sim" : "Não",
+        CONTROLE_CI: d.controle_ci === 1 ? "Sim" : "Não",
+        CADASTRO_CLIENTE: d.cadastro === 1 ? "Sim" : "Não",
         LOJAS: d.lojas || []
       });
     });
@@ -120,13 +107,15 @@ router.get("/usuarios", async (req, res) => {
 });
 
 router.post("/usuarios/novo", async (req, res) => {
-  const { USERNAME, PASSWORD, PERFIL, LOJAS } = req.body;
+  const { USERNAME, PASSWORD, PERFIL, ESTOQUE, CONTROLE_CI, CADASTRO_CLIENTE, LOJAS } = req.body;
   if (!USERNAME || !PASSWORD) return res.json({ success: false, errors: { reason: "Usuário e Senha são obrigatórios" } });
+
   try {
     const exists = await db.collection("usuario").where("username", "==", USERNAME).limit(1).get();
     if (!exists.empty) {
       return res.json({ success: false, errors: { reason: "Usuário já cadastrado!" } });
     }
+
     const arrayLojas = LOJAS ? LOJAS.split(",").filter(x => x !== "") : [];
     const hash = await bcrypt.hash(PASSWORD, SALT_ROUNDS);
 
@@ -134,8 +123,12 @@ router.post("/usuarios/novo", async (req, res) => {
       username: USERNAME,
       password: hash,
       perfil: PERFIL,
+      estoque: ESTOQUE === "Sim" ? 1 : 0,
+      controle_ci: CONTROLE_CI === "Sim" ? 1 : 0,
+      cadastro: CADASTRO_CLIENTE === "Sim" ? 1 : 0,
       lojas: arrayLojas
     });
+
     res.json({ success: true, id: docRef.id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -149,16 +142,22 @@ router.post("/usuarios/editar", async (req, res) => {
   try {
     const exists = await db.collection("usuario").where("username", "==", USERNAME).limit(2).get();
     let duplicado = false;
-    exists.forEach(doc => { if (doc.id !== id) duplicado = true; });
+    exists.forEach(doc => {
+      if (doc.id !== id) duplicado = true;
+    });
+
     if (duplicado) {
       return res.json({ success: false, errors: { reason: "Nome de Usuário já está sendo utilizado!" } });
     }
+
     const arrayLojas = LOJAS ? LOJAS.split(",").filter(x => x !== "") : [];
 
     const update = {
-    await db.collection("usuario").doc(id).update({
       username: USERNAME,
       perfil: PERFIL,
+      estoque: ESTOQUE === "Sim" ? 1 : 0,
+      controle_ci: CONTROLE_CI === "Sim" ? 1 : 0,
+      cadastro: CADASTRO_CLIENTE === "Sim" ? 1 : 0,
       lojas: arrayLojas
     };
 
@@ -168,7 +167,6 @@ router.post("/usuarios/editar", async (req, res) => {
     }
 
     await db.collection("usuario").doc(id).update(update);
-    });
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -205,7 +203,10 @@ router.get("/usuario/lojas", async (req, res) => {
     const lojasPermitidas = userData.lojas || [];
     const list = lojasList
       .filter(loja => isSpecial || lojasPermitidas.includes(loja.id))
-      .map(loja => ({ ID: loja.id, NOME: loja.nome }));
+      .map(loja => ({
+        ID: loja.id,
+        NOME: loja.nome
+      }));
     res.json({ total: list.length, results: list });
   } catch (error) {
     res.status(500).send(error.toString());
@@ -256,9 +257,11 @@ router.get("/usuarios/acessos", async (req, res) => {
     const { DATA_INICIAL, DATA_FINAL } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
     let query = db.collection("usuario_acesso");
+
     query = query
       .where("data", ">=", dataIStr + " 00:00:00")
       .where("data", "<=", dataFStr + " 23:59:59");
+
     const snapshot = await query.orderBy("data", "desc").limit(300).get();
     const list = [];
     snapshot.forEach(doc => {
