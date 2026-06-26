@@ -419,9 +419,6 @@ const handleCollectionList = async (collectionName, req, res) => {
 
 module.exports = {
   db,
-  stockDocId,
-  updateStock,
-  setStockAbsolute,
   applyStockDeltas,
   applyStockAbsoluteValues,
   floatVal,
@@ -430,7 +427,6 @@ module.exports = {
   formatDateOnly,
   parseDateFilter,
   resolveDateRange,
-  resolveLojaIdFilter,
   resolveLojaIdByNomeOuId,
   aplicarFiltroLojasPermitidas,
   filtrarProdutoPorCadastro,
