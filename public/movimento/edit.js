@@ -379,8 +379,6 @@ const editId = localStorage.getItem('edit_movimento_id');
                         record.itens.forEach(it => {
                             simple.add(criarProduto(it.codigo, it.quantidade));
                         });
-                    } else {
-                        simple.add(criarProduto('', ''));
                     }
                     simple.doLayout();
                 })
