@@ -278,6 +278,7 @@ const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
   const snap = await db.collection("movimentacoes")
     .where("data", ">=", dataIStr)
     .where("data", "<=", dataFStr)
+    .limit(1000)
     .get();
 
   const financeiro = {}; // { data: { idLoja: { movimentoTotal, etc } } }
