@@ -107,7 +107,7 @@ router.get("/usuarios", async (req, res) => {
 });
 
 router.post("/usuarios/novo", async (req, res) => {
-  const { USERNAME, PASSWORD, PERFIL, ESTOQUE, CONTROLE_CI, CADASTRO_CLIENTE, LOJAS } = req.body;
+  const { USERNAME, PASSWORD, PERFIL, LOJAS } = req.body;
   if (!USERNAME || !PASSWORD) return res.json({ success: false, errors: { reason: "Usuário e Senha são obrigatórios" } });
 
   try {
@@ -123,9 +123,9 @@ router.post("/usuarios/novo", async (req, res) => {
       username: USERNAME,
       password: hash,
       perfil: PERFIL,
-      estoque: ESTOQUE === "Sim" ? 1 : 0,
-      controle_ci: CONTROLE_CI === "Sim" ? 1 : 0,
-      cadastro: CADASTRO_CLIENTE === "Sim" ? 1 : 0,
+      estoque: 1,
+      controle_ci: 0,
+      cadastro: 0,
       lojas: arrayLojas
     });
 
@@ -136,7 +136,7 @@ router.post("/usuarios/novo", async (req, res) => {
 });
 
 router.post("/usuarios/editar", async (req, res) => {
-  const { id, USERNAME, PASSWORD, PERFIL, ESTOQUE, CONTROLE_CI, CADASTRO_CLIENTE, LOJAS } = req.body;
+  const { id, USERNAME, PASSWORD, PERFIL, LOJAS } = req.body;
   if (!id || !USERNAME) return res.json({ success: false, errors: { reason: "ID e Usuário são obrigatórios" } });
 
   try {
@@ -155,9 +155,6 @@ router.post("/usuarios/editar", async (req, res) => {
     const update = {
       username: USERNAME,
       perfil: PERFIL,
-      estoque: ESTOQUE === "Sim" ? 1 : 0,
-      controle_ci: CONTROLE_CI === "Sim" ? 1 : 0,
-      cadastro: CADASTRO_CLIENTE === "Sim" ? 1 : 0,
       lojas: arrayLojas
     };
 
