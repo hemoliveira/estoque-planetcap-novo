@@ -389,21 +389,27 @@ router.post("/trocas/nova", async (req, res) => {
     if (psSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + CODIGO_DESTINO } });
     const idLoja = storeVal.id;
 
+    const qtdOrigem = parseInt(QTDE_ORIGEM) || 0;
+    const qtdDestino = parseInt(QTDE_DESTINO) || 0;
+    if (qtdOrigem < 0 || qtdDestino < 0) {
+      return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
+    }
+
     const docRef = await db.collection("trocas").add({
       data: formattedDate,
       idLoja,
       idProdutoEntrada: peSnap.docs[0].id,
       codigoEntrada: String(CODIGO_ORIGEM).toUpperCase().trim(),
-      quantidadeEntrada: parseInt(QTDE_ORIGEM) || 0,
+      quantidadeEntrada: qtdOrigem,
       idProdutoSaida: psSnap.docs[0].id,
       codigoSaida: String(CODIGO_DESTINO).toUpperCase().trim(),
-      quantidadeSaida: parseInt(QTDE_DESTINO) || 0,
+      quantidadeSaida: qtdDestino,
       dataAtualizacao: new Date().toISOString().split('T')[0],
       usuario: username || "sistema"
     });
     await applyStockDeltas([
-      { idLoja, idProduto: peSnap.docs[0].id, delta: parseInt(QTDE_ORIGEM) || 0 },
-      { idLoja, idProduto: psSnap.docs[0].id, delta: -(parseInt(QTDE_DESTINO) || 0) }
+      { idLoja, idProduto: peSnap.docs[0].id, delta: qtdOrigem },
+      { idLoja, idProduto: psSnap.docs[0].id, delta: -qtdDestino }
     ]);
     res.json({ success: true, id: docRef.id });
   } catch (error) {
@@ -433,13 +439,19 @@ router.post("/trocas/editar", async (req, res) => {
     const idLoja = storeVal.id;
     const oldData = oldSnap.data();
 
+    const qtdOrigem = parseInt(QTDE_ORIGEM) || 0;
+    const qtdDestino = parseInt(QTDE_DESTINO) || 0;
+    if (qtdOrigem < 0 || qtdDestino < 0) {
+      return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
+    }
+
     await Promise.all([
       docRef.collection("historico").add({ ...oldData, _savedAt: new Date().toISOString(), _savedBy: username || "sistema" }),
       applyStockDeltas([
         { idLoja: oldData.idLoja, idProduto: oldData.idProdutoEntrada, delta: -oldData.quantidadeEntrada },
         { idLoja: oldData.idLoja, idProduto: oldData.idProdutoSaida, delta: oldData.quantidadeSaida },
-        { idLoja, idProduto: peSnap.docs[0].id, delta: parseInt(QTDE_ORIGEM) || 0 },
-        { idLoja, idProduto: psSnap.docs[0].id, delta: -(parseInt(QTDE_DESTINO) || 0) }
+        { idLoja, idProduto: peSnap.docs[0].id, delta: qtdOrigem },
+        { idLoja, idProduto: psSnap.docs[0].id, delta: -qtdDestino }
       ])
     ]);
     await docRef.update({
@@ -447,10 +459,10 @@ router.post("/trocas/editar", async (req, res) => {
       idLoja,
       idProdutoEntrada: peSnap.docs[0].id,
       codigoEntrada: String(CODIGO_ORIGEM).toUpperCase().trim(),
-      quantidadeEntrada: parseInt(QTDE_ORIGEM) || 0,
+      quantidadeEntrada: qtdOrigem,
       idProdutoSaida: psSnap.docs[0].id,
       codigoSaida: String(CODIGO_DESTINO).toUpperCase().trim(),
-      quantidadeSaida: parseInt(QTDE_DESTINO) || 0,
+      quantidadeSaida: qtdDestino,
       dataAtualizacao: new Date().toISOString().split('T')[0],
       usuario: username || "sistema"
     });

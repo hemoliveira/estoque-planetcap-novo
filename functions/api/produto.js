@@ -35,8 +35,8 @@ router.get("/", async (req, res) => {
         ID: doc.id,
         CODIGO: d.codigo,
         DESCRICAO: d.descricao,
-        VALOR_CUSTO: d.valorCusto !== undefined ? Number(d.valorCusto).toFixed(2) : "0.00",
-        VALOR_VENDA: d.valorVenda !== undefined ? Number(d.valorVenda).toFixed(2) : "0.00",
+        VALOR_CUSTO: d.valorCusto !== undefined ? parseFloat(Number(d.valorCusto).toFixed(2)) : 0,
+        VALOR_VENDA: d.valorVenda !== undefined ? parseFloat(Number(d.valorVenda).toFixed(2)) : 0,
         CATEGORIA: catMap[d.idCategoria] || d.categoriaNome || "",
         FORNECEDOR: fornMap[d.idFornecedor] || d.fornecedorNome || "",
         ATIVO: d.ativo ? "Sim" : "Não"
@@ -64,8 +64,8 @@ router.get("/:id", async (req, res) => {
         ID: doc.id,
         CODIGO: d.codigo,
         DESCRICAO: d.descricao,
-        VALOR_CUSTO: d.valorCusto !== undefined ? Number(d.valorCusto).toFixed(2) : "0.00",
-        VALOR_VENDA: d.valorVenda !== undefined ? Number(d.valorVenda).toFixed(2) : "0.00",
+        VALOR_CUSTO: d.valorCusto !== undefined ? parseFloat(Number(d.valorCusto).toFixed(2)) : 0,
+        VALOR_VENDA: d.valorVenda !== undefined ? parseFloat(Number(d.valorVenda).toFixed(2)) : 0,
         CATEGORIA: catMap[d.idCategoria] || d.categoriaNome || "",
         FORNECEDOR: fornMap[d.idFornecedor] || d.fornecedorNome || "",
         ATIVO: d.ativo ? "Sim" : "Não"

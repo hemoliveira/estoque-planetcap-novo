@@ -47,8 +47,8 @@ async function validateStoreByName(storeName) {
   }
   try {
     const { lojaMap } = await getMapeamentosRelatorios();
-    const nomeFiltro = storeName.trim();
-    const id = Object.keys(lojaMap).find(lojaId => lojaMap[lojaId] === nomeFiltro);
+    const nomeFiltroUpper = storeName.trim().toUpperCase();
+    const id = Object.keys(lojaMap).find(lojaId => lojaMap[lojaId].toUpperCase() === nomeFiltroUpper);
     if (!id) {
       return { success: false, reason: `Loja '${storeName}' inválida ou não encontrada.` };
     }
