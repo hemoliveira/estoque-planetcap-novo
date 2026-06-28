@@ -3,6 +3,7 @@ node_modules/
 functions/node_modules/
 scripts/node_modules/
 backups/
+scripts/usuarios-export.txt
 jspm_packages/
 web_components/
 
