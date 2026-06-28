@@ -288,19 +288,6 @@ function invalidateMapeamentosRelatorios() {
   cacheMapeamentosTime = 0;
 }
 
-async function syncNomeProdutos(idCampo, id, novoNome) {
-  const nomeCampo = idCampo === "idCategoria" ? "categoriaNome" : "fornecedorNome";
-  const snapshot = await db.collection("produto").where(idCampo, "==", id).get();
-  if (snapshot.empty) return;
-  for (let i = 0; i < snapshot.docs.length; i += 500) {
-    const batch = db.batch();
-    snapshot.docs.slice(i, i + 500).forEach(doc => {
-      batch.update(doc.ref, { [nomeCampo]: novoNome });
-    });
-    await batch.commit();
-  }
-}
-
 const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
   const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
 
@@ -430,7 +417,6 @@ module.exports = {
   buscarProdutosPorIds,
   getMapeamentosRelatorios,
   invalidateMapeamentosRelatorios,
-  syncNomeProdutos,
   obterResumoFinanceiro,
   handleCollectionList
 };

@@ -37,8 +37,8 @@ router.get("/", async (req, res) => {
         DESCRICAO: d.descricao,
         VALOR_CUSTO: d.valorCusto !== undefined ? Number(d.valorCusto).toFixed(2) : "0.00",
         VALOR_VENDA: d.valorVenda !== undefined ? Number(d.valorVenda).toFixed(2) : "0.00",
-        CATEGORIA: d.categoriaNome || catMap[d.idCategoria] || "",
-        FORNECEDOR: d.fornecedorNome || fornMap[d.idFornecedor] || "",
+        CATEGORIA: catMap[d.idCategoria] || d.categoriaNome || "",
+        FORNECEDOR: fornMap[d.idFornecedor] || d.fornecedorNome || "",
         ATIVO: d.ativo ? "Sim" : "Não"
       });
     });
@@ -66,8 +66,8 @@ router.get("/:id", async (req, res) => {
         DESCRICAO: d.descricao,
         VALOR_CUSTO: d.valorCusto !== undefined ? Number(d.valorCusto).toFixed(2) : "0.00",
         VALOR_VENDA: d.valorVenda !== undefined ? Number(d.valorVenda).toFixed(2) : "0.00",
-        CATEGORIA: d.categoriaNome || catMap[d.idCategoria] || "",
-        FORNECEDOR: d.fornecedorNome || fornMap[d.idFornecedor] || "",
+        CATEGORIA: catMap[d.idCategoria] || d.categoriaNome || "",
+        FORNECEDOR: fornMap[d.idFornecedor] || d.fornecedorNome || "",
         ATIVO: d.ativo ? "Sim" : "Não"
       }
     });

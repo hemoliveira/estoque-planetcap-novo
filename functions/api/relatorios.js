@@ -392,7 +392,9 @@ router.post("/resumo-mensal", async (req, res) => {
       const row = { data: d, lojas: {} };
       lojasPermitidas.forEach(l => {
         row.lojas[l.nome] = financeiro[d][l.id] || {
-          movimentoTotal: 0, plans: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0,
+          movimentoTotal: 0, planos: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0,
+          visaCredito: 0, visaDebito: 0, masterCredito: 0, masterDebito: 0,
+          amexCredito: 0, hipercardCredito: 0, depositoDinheiro: 0, depositoCheque: 0,
           qtdeBonesBordados: 0, qtdeBonesLisos: 0
         };
       });

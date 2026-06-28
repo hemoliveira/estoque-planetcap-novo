@@ -134,7 +134,13 @@ router.post("/movimentacoes/nova", async (req, res) => {
 
     const dupCheck = await db.collection("movimentacoes").where("idLoja", "==", idLoja).where("data", "==", formattedDate).limit(1).get();
     if (!dupCheck.empty) return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
-    
+
+    const qtdBordados = parseInt(QTDE_BONES_BORDADOS) || 0;
+    const qtdLisos = parseInt(QTDE_BONES_LISOS) || 0;
+    if (qtdBordados < 0 || qtdLisos < 0) {
+      return res.json({ success: false, errors: { reason: "Quantidade de bonés não pode ser negativa." } });
+    }
+
     const docRef = await db.collection("movimentacoes").add({
       data: formattedDate,
       idLoja,
@@ -154,8 +160,8 @@ router.post("/movimentacoes/nova", async (req, res) => {
       hipercardCredito: floatVal(HIPERCARD_CREDITO),
       depositoDinheiro: floatVal(DEPOSITO_DINHEIRO),
       depositoCheque: floatVal(DEPOSITO_CHEQUE),
-      qtdeBonesBordados: parseInt(QTDE_BONES_BORDADOS) || 0,
-      qtdeBonesLisos: parseInt(QTDE_BONES_LISOS) || 0,
+      qtdeBonesBordados: qtdBordados,
+      qtdeBonesLisos: qtdLisos,
       despesas: DESPESAS || "",
       observacoes: OBSERVACOES || "",
       itens
@@ -193,7 +199,13 @@ router.post("/movimentacoes/editar", async (req, res) => {
     let duplicado = false;
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
-    
+
+    const qtdBordados = parseInt(QTDE_BONES_BORDADOS) || 0;
+    const qtdLisos = parseInt(QTDE_BONES_LISOS) || 0;
+    if (qtdBordados < 0 || qtdLisos < 0) {
+      return res.json({ success: false, errors: { reason: "Quantidade de bonés não pode ser negativa." } });
+    }
+
     await Promise.all([
       docRef.collection("historico").add({ ...oldData, _savedAt: new Date().toISOString(), _savedBy: username || "sistema" }),
       applyStockDeltas([
@@ -221,8 +233,8 @@ router.post("/movimentacoes/editar", async (req, res) => {
       hipercardCredito: floatVal(HIPERCARD_CREDITO),
       depositoDinheiro: floatVal(DEPOSITO_DINHEIRO),
       depositoCheque: floatVal(DEPOSITO_CHEQUE),
-      qtdeBonesBordados: parseInt(QTDE_BONES_BORDADOS) || 0,
-      qtdeBonesLisos: parseInt(QTDE_BONES_LISOS) || 0,
+      qtdeBonesBordados: qtdBordados,
+      qtdeBonesLisos: qtdLisos,
       despesas: DESPESAS || "",
       observacoes: OBSERVACOES || "",
       itens

@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { db, getMapeamentosRelatorios, invalidateMapeamentosRelatorios, syncNomeProdutos } = require("./helpers");
+const { db, getMapeamentosRelatorios, invalidateMapeamentosRelatorios } = require("./helpers");
 
 // Endpoints de Fornecedores
 router.get("/", async (req, res) => {
@@ -59,10 +59,7 @@ router.post("/editar", async (req, res) => {
     }
 
     const novoNome = nome.toUpperCase();
-    await Promise.all([
-      db.collection("fornecedor").doc(id).update({ nome: novoNome, ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) }),
-      syncNomeProdutos("idFornecedor", id, novoNome)
-    ]);
+    await db.collection("fornecedor").doc(id).update({ nome: novoNome, ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) });
     invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {

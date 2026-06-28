@@ -29,6 +29,10 @@ function validateAndFormatDate(dateStr) {
     return { success: false, reason: "Data informada é inválida." };
   }
 
+  if (d > new Date()) {
+    return { success: false, reason: "Data não pode ser no futuro." };
+  }
+
   return { success: true, date: formatted };
 }
 

@@ -75,14 +75,15 @@ router.post("/login", async (req, res) => {
       }
     });
   } catch (error) {
-    res.json({ success: false, errors: { reason: "Erro ao processar login: " + error.toString() } });
+    console.error("Erro ao processar login:", error);
+    res.json({ success: false, errors: { reason: "Erro interno ao processar login. Tente novamente." } });
   }
 });
 
 // Endpoints de Usuários
 router.get("/usuarios", async (req, res) => {
   try {
-    const snapshot = await db.collection("usuario").orderBy("username").get();
+    const snapshot = await db.collection("usuario").orderBy("username").limit(500).get();
     const list = [];
     snapshot.forEach(doc => {
       const d = doc.data();
