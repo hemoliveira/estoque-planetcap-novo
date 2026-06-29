@@ -4,7 +4,7 @@ Ext.onReady(function(){
 
             var lojasStore = new Ext.data.Store({
                 proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'id' }, [{ name: 'id' }, { name: 'nome' }])
             });
 
             fetch('/api/usuario/lojas?username=' + encodeURIComponent(usuario))
@@ -20,9 +20,9 @@ Ext.onReady(function(){
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Loja Origem',
-                displayField:'NOME',
-                valueField: 'NOME',
-                name: 'LOJA_ORIGEM',
+                displayField:'nome',
+                valueField: 'nome',
+                name: 'lojaOrigem',
                 width: 150,
                 allowBlank: false
             });
@@ -34,9 +34,9 @@ Ext.onReady(function(){
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Loja Destino',
-                displayField:'NOME',
-                valueField: 'NOME',
-                name: 'LOJA_DESTINO',
+                displayField:'nome',
+                valueField: 'nome',
+                name: 'lojaDestino',
                 width: 150,
                 allowBlank: false
             });
@@ -59,7 +59,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data',
-                            name: 'DATA',
+                            name: 'data',
                             allowBlank: false
                         }]
                     },{

@@ -4,20 +4,20 @@ Ext.onReady(function(){
                 reader: new Ext.data.JsonReader({
                     root: 'results',
                     totalProperty: 'total',
-                    id: 'ID'
+                    id: 'id'
                 }, [
-                    { name: 'DATA' },
-                    { name: 'LOJA' }
+                    { name: 'data' },
+                    { name: 'loja' }
                 ])
             });
 
-            var lojasStore = createRemoteComboStore([{ name: 'ID' }, { name: 'NOME' }]);
+            var lojasStore = createRemoteComboStore([{ name: 'id' }, { name: 'nome' }]);
             loadRemoteComboStore(lojasStore, '/api/usuario/lojas?username=' + encodeURIComponent(usuario));
             var comboLojas = createRemoteCombo({
                 store: lojasStore,
                 fieldLabel: 'Loja',
-                displayField: 'NOME',
-                valueField: 'ID',
+                displayField: 'nome',
+                valueField: 'id',
                 name: 'LOJA',
                 id: 'filtro-loja'
             });
@@ -32,7 +32,8 @@ Ext.onReady(function(){
                     queryParams.push('LOJA=' + encodeURIComponent(lj));
                 }
 
-                fetch('/api/movimentacoes?' + queryParams.join('&'))
+                const url = '/api/movimentacoes?' + queryParams.join('&');
+                fetch(url)
                     .then(res => res.json())
                     .then(data => {
                         store.loadData(data);
@@ -100,8 +101,8 @@ Ext.onReady(function(){
                     text: 'Editar',
                     handler: function(){
                         if(!selRecordStore) {
-                            Ext.Msg.alert('Aviso', 'Selecione um movimento primeiro.');
-                            return;
+                             Ext.Msg.alert('Aviso', 'Selecione um movimento primeiro.');
+                             return;
                         }
                         localStorage.setItem('edit_movimento_id', selRecordStore.id);
                         document.location.href = 'edit.html';
@@ -129,12 +130,12 @@ Ext.onReady(function(){
                 columns:[{
                     id: 'data',
                     header: "Data Movimento",
-                    dataIndex: 'DATA',
+                    dataIndex: 'data',
                     width: 150,
                     sortable: true
                 },{
                     header: "Loja",
-                    dataIndex: 'LOJA',
+                    dataIndex: 'loja',
                     width: 250,
                     sortable: true
                 }]

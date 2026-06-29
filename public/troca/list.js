@@ -4,24 +4,24 @@ Ext.onReady(function(){
                 reader: new Ext.data.JsonReader({
                     root: 'results',
                     totalProperty: 'total',
-                    id: 'ID'
+                    id: 'id'
                 }, [
-                    { name: 'DATA' },
-                    { name: 'LOJA' },
-                    { name: 'CODIGO_ORIGEM' },
-                    { name: 'QTDE_ORIGEM' },
-                    { name: 'CODIGO_DESTINO' },
-                    { name: 'QTDE_DESTINO' }
+                    { name: 'data' },
+                    { name: 'loja' },
+                    { name: 'codigoOrigem' },
+                    { name: 'qtdeOrigem' },
+                    { name: 'codigoDestino' },
+                    { name: 'qtdeDestino' }
                 ])
             });
 
-            var lojasStore = createRemoteComboStore([{ name: 'ID' }, { name: 'NOME' }]);
+            var lojasStore = createRemoteComboStore([{ name: 'id' }, { name: 'nome' }]);
             loadRemoteComboStore(lojasStore, '/api/usuario/lojas?username=' + encodeURIComponent(usuario));
             var comboLojas = createRemoteCombo({
                 store: lojasStore,
                 fieldLabel: 'Loja',
-                displayField: 'NOME',
-                valueField: 'ID',
+                displayField: 'nome',
+                valueField: 'id',
                 name: 'LOJA',
                 id: 'filtro-loja'
             });
@@ -132,32 +132,32 @@ Ext.onReady(function(){
 
                 columns:[{
                     header: "Data",
-                    dataIndex: 'DATA',
+                    dataIndex: 'data',
                     width: 100,
                     sortable: true
                 },{
                     header: "Loja",
-                    dataIndex: 'LOJA',
+                    dataIndex: 'loja',
                     width: 150,
                     sortable: true
                 },{
                     header: "Código Entrou",
-                    dataIndex: 'CODIGO_ORIGEM',
+                    dataIndex: 'codigoOrigem',
                     width: 120,
                     sortable: true
                 },{
                     header: "Qtde Entrou",
-                    dataIndex: 'QTDE_ORIGEM',
+                    dataIndex: 'qtdeOrigem',
                     width: 80,
                     sortable: true
                 },{
                     header: "Código Saiu",
-                    dataIndex: 'CODIGO_DESTINO',
+                    dataIndex: 'codigoDestino',
                     width: 120,
                     sortable: true
                 },{
                     header: "Qtde Saiu",
-                    dataIndex: 'QTDE_DESTINO',
+                    dataIndex: 'qtdeDestino',
                     width: 80,
                     sortable: true
                 }]

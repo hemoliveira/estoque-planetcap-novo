@@ -47,8 +47,8 @@ if (perfil !== 'ADMINISTRADOR') {
                 
                 var payload = {
                     username: usuario,
-                    DATA_INICIAL: periodo.DATA_INICIAL,
-                    DATA_FINAL: periodo.DATA_FINAL
+                    dataInicial: periodo.DATA_INICIAL,
+                    dataFinal: periodo.DATA_FINAL
                 };
 
                 var container = document.getElementById('relatorio-tabela');

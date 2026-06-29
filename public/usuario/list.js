@@ -44,7 +44,7 @@ Ext.onReady(function(){
                     name: 'id'
                 },{
                     fieldLabel: 'Nome',
-                    name: 'NOME',
+                    name: 'nome',
                     id: 'filtro-nome'
                 }],
                 buttons: [{

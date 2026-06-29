@@ -4,7 +4,7 @@ Ext.onReady(function(){
 
             var lojasStore = new Ext.data.Store({
                 proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'id' }, [{ name: 'id' }, { name: 'nome' }])
             });
 
             fetch('/api/usuario/lojas?username=' + encodeURIComponent(usuario))
@@ -20,9 +20,9 @@ Ext.onReady(function(){
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Loja',
-                displayField:'NOME',
-                valueField: 'NOME',
-                name: 'LOJA',
+                displayField:'nome',
+                valueField: 'nome',
+                name: 'loja',
                 width: 150,
                 allowBlank: false
             });
@@ -45,7 +45,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data',
-                            name: 'DATA',
+                            name: 'data',
                             allowBlank: false
                         }]
                     },{
@@ -57,7 +57,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Código Entrou',
-                            name: 'CODIGO_ORIGEM',
+                            name: 'codigoOrigem',
                             allowBlank: false
                         }]
                     },{
@@ -66,7 +66,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Qtde Entrou',
-                            name: 'QTDE_ORIGEM',
+                            name: 'qtdeOrigem',
                             allowBlank: false
                         }]
                     },{
@@ -75,7 +75,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Código Saiu',
-                            name: 'CODIGO_DESTINO',
+                            name: 'codigoDestino',
                             allowBlank: false
                         }]
                     },{
@@ -84,7 +84,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Qtde Saiu',
-                            name: 'QTDE_DESTINO',
+                            name: 'qtdeDestino',
                             allowBlank: false
                         }]
                     }]

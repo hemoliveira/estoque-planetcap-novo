@@ -5,28 +5,28 @@ Ext.onReady(function(){
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Vendas no Período',
-                name: 'PERIODO',
+                name: 'periodo',
                 id: 'filtro-periodo',
                 value: '3'
             });
 
             var comboCategorias = createRemoteCombo({
                 fieldLabel: 'Categoria',
-                name: 'CATEGORIA',
+                name: 'categoria',
                 id: 'filtro-categoria',
                 url: '/api/categorias'
             });
 
             var comboFornecedores = createRemoteCombo({
                 fieldLabel: 'Fornecedor',
-                name: 'FORNECEDOR',
+                name: 'fornecedor',
                 id: 'filtro-fornecedor',
                 url: '/api/fornecedores'
             });
 
             var comboLojas = createRemoteCombo({
                 fieldLabel: 'Loja',
-                name: 'LOJA',
+                name: 'loja',
                 id: 'filtro-loja',
                 url: '/api/usuario/lojas?username=' + encodeURIComponent(usuario),
                 listeners: {
@@ -49,7 +49,7 @@ Ext.onReady(function(){
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Ativo',
-                name: 'ATIVO',
+                name: 'ativo',
                 id: 'filtro-ativo',
                 value: 'Sim'
             });
@@ -66,12 +66,12 @@ Ext.onReady(function(){
                 items: [{
                     xtype: 'textfield',
                     fieldLabel: 'Código',
-                    name: 'CODIGO',
+                    name: 'codigo',
                     id: 'filtro-codigo'
                 },{
                     xtype: 'textfield',
                     fieldLabel: 'Descrição',
-                    name: 'DESCRICAO',
+                    name: 'descricao',
                     id: 'filtro-descricao'
                 },
                     comboCategorias, comboFornecedores, comboLojas, comboAtivo, comboPeriodo
@@ -102,13 +102,13 @@ Ext.onReady(function(){
 
                 var payload = {
                     username: usuario,
-                    CODIGO: Ext.getCmp('filtro-codigo').getValue(),
-                    DESCRICAO: Ext.getCmp('filtro-descricao').getValue(),
-                    CATEGORIA_ID: Ext.getCmp('filtro-categoria').getValue(),
-                    FORNECEDOR_ID: Ext.getCmp('filtro-fornecedor').getValue(),
-                    LOJA_ID: Ext.getCmp('filtro-loja').getValue(),
-                    ATIVO: Ext.getCmp('filtro-ativo').getValue(),
-                    PERIODO: Ext.getCmp('filtro-periodo').getValue()
+                    codigo: Ext.getCmp('filtro-codigo').getValue(),
+                    descricao: Ext.getCmp('filtro-descricao').getValue(),
+                    categoriaId: Ext.getCmp('filtro-categoria').getValue(),
+                    fornecedorId: Ext.getCmp('filtro-fornecedor').getValue(),
+                    lojaId: Ext.getCmp('filtro-loja').getValue(),
+                    ativo: Ext.getCmp('filtro-ativo').getValue(),
+                    periodo: Ext.getCmp('filtro-periodo').getValue()
                 };
 
                 var container = document.getElementById('estoque-tabela');

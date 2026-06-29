@@ -42,13 +42,13 @@ function selectedLojaIsAllowed(lojaId, lojaIdsPermitidas) {
 // Helper para processar itens acumulados por produto em relatórios
 const processAcumuladoPorProduto = async (collectionName, req, res) => {
   try {
-    const { CODIGO, FORNECEDOR, FORNECEDOR_ID, CATEGORIA, CATEGORIA_ID, DATA_INICIAL, DATA_FINAL, LOJA, username } = req.body;
+    const { codigo, fornecedor, fornecedorId, categoria, categoriaId, dataInicial, dataFinal, loja, username } = req.body;
     const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = await getMapeamentosRelatorios();
     const lojasPermitidas = await getLojasPermitidas(username, lojasList);
     const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
-    const categoriaId = normalizeFiltroId(CATEGORIA_ID);
-    const fornecedorId = normalizeFiltroId(FORNECEDOR_ID);
-    const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
+    const catId = normalizeFiltroId(categoriaId);
+    const fornId = normalizeFiltroId(fornecedorId);
+    const lojaIdFiltro = resolveLojaIdByNomeOuId(loja, lojaMap);
     if (!selectedLojaIsAllowed(lojaIdFiltro, lojaIdsPermitidas)) {
       return res.json({ lojas: [], results: [] });
     }
@@ -56,7 +56,7 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
       ? lojasPermitidas.filter(l => String(l.id) === String(lojaIdFiltro))
       : lojasPermitidas;
 
-    const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
+    const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
 
     let query = db.collection(collectionName)
       .where("data", ">=", dataIStr)
@@ -76,7 +76,7 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
       const d = doc.data();
       if (!lojaIdsPermitidas.has(String(d.idLoja))) return;
       const lNome = lojaMap[d.idLoja] || "";
-      if (!lojaIdFiltro && LOJA && LOJA !== "" && lNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
+      if (!lojaIdFiltro && loja && loja !== "" && lNome.toLowerCase() !== loja.toLowerCase() && d.idLoja !== loja) return;
 
       if (d.itens) {
         d.itens.forEach(it => {
@@ -95,11 +95,11 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
       const catNome = catMap[p.idCategoria] || "";
       const fornNome = fornMap[p.idFornecedor] || "";
 
-      if (categoriaId && p.idCategoria !== categoriaId) return;
-      if (fornecedorId && p.idFornecedor !== fornecedorId) return;
-      if (!textoContem(p.codigo, CODIGO)) return;
-      if (!fornecedorId && !textoContem(fornNome, FORNECEDOR)) return;
-      if (!categoriaId && !textoContem(catNome, CATEGORIA)) return;
+      if (catId && p.idCategoria !== catId) return;
+      if (fornId && p.idFornecedor !== fornId) return;
+      if (!textoContem(p.codigo, codigo)) return;
+      if (!fornId && !textoContem(fornNome, fornecedor)) return;
+      if (!catId && !textoContem(catNome, categoria)) return;
 
       const lojaValores = {};
       let total = 0;
@@ -138,15 +138,15 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
 // 8.1. Relatório de Estoque Geral
 router.post("/estoque-geral", async (req, res) => {
   try {
-    const { CODIGO, DESCRICAO, CATEGORIA, CATEGORIA_ID, FORNECEDOR, FORNECEDOR_ID, ATIVO, PERIODO, LOJA_ID, username } = req.body;
-    const categoriaId = normalizeFiltroId(CATEGORIA_ID);
-    const fornecedorId = normalizeFiltroId(FORNECEDOR_ID);
+    const { codigo, descricao, categoria, categoriaId, fornecedor, fornecedorId, ativo, periodo, lojaId, username } = req.body;
+    const catId = normalizeFiltroId(categoriaId);
+    const fornId = normalizeFiltroId(fornecedorId);
 
     let produtosQuery = db.collection("produto");
     produtosQuery = filtrarProdutoPorCadastro(produtosQuery, {
-      categoriaId,
-      fornecedorId,
-      ativo: ATIVO ? ATIVO === "Sim" : true
+      categoriaId: catId,
+      fornecedorId: fornId,
+      ativo: ativo ? ativo === "Sim" : true
     });
 
     // Busca mapeamentos (com cache) e produtos em paralelo
@@ -157,11 +157,11 @@ router.post("/estoque-geral", async (req, res) => {
     const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = mapeamentos;
     const lojasPermitidas = await getLojasPermitidas(username, lojasList);
     const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
-    const lojaId = resolveLojaIdByNomeOuId(LOJA_ID, lojaMap);
-    if (!selectedLojaIsAllowed(lojaId, lojaIdsPermitidas)) {
+    const lojaIdVal = resolveLojaIdByNomeOuId(lojaId, lojaMap);
+    if (!selectedLojaIsAllowed(lojaIdVal, lojaIdsPermitidas)) {
       return res.json({ lojas: [], results: [] });
     }
-    const lojasFiltered = lojaId ? lojasPermitidas.filter(l => l.id === lojaId) : lojasPermitidas;
+    const lojasFiltered = lojaIdVal ? lojasPermitidas.filter(l => l.id === lojaIdVal) : lojasPermitidas;
 
     let produtos = [];
     prodSnap.forEach(d => {
@@ -170,12 +170,12 @@ router.post("/estoque-geral", async (req, res) => {
       const fornNome = fornMap[p.idFornecedor] || "";
       const ativoSimNao = p.ativo ? "Sim" : "Não";
 
-      if (!textoContem(p.codigo, CODIGO)) return;
-      if (!textoContem(p.descricao, DESCRICAO)) return;
-      if (!categoriaId && !textoContem(catNome, CATEGORIA)) return;
-      if (!fornecedorId && !textoContem(fornNome, FORNECEDOR)) return;
-      if (ATIVO && ativoSimNao !== ATIVO) return;
-      if (!ATIVO && !p.ativo) return; // por padrão no PHP mostra apenas os ativos se não filtrado
+      if (!textoContem(p.codigo, codigo)) return;
+      if (!textoContem(p.descricao, descricao)) return;
+      if (!catId && !textoContem(catNome, categoria)) return;
+      if (!fornId && !textoContem(fornNome, fornecedor)) return;
+      if (ativo && ativoSimNao !== ativo) return;
+      if (!ativo && !p.ativo) return; // por padrão no PHP mostra apenas os ativos se não filtrado
 
       produtos.push({
         id: d.id,
@@ -191,8 +191,8 @@ router.post("/estoque-geral", async (req, res) => {
 
     // Buscar estoque e vendas do período (opcional) de forma concorrente
     const promises = [buscarEstoquesPorProdutos(produtos.map(p => p.id))];
-    if (PERIODO) {
-      const meses = parseInt(PERIODO) || 3;
+    if (periodo) {
+      const meses = parseInt(periodo) || 3;
       const dataF = new Date();
       const dataI = new Date();
       dataI.setMonth(dataI.getMonth() - meses);
@@ -202,7 +202,7 @@ router.post("/estoque-geral", async (req, res) => {
       let movsQuery = db.collection("movimentacoes")
         .where("data", ">=", dataIStr)
         .where("data", "<=", dataFStr);
-      if (lojaId) movsQuery = movsQuery.where("idLoja", "==", lojaId);
+      if (lojaIdVal) movsQuery = movsQuery.where("idLoja", "==", lojaIdVal);
       promises.push(movsQuery.get());
     }
 
@@ -217,7 +217,7 @@ router.post("/estoque-geral", async (req, res) => {
 
     // Calcular vendas no período se o snapshot existe
     const vendasPeriodoMap = {};
-    if (PERIODO && movsSnap) {
+    if (periodo && movsSnap) {
       movsSnap.forEach(doc => {
         const m = doc.data();
         if (!lojaIdsPermitidas.has(String(m.idLoja))) return;
@@ -279,19 +279,19 @@ router.post("/contagens", (req, res) => processAcumuladoPorProduto("contagens", 
 // 8.6. Relatório de Transferências
 router.post("/transferencias", async (req, res) => {
   try {
-    const { CODIGO, FORNECEDOR, FORNECEDOR_ID, CATEGORIA, CATEGORIA_ID, DATA_INICIAL, DATA_FINAL, LOJA_ORIGEM, LOJA_DESTINO, username } = req.body;
+    const { codigo, fornecedor, fornecedorId, categoria, categoriaId, dataInicial, dataFinal, lojaOrigem, lojaDestino, username } = req.body;
     const { catMap, fornMap, fornOrdem, lojaMap, lojasList } = await getMapeamentosRelatorios();
     const lojasPermitidas = await getLojasPermitidas(username, lojasList);
     const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
-    const categoriaId = normalizeFiltroId(CATEGORIA_ID);
-    const fornecedorId = normalizeFiltroId(FORNECEDOR_ID);
-    const lojaOrigemIdFiltro = resolveLojaIdByNomeOuId(LOJA_ORIGEM, lojaMap);
-    const lojaDestinoIdFiltro = resolveLojaIdByNomeOuId(LOJA_DESTINO, lojaMap);
+    const catId = normalizeFiltroId(categoriaId);
+    const fornId = normalizeFiltroId(fornecedorId);
+    const lojaOrigemIdFiltro = resolveLojaIdByNomeOuId(lojaOrigem, lojaMap);
+    const lojaDestinoIdFiltro = resolveLojaIdByNomeOuId(lojaDestino, lojaMap);
     if (!selectedLojaIsAllowed(lojaOrigemIdFiltro, lojaIdsPermitidas) || !selectedLojaIsAllowed(lojaDestinoIdFiltro, lojaIdsPermitidas)) {
       return res.json({ results: [] });
     }
 
-    const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
+    const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
 
     let query = db.collection("transferencias")
       .where("data", ">=", dataIStr)
@@ -317,8 +317,8 @@ router.post("/transferencias", async (req, res) => {
       const lOrig = lojaMap[d.idLojaOrigem] || "";
       const lDest = lojaMap[d.idLojaDestino] || "";
 
-      if (!lojaOrigemIdFiltro && LOJA_ORIGEM && LOJA_ORIGEM !== "" && lOrig.toLowerCase() !== LOJA_ORIGEM.toLowerCase() && d.idLojaOrigem !== LOJA_ORIGEM) continue;
-      if (!lojaDestinoIdFiltro && LOJA_DESTINO && LOJA_DESTINO !== "" && lDest.toLowerCase() !== LOJA_DESTINO.toLowerCase() && d.idLojaDestino !== LOJA_DESTINO) continue;
+      if (!lojaOrigemIdFiltro && lojaOrigem && lojaOrigem !== "" && lOrig.toLowerCase() !== lojaOrigem.toLowerCase() && d.idLojaOrigem !== lojaOrigem) continue;
+      if (!lojaDestinoIdFiltro && lojaDestino && lojaDestino !== "" && lDest.toLowerCase() !== lojaDestino.toLowerCase() && d.idLojaDestino !== lojaDestino) continue;
 
       if (d.itens) {
         transferenciasFiltradas.push({ d, lOrig, lDest });
@@ -342,11 +342,11 @@ router.post("/transferencias", async (req, res) => {
         const catNome = catMap[p.idCategoria] || "";
         const fornNome = fornMap[p.idFornecedor] || "";
 
-        if (categoriaId && p.idCategoria !== categoriaId) continue;
-        if (fornecedorId && p.idFornecedor !== fornecedorId) continue;
-        if (!textoContem(p.codigo, CODIGO)) continue;
-        if (!fornecedorId && !textoContem(fornNome, FORNECEDOR)) continue;
-        if (!categoriaId && !textoContem(catNome, CATEGORIA)) continue;
+        if (catId && p.idCategoria !== catId) continue;
+        if (fornId && p.idFornecedor !== fornId) continue;
+        if (!textoContem(p.codigo, codigo)) continue;
+        if (!fornId && !textoContem(fornNome, fornecedor)) continue;
+        if (!catId && !textoContem(catNome, categoria)) continue;
 
         list.push({
           data: d.data,
@@ -378,10 +378,10 @@ router.post("/transferencias", async (req, res) => {
 // 8.7. Relatório de Resumo Mensal
 router.post("/resumo-mensal", async (req, res) => {
   try {
-    const { DATA_INICIAL, DATA_FINAL, username } = req.body;
+    const { dataInicial, dataFinal, username } = req.body;
     const [{ lojasList }, financeiro] = await Promise.all([
       getMapeamentosRelatorios(),
-      obterResumoFinanceiro(DATA_INICIAL, DATA_FINAL)
+      obterResumoFinanceiro(dataInicial, dataFinal)
     ]);
     const lojasPermitidas = await getLojasPermitidas(username, lojasList);
 
@@ -410,21 +410,21 @@ router.post("/resumo-mensal", async (req, res) => {
 // 8.8. Relatório de Resumo Mensal por Loja
 router.post("/resumo-mensal-loja", async (req, res) => {
   try {
-    const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.body;
+    const { dataInicial, dataFinal, loja, username } = req.body;
     const { lojaMap, lojasList } = await getMapeamentosRelatorios();
     const lojasPermitidas = await getLojasPermitidas(username, lojasList);
     const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
     
-    let idLoja = LOJA;
+    let idLoja = loja;
     // Se LOJA for nome amigável, resolve
-    if (LOJA) {
-      idLoja = resolveLojaIdByNomeOuId(LOJA, lojaMap) || LOJA;
+    if (loja) {
+      idLoja = resolveLojaIdByNomeOuId(loja, lojaMap) || loja;
     }
 
     if (!idLoja) return res.json({ success: false, errors: { reason: "Selecione uma loja." } });
     if (!lojaIdsPermitidas.has(String(idLoja))) return res.json({ results: [] });
 
-    const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
+    const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
 
     // Consulta otimizada utilizando filtro de data no banco via índice composto
     const snap = await db.collection("movimentacoes")
@@ -463,10 +463,10 @@ router.post("/resumo-mensal-loja", async (req, res) => {
 // 8.9. Relatório de Cartões
 router.post("/cartoes", async (req, res) => {
   try {
-    const { DATA_INICIAL, DATA_FINAL, username } = req.body;
+    const { dataInicial, dataFinal, username } = req.body;
     const [{ lojasList }, financeiro] = await Promise.all([
       getMapeamentosRelatorios(),
-      obterResumoFinanceiro(DATA_INICIAL, DATA_FINAL)
+      obterResumoFinanceiro(dataInicial, dataFinal)
     ]);
     const lojasPermitidas = await getLojasPermitidas(username, lojasList);
 
@@ -491,20 +491,20 @@ router.post("/cartoes", async (req, res) => {
 // 8.10. Relatório de Cartões por Loja
 router.post("/cartoes-loja", async (req, res) => {
   try {
-    const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.body;
+    const { dataInicial, dataFinal, loja, username } = req.body;
     const { lojaMap, lojasList } = await getMapeamentosRelatorios();
     const lojasPermitidas = await getLojasPermitidas(username, lojasList);
     const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
 
-    let idLoja = LOJA;
-    if (LOJA) {
-      idLoja = resolveLojaIdByNomeOuId(LOJA, lojaMap) || LOJA;
+    let idLoja = loja;
+    if (loja) {
+      idLoja = resolveLojaIdByNomeOuId(loja, lojaMap) || loja;
     }
 
     if (!idLoja) return res.json({ success: false, errors: { reason: "Selecione uma loja." } });
     if (!lojaIdsPermitidas.has(String(idLoja))) return res.json({ results: [] });
 
-    const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
+    const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
 
     const snap = await db.collection("movimentacoes")
       .where("idLoja", "==", idLoja)

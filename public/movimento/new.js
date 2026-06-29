@@ -4,7 +4,7 @@ Ext.onReady(function(){
 
             var lojasStore = new Ext.data.Store({
                 proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'id' }, [{ name: 'id' }, { name: 'nome' }])
             });
 
             fetch('/api/usuario/lojas?username=' + encodeURIComponent(usuario))
@@ -20,9 +20,9 @@ Ext.onReady(function(){
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Loja',
-                displayField:'NOME',
-                valueField: 'NOME',
-                name: 'LOJA',
+                displayField:'nome',
+                valueField: 'nome',
+                name: 'loja',
                 width: 150,
                 allowBlank: false
             });
@@ -45,7 +45,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data Movimento',
-                            name: 'DATA',
+                            name: 'data',
                             allowBlank: false
                         }]
                     },{
@@ -61,7 +61,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Movimento TOTAL - R$',
-                            name: 'MOVIMENTO_TOTAL'
+                            name: 'movimentoTotal'
                         }]
                     },{
                         layout: 'form',
@@ -69,7 +69,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Planos - R$',
-                            name: 'PLANOS'
+                            name: 'planos'
                         }]
                     }]
                 },{
@@ -81,7 +81,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Criações - R$',
-                            name: 'CRIACOES'
+                            name: 'criacoes'
                         }]
                     },{
                         layout: 'form',
@@ -89,7 +89,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Acessórios - R$',
-                            name: 'ACESSORIOS'
+                            name: 'acessorios'
                         }]
                     }]
                 },{
@@ -101,7 +101,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Costuras - R$',
-                            name: 'COSTURAS'
+                            name: 'costuras'
                         }]
                     },{
                         layout: 'form',
@@ -109,7 +109,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Moda Praia - R$',
-                            name: 'MODA_PRAIA'
+                            name: 'modaPraia'
                         }]
                     }]
                 },{
@@ -121,7 +121,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'VISA Crédito - R$',
-                            name: 'VISA_CREDITO'
+                            name: 'visaCredito'
                         }]
                     },{
                         layout: 'form',
@@ -129,7 +129,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'VISA Débito - R$',
-                            name: 'VISA_DEBITO'
+                            name: 'visaDebito'
                         }]
                     }]
                 },{
@@ -141,7 +141,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'MASTER Crédito - R$',
-                            name: 'MASTER_CREDITO'
+                            name: 'masterCredito'
                         }]
                     },{
                         layout: 'form',
@@ -149,7 +149,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'MASTER Débito - R$',
-                            name: 'MASTER_DEBITO'
+                            name: 'masterDebito'
                         }]
                     }]
                 },{
@@ -161,7 +161,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'AMEX Crédito - R$',
-                            name: 'AMEX_CREDITO'
+                            name: 'amexCredito'
                         }]
                     },{
                         layout: 'form',
@@ -169,7 +169,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'HIPERCARD Crédito - R$',
-                            name: 'HIPERCARD_CREDITO'
+                            name: 'hipercardCredito'
                         }]
                     }]
                 },{
@@ -181,7 +181,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Dinheiro p/Depósito - R$',
-                            name: 'DEPOSITO_DINHEIRO'
+                            name: 'depositoDinheiro'
                         }]
                     },{
                         layout: 'form',
@@ -189,7 +189,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Cheque p/Depósito - R$',
-                            name: 'DEPOSITO_CHEQUE'
+                            name: 'depositoCheque'
                         }]
                     }]
                 },{
@@ -201,7 +201,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Qtde Bonés Bordados',
-                            name: 'QTDE_BONES_BORDADOS'
+                            name: 'qtdeBonesBordados'
                         }]
                     },{
                         layout: 'form',
@@ -209,7 +209,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Qtde Bonés Lisos',
-                            name: 'QTDE_BONES_LISOS'
+                            name: 'qtdeBonesLisos'
                         }]
                     }]
                 },{
@@ -221,7 +221,7 @@ Ext.onReady(function(){
                             width: 455,
                             xtype:'textarea',
                             fieldLabel: 'Despesas',
-                            name: 'DESPESAS'
+                            name: 'despesas'
                         }]
                     }]
                 },{
@@ -233,7 +233,7 @@ Ext.onReady(function(){
                             width: 455,
                             xtype:'textarea',
                             fieldLabel: 'Observações',
-                            name: 'OBSERVACOES'
+                            name: 'observacoes'
                         }]
                     }]
                 },{

@@ -78,12 +78,12 @@ Ext.onReady(function(){
                 
                 var payload = {
                     username: usuario,
-                    DATA_INICIAL: periodo.DATA_INICIAL,
-                    DATA_FINAL: periodo.DATA_FINAL,
-                    LOJA: Ext.getCmp('filtro-loja').getValue(),
-                    FORNECEDOR_ID: Ext.getCmp('filtro-fornecedor').getValue(),
-                    CATEGORIA_ID: Ext.getCmp('filtro-categoria').getValue(),
-                    CODIGO: Ext.getCmp('filtro-codigo').getValue()
+                    dataInicial: periodo.DATA_INICIAL,
+                    dataFinal: periodo.DATA_FINAL,
+                    loja: Ext.getCmp('filtro-loja').getValue(),
+                    fornecedorId: Ext.getCmp('filtro-fornecedor').getValue(),
+                    categoriaId: Ext.getCmp('filtro-categoria').getValue(),
+                    codigo: Ext.getCmp('filtro-codigo').getValue()
                 };
 
                 var container = document.getElementById('relatorio-tabela');

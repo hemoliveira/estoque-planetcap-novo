@@ -9,7 +9,7 @@ const editId = localStorage.getItem('edit_transferencia_id');
 
             var lojasStore = new Ext.data.Store({
                 proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'id' }, [{ name: 'id' }, { name: 'nome' }])
             });
 
             var comboLojaOrigem = new Ext.form.ComboBox({
@@ -19,9 +19,9 @@ const editId = localStorage.getItem('edit_transferencia_id');
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Loja Origem',
-                displayField:'NOME',
-                valueField: 'NOME',
-                name: 'LOJA_ORIGEM',
+                displayField:'nome',
+                valueField: 'nome',
+                name: 'lojaOrigem',
                 id: 'combo-origem-id',
                 width: 150,
                 allowBlank: false
@@ -34,9 +34,9 @@ const editId = localStorage.getItem('edit_transferencia_id');
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Loja Destino',
-                displayField:'NOME',
-                valueField: 'NOME',
-                name: 'LOJA_DESTINO',
+                displayField:'nome',
+                valueField: 'nome',
+                name: 'lojaDestino',
                 id: 'combo-destino-id',
                 width: 150,
                 allowBlank: false
@@ -64,7 +64,7 @@ const editId = localStorage.getItem('edit_transferencia_id');
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data',
-                            name: 'DATA',
+                            name: 'data',
                             id: 'trn-data',
                             allowBlank: false
                         }]

@@ -70,28 +70,28 @@ router.get("/movimentacoes", async (req, res) => {
       if (!lojaIdFiltro && LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
 
       list.push({
-        ID: doc.id,
-        DATA: d.data,
-        LOJA: lojaNome,
+        id: doc.id,
+        data: d.data,
+        loja: lojaNome,
         idLoja: d.idLoja,
-        MOVIMENTO_TOTAL: d.movimentoTotal,
-        PLANOS: d.planos,
-        CRIACOES: d.criacoes,
-        ACESSORIOS: d.acessorios,
-        COSTURAS: d.costuras,
-        MODA_PRAIA: d.modaPraia,
-        VISA_CREDITO: d.visaCredito,
-        VISA_DEBITO: d.visaDebito,
-        MASTER_CREDITO: d.masterCredito,
-        MASTER_DEBITO: d.masterDebito,
-        AMEX_CREDITO: d.amexCredito,
-        HIPERCARD_CREDITO: d.hipercardCredito,
-        DEPOSITO_DINHEIRO: d.depositoDinheiro,
-        DEPOSITO_CHEQUE: d.depositoCheque,
-        QTDE_BONES_BORDADOS: d.qtdeBonesBordados,
-        QTDE_BONES_LISOS: d.qtdeBonesLisos,
-        DESPESAS: d.despesas,
-        OBSERVACOES: d.observacoes
+        movimentoTotal: d.movimentoTotal,
+        planos: d.planos,
+        criacoes: d.criacoes,
+        acessorios: d.acessorios,
+        costuras: d.costuras,
+        modaPraia: d.modaPraia,
+        visaCredito: d.visaCredito,
+        visaDebito: d.visaDebito,
+        masterCredito: d.masterCredito,
+        masterDebito: d.masterDebito,
+        amexCredito: d.amexCredito,
+        hipercardCredito: d.hipercardCredito,
+        depositoDinheiro: d.depositoDinheiro,
+        depositoCheque: d.depositoCheque,
+        qtdeBonesBordados: d.qtdeBonesBordados,
+        qtdeBonesLisos: d.qtdeBonesLisos,
+        despesas: d.despesas,
+        observacoes: d.observacoes
       });
     });
     
@@ -117,14 +117,14 @@ router.get("/movimentacoes/:id", async (req, res) => {
 
 router.post("/movimentacoes/nova", async (req, res) => {
   try {
-    const { DATA, LOJA, MOVIMENTO_TOTAL, PLANOS, CRIACOES, ACESSORIOS, COSTURAS, MODA_PRAIA, VISA_CREDITO, VISA_DEBITO, MASTER_CREDITO, MASTER_DEBITO, AMEX_CREDITO, HIPERCARD_CREDITO, DEPOSITO_DINHEIRO, DEPOSITO_CHEQUE, QTDE_BONES_BORDADOS, QTDE_BONES_LISOS, DESPESAS, OBSERVACOES, codigo, quantidade, username } = req.body;
+    const { data, loja, movimentoTotal, planos, criacoes, acessorios, costuras, modaPraia, visaCredito, visaDebito, masterCredito, masterDebito, amexCredito, hipercardCredito, depositoDinheiro, depositoCheque, qtdeBonesBordados, qtdeBonesLisos, despesas, observacoes, codigo, quantidade, username } = req.body;
     
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [storeVal, itemVal] = await Promise.all([
-      validateStoreByName(LOJA),
+      validateStoreByName(loja),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
@@ -135,8 +135,8 @@ router.post("/movimentacoes/nova", async (req, res) => {
     const dupCheck = await db.collection("movimentacoes").where("idLoja", "==", idLoja).where("data", "==", formattedDate).limit(1).get();
     if (!dupCheck.empty) return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
 
-    const qtdBordados = parseInt(QTDE_BONES_BORDADOS) || 0;
-    const qtdLisos = parseInt(QTDE_BONES_LISOS) || 0;
+    const qtdBordados = parseInt(qtdeBonesBordados) || 0;
+    const qtdLisos = parseInt(qtdeBonesLisos) || 0;
     if (qtdBordados < 0 || qtdLisos < 0) {
       return res.json({ success: false, errors: { reason: "Quantidade de bonés não pode ser negativa." } });
     }
@@ -146,24 +146,24 @@ router.post("/movimentacoes/nova", async (req, res) => {
       idLoja,
       dataAtualizacao: new Date().toISOString().split('T')[0],
       usuario: username || "sistema",
-      movimentoTotal: floatVal(MOVIMENTO_TOTAL),
-      planos: floatVal(PLANOS),
-      criacoes: floatVal(CRIACOES),
-      acessorios: floatVal(ACESSORIOS),
-      costuras: floatVal(COSTURAS),
-      modaPraia: floatVal(MODA_PRAIA),
-      visaCredito: floatVal(VISA_CREDITO),
-      visaDebito: floatVal(VISA_DEBITO),
-      masterCredito: floatVal(MASTER_CREDITO),
-      masterDebito: floatVal(MASTER_DEBITO),
-      amexCredito: floatVal(AMEX_CREDITO),
-      hipercardCredito: floatVal(HIPERCARD_CREDITO),
-      depositoDinheiro: floatVal(DEPOSITO_DINHEIRO),
-      depositoCheque: floatVal(DEPOSITO_CHEQUE),
+      movimentoTotal: floatVal(movimentoTotal),
+      planos: floatVal(planos),
+      criacoes: floatVal(criacoes),
+      acessorios: floatVal(acessorios),
+      costuras: floatVal(costuras),
+      modaPraia: floatVal(modaPraia),
+      visaCredito: floatVal(visaCredito),
+      visaDebito: floatVal(visaDebito),
+      masterCredito: floatVal(masterCredito),
+      masterDebito: floatVal(masterDebito),
+      amexCredito: floatVal(amexCredito),
+      hipercardCredito: floatVal(hipercardCredito),
+      depositoDinheiro: floatVal(depositoDinheiro),
+      depositoCheque: floatVal(depositoCheque),
       qtdeBonesBordados: qtdBordados,
       qtdeBonesLisos: qtdLisos,
-      despesas: DESPESAS || "",
-      observacoes: OBSERVACOES || "",
+      despesas: despesas || "",
+      observacoes: observacoes || "",
       itens
     });
     await applyStockDeltas(itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
@@ -175,17 +175,17 @@ router.post("/movimentacoes/nova", async (req, res) => {
 
 router.post("/movimentacoes/editar", async (req, res) => {
   try {
-    const { id, DATA, LOJA, MOVIMENTO_TOTAL, PLANOS, CRIACOES, ACESSORIOS, COSTURAS, MODA_PRAIA, VISA_CREDITO, VISA_DEBITO, MASTER_CREDITO, MASTER_DEBITO, AMEX_CREDITO, HIPERCARD_CREDITO, DEPOSITO_DINHEIRO, DEPOSITO_CHEQUE, QTDE_BONES_BORDADOS, QTDE_BONES_LISOS, DESPESAS, OBSERVACOES, codigo, quantidade, username } = req.body;
+    const { id, data, loja, movimentoTotal, planos, criacoes, acessorios, costuras, modaPraia, visaCredito, visaDebito, masterCredito, masterDebito, amexCredito, hipercardCredito, depositoDinheiro, depositoCheque, qtdeBonesBordados, qtdeBonesLisos, despesas, observacoes, codigo, quantidade, username } = req.body;
     
     const docRef = db.collection("movimentacoes").doc(id);
 
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [oldSnap, storeVal, itemVal] = await Promise.all([
       docRef.get(),
-      validateStoreByName(LOJA),
+      validateStoreByName(loja),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Registro não encontrado" } });
@@ -200,8 +200,8 @@ router.post("/movimentacoes/editar", async (req, res) => {
     dupCheck.forEach(d => { if (d.id !== id) duplicado = true; });
     if (duplicado) return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
 
-    const qtdBordados = parseInt(QTDE_BONES_BORDADOS) || 0;
-    const qtdLisos = parseInt(QTDE_BONES_LISOS) || 0;
+    const qtdBordados = parseInt(qtdeBonesBordados) || 0;
+    const qtdLisos = parseInt(qtdeBonesLisos) || 0;
     if (qtdBordados < 0 || qtdLisos < 0) {
       return res.json({ success: false, errors: { reason: "Quantidade de bonés não pode ser negativa." } });
     }
@@ -219,24 +219,24 @@ router.post("/movimentacoes/editar", async (req, res) => {
       idLoja,
       dataAtualizacao: new Date().toISOString().split('T')[0],
       usuario: username || "sistema",
-      movimentoTotal: floatVal(MOVIMENTO_TOTAL),
-      planos: floatVal(PLANOS),
-      criacoes: floatVal(CRIACOES),
-      acessorios: floatVal(ACESSORIOS),
-      costuras: floatVal(COSTURAS),
-      modaPraia: floatVal(MODA_PRAIA),
-      visaCredito: floatVal(VISA_CREDITO),
-      visaDebito: floatVal(VISA_DEBITO),
-      masterCredito: floatVal(MASTER_CREDITO),
-      masterDebito: floatVal(MASTER_DEBITO),
-      amexCredito: floatVal(AMEX_CREDITO),
-      hipercardCredito: floatVal(HIPERCARD_CREDITO),
-      depositoDinheiro: floatVal(DEPOSITO_DINHEIRO),
-      depositoCheque: floatVal(DEPOSITO_CHEQUE),
+      movimentoTotal: floatVal(movimentoTotal),
+      planos: floatVal(planos),
+      criacoes: floatVal(criacoes),
+      acessorios: floatVal(acessorios),
+      costuras: floatVal(costuras),
+      modaPraia: floatVal(modaPraia),
+      visaCredito: floatVal(visaCredito),
+      visaDebito: floatVal(visaDebito),
+      masterCredito: floatVal(masterCredito),
+      masterDebito: floatVal(masterDebito),
+      amexCredito: floatVal(amexCredito),
+      hipercardCredito: floatVal(hipercardCredito),
+      depositoDinheiro: floatVal(depositoDinheiro),
+      depositoCheque: floatVal(depositoCheque),
       qtdeBonesBordados: qtdBordados,
       qtdeBonesLisos: qtdLisos,
-      despesas: DESPESAS || "",
-      observacoes: OBSERVACOES || "",
+      despesas: despesas || "",
+      observacoes: observacoes || "",
       itens
     });
     res.json({ success: true });
@@ -327,14 +327,14 @@ router.get("/trocas", async (req, res) => {
       if (!lojaIdFiltro && LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA) return;
 
       list.push({
-        ID: doc.id,
-        DATA: d.data,
-        LOJA: lojaNome,
+        id: doc.id,
+        data: d.data,
+        loja: lojaNome,
         idLoja: d.idLoja,
-        CODIGO_ORIGEM: d.codigoEntrada || prodMap[d.idProdutoEntrada] || "",
-        QTDE_ORIGEM: d.quantidadeEntrada,
-        CODIGO_DESTINO: d.codigoSaida || prodMap[d.idProdutoSaida] || "",
-        QTDE_DESTINO: d.quantidadeSaida
+        codigoOrigem: d.codigoEntrada || prodMap[d.idProdutoEntrada] || "",
+        qtdeOrigem: d.quantidadeEntrada,
+        codigoDestino: d.codigoSaida || prodMap[d.idProdutoSaida] || "",
+        qtdeDestino: d.quantidadeSaida
       });
     });
     res.json({ total: list.length, results: list });
@@ -363,8 +363,8 @@ router.get("/trocas/:id", async (req, res) => {
       id: doc.id,
       ...d,
       lojaNome: lojaMap[d.idLoja] || "",
-      CODIGO_ORIGEM: d.codigoEntrada || (prodEntradaDoc && prodEntradaDoc.exists ? prodEntradaDoc.data().codigo : ""),
-      CODIGO_DESTINO: d.codigoSaida || (prodSaidaDoc && prodSaidaDoc.exists ? prodSaidaDoc.data().codigo : "")
+      codigoOrigem: d.codigoEntrada || (prodEntradaDoc && prodEntradaDoc.exists ? prodEntradaDoc.data().codigo : ""),
+      codigoDestino: d.codigoSaida || (prodSaidaDoc && prodSaidaDoc.exists ? prodSaidaDoc.data().codigo : "")
     });
   } catch (error) {
     res.status(500).send(error.toString());
@@ -373,24 +373,24 @@ router.get("/trocas/:id", async (req, res) => {
 
 router.post("/trocas/nova", async (req, res) => {
   try {
-    const { DATA, LOJA, CODIGO_ORIGEM, QTDE_ORIGEM, CODIGO_DESTINO, QTDE_DESTINO, username } = req.body;
+    const { data, loja, codigoOrigem, qtdeOrigem, codigoDestino, qtdeDestino, username } = req.body;
     
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [storeVal, peSnap, psSnap] = await Promise.all([
-      validateStoreByName(LOJA),
-      db.collection("produto").where("codigo", "==", String(CODIGO_ORIGEM).toUpperCase().trim()).limit(1).get(),
-      db.collection("produto").where("codigo", "==", String(CODIGO_DESTINO).toUpperCase().trim()).limit(1).get()
+      validateStoreByName(loja),
+      db.collection("produto").where("codigo", "==", String(codigoOrigem).toUpperCase().trim()).limit(1).get(),
+      db.collection("produto").where("codigo", "==", String(codigoDestino).toUpperCase().trim()).limit(1).get()
     ]);
     if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
-    if (peSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + CODIGO_ORIGEM } });
-    if (psSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + CODIGO_DESTINO } });
+    if (peSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
+    if (psSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
     const idLoja = storeVal.id;
 
-    const qtdOrigem = parseInt(QTDE_ORIGEM) || 0;
-    const qtdDestino = parseInt(QTDE_DESTINO) || 0;
+    const qtdOrigem = parseInt(qtdeOrigem) || 0;
+    const qtdDestino = parseInt(qtdeDestino) || 0;
     if (qtdOrigem < 0 || qtdDestino < 0) {
       return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
     }
@@ -399,10 +399,10 @@ router.post("/trocas/nova", async (req, res) => {
       data: formattedDate,
       idLoja,
       idProdutoEntrada: peSnap.docs[0].id,
-      codigoEntrada: String(CODIGO_ORIGEM).toUpperCase().trim(),
+      codigoEntrada: String(codigoOrigem).toUpperCase().trim(),
       quantidadeEntrada: qtdOrigem,
       idProdutoSaida: psSnap.docs[0].id,
-      codigoSaida: String(CODIGO_DESTINO).toUpperCase().trim(),
+      codigoSaida: String(codigoDestino).toUpperCase().trim(),
       quantidadeSaida: qtdDestino,
       dataAtualizacao: new Date().toISOString().split('T')[0],
       usuario: username || "sistema"
@@ -419,28 +419,28 @@ router.post("/trocas/nova", async (req, res) => {
 
 router.post("/trocas/editar", async (req, res) => {
   try {
-    const { id, DATA, LOJA, CODIGO_ORIGEM, QTDE_ORIGEM, CODIGO_DESTINO, QTDE_DESTINO, username } = req.body;
+    const { id, data, loja, codigoOrigem, qtdeOrigem, codigoDestino, qtdeDestino, username } = req.body;
     const docRef = db.collection("trocas").doc(id);
 
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [oldSnap, storeVal, peSnap, psSnap] = await Promise.all([
       docRef.get(),
-      validateStoreByName(LOJA),
-      db.collection("produto").where("codigo", "==", String(CODIGO_ORIGEM).toUpperCase().trim()).limit(1).get(),
-      db.collection("produto").where("codigo", "==", String(CODIGO_DESTINO).toUpperCase().trim()).limit(1).get()
+      validateStoreByName(loja),
+      db.collection("produto").where("codigo", "==", String(codigoOrigem).toUpperCase().trim()).limit(1).get(),
+      db.collection("produto").where("codigo", "==", String(codigoDestino).toUpperCase().trim()).limit(1).get()
     ]);
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Troca não encontrada" } });
     if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
-    if (peSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + CODIGO_ORIGEM } });
-    if (psSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + CODIGO_DESTINO } });
+    if (peSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
+    if (psSnap.empty) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
     const idLoja = storeVal.id;
     const oldData = oldSnap.data();
 
-    const qtdOrigem = parseInt(QTDE_ORIGEM) || 0;
-    const qtdDestino = parseInt(QTDE_DESTINO) || 0;
+    const qtdOrigem = parseInt(qtdeOrigem) || 0;
+    const qtdDestino = parseInt(qtdeDestino) || 0;
     if (qtdOrigem < 0 || qtdDestino < 0) {
       return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
     }
@@ -458,10 +458,10 @@ router.post("/trocas/editar", async (req, res) => {
       data: formattedDate,
       idLoja,
       idProdutoEntrada: peSnap.docs[0].id,
-      codigoEntrada: String(CODIGO_ORIGEM).toUpperCase().trim(),
+      codigoEntrada: String(codigoOrigem).toUpperCase().trim(),
       quantidadeEntrada: qtdOrigem,
       idProdutoSaida: psSnap.docs[0].id,
-      codigoSaida: String(CODIGO_DESTINO).toUpperCase().trim(),
+      codigoSaida: String(codigoDestino).toUpperCase().trim(),
       quantidadeSaida: qtdDestino,
       dataAtualizacao: new Date().toISOString().split('T')[0],
       usuario: username || "sistema"
@@ -509,14 +509,14 @@ router.get("/danificados/:id", async (req, res) => {
 
 router.post("/danificados/nova", async (req, res) => {
   try {
-    const { DATA, LOJA, codigo, quantidade, username } = req.body;
+    const { data, loja, codigo, quantidade, username } = req.body;
     
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [storeVal, itemVal] = await Promise.all([
-      validateStoreByName(LOJA),
+      validateStoreByName(loja),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
@@ -543,16 +543,16 @@ router.post("/danificados/nova", async (req, res) => {
 
 router.post("/danificados/editar", async (req, res) => {
   try {
-    const { id, DATA, LOJA, codigo, quantidade, username } = req.body;
+    const { id, data, loja, codigo, quantidade, username } = req.body;
     const docRef = db.collection("danificados").doc(id);
 
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [oldSnap, storeVal, itemVal] = await Promise.all([
       docRef.get(),
-      validateStoreByName(LOJA),
+      validateStoreByName(loja),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Registro não encontrado" } });
@@ -622,14 +622,14 @@ router.get("/entradas/:id", async (req, res) => {
 
 router.post("/entradas/nova", async (req, res) => {
   try {
-    const { DATA, LOJA, codigo, quantidade, username } = req.body;
+    const { data, loja, codigo, quantidade, username } = req.body;
     
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [storeVal, itemVal] = await Promise.all([
-      validateStoreByName(LOJA),
+      validateStoreByName(loja),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
@@ -656,16 +656,16 @@ router.post("/entradas/nova", async (req, res) => {
 
 router.post("/entradas/editar", async (req, res) => {
   try {
-    const { id, DATA, LOJA, codigo, quantidade, username } = req.body;
+    const { id, data, loja, codigo, quantidade, username } = req.body;
     const docRef = db.collection("entradas").doc(id);
 
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [oldSnap, storeVal, itemVal] = await Promise.all([
       docRef.get(),
-      validateStoreByName(LOJA),
+      validateStoreByName(loja),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Entrada não encontrada" } });
@@ -740,15 +740,15 @@ router.get("/transferencias/:id", async (req, res) => {
 
 router.post("/transferencias/nova", async (req, res) => {
   try {
-    const { DATA, LOJA_ORIGEM, LOJA_DESTINO, codigo, quantidade, username } = req.body;
+    const { data, lojaOrigem, lojaDestino, codigo, quantidade, username } = req.body;
     
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [storeOrigVal, storeDestVal, itemVal] = await Promise.all([
-      validateStoreByName(LOJA_ORIGEM),
-      validateStoreByName(LOJA_DESTINO),
+      validateStoreByName(lojaOrigem),
+      validateStoreByName(lojaDestino),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!storeOrigVal.success || !storeDestVal.success) {
@@ -782,17 +782,17 @@ router.post("/transferencias/nova", async (req, res) => {
 
 router.post("/transferencias/editar", async (req, res) => {
   try {
-    const { id, DATA, LOJA_ORIGEM, LOJA_DESTINO, codigo, quantidade, username } = req.body;
+    const { id, data, lojaOrigem, lojaDestino, codigo, quantidade, username } = req.body;
     const docRef = db.collection("transferencias").doc(id);
 
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [oldSnap, storeOrigVal, storeDestVal, itemVal] = await Promise.all([
       docRef.get(),
-      validateStoreByName(LOJA_ORIGEM),
-      validateStoreByName(LOJA_DESTINO),
+      validateStoreByName(lojaOrigem),
+      validateStoreByName(lojaDestino),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Transferência não encontrada" } });
@@ -875,14 +875,14 @@ router.get("/contagens/:id", async (req, res) => {
 
 router.post("/contagens/nova", async (req, res) => {
   try {
-    const { DATA, LOJA, codigo, quantidade, username } = req.body;
+    const { data, loja, codigo, quantidade, username } = req.body;
     
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [storeVal, itemVal] = await Promise.all([
-      validateStoreByName(LOJA),
+      validateStoreByName(loja),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
@@ -909,16 +909,16 @@ router.post("/contagens/nova", async (req, res) => {
 
 router.post("/contagens/editar", async (req, res) => {
   try {
-    const { id, DATA, LOJA, codigo, quantidade, username } = req.body;
+    const { id, data, loja, codigo, quantidade, username } = req.body;
     const docRef = db.collection("contagens").doc(id);
 
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 
     const [oldSnap, storeVal, itemVal] = await Promise.all([
       docRef.get(),
-      validateStoreByName(LOJA),
+      validateStoreByName(loja),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (!oldSnap.exists) return res.json({ success: false, errors: { reason: "Contagem não encontrada" } });
@@ -974,9 +974,9 @@ router.get("/previsoes/:id", async (req, res) => {
 
 router.post("/previsoes/nova", async (req, res) => {
   try {
-    const { DATA, codigo, quantidade, username } = req.body;
+    const { data, codigo, quantidade, username } = req.body;
     
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
     
@@ -1002,10 +1002,10 @@ router.post("/previsoes/nova", async (req, res) => {
 
 router.post("/previsoes/editar", async (req, res) => {
   try {
-    const { id, DATA, codigo, quantidade, username } = req.body;
+    const { id, data, codigo, quantidade, username } = req.body;
     const docRef = db.collection("previsoes").doc(id);
 
-    const dateVal = validateAndFormatDate(DATA);
+    const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const formattedDate = dateVal.date;
 

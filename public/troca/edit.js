@@ -9,7 +9,7 @@ const editId = localStorage.getItem('edit_troca_id');
 
             var lojasStore = new Ext.data.Store({
                 proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'id' }, [{ name: 'id' }, { name: 'nome' }])
             });
 
             var comboLojas = new Ext.form.ComboBox({
@@ -19,9 +19,9 @@ const editId = localStorage.getItem('edit_troca_id');
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Loja',
-                displayField:'NOME',
-                valueField: 'NOME',
-                name: 'LOJA',
+                displayField:'nome',
+                valueField: 'nome',
+                name: 'loja',
                 id: 'combo-lojas-id',
                 width: 150,
                 allowBlank: false
@@ -49,7 +49,7 @@ const editId = localStorage.getItem('edit_troca_id');
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data',
-                            name: 'DATA',
+                            name: 'data',
                             id: 'troca-data',
                             allowBlank: false
                         }]
@@ -62,7 +62,7 @@ const editId = localStorage.getItem('edit_troca_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Código Entrou',
-                            name: 'CODIGO_ORIGEM',
+                            name: 'codigoOrigem',
                             id: 'troca-codigo-entrou',
                             allowBlank: false
                         }]
@@ -72,7 +72,7 @@ const editId = localStorage.getItem('edit_troca_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Qtde Entrou',
-                            name: 'QTDE_ORIGEM',
+                            name: 'qtdeOrigem',
                             id: 'troca-qtde-entrou',
                             allowBlank: false
                         }]
@@ -82,7 +82,7 @@ const editId = localStorage.getItem('edit_troca_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Código Saiu',
-                            name: 'CODIGO_DESTINO',
+                            name: 'codigoDestino',
                             id: 'troca-codigo-saiu',
                             allowBlank: false
                         }]
@@ -92,7 +92,7 @@ const editId = localStorage.getItem('edit_troca_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Qtde Saiu',
-                            name: 'QTDE_DESTINO',
+                            name: 'qtdeDestino',
                             id: 'troca-qtde-saiu',
                             allowBlank: false
                         }]
@@ -111,7 +111,7 @@ const editId = localStorage.getItem('edit_troca_id');
                             waitTitle: 'Salvando',
                             waitMsg: 'Salvando alterações...',
                             success: function() {
-                                Ext.Msg.alert('Aviso', 'Troca atualizada com sucesso!', function() {
+                                Ext.Msg.alert('Aviso', 'Troca updated com sucesso!', function() {
                                     document.location.href = 'list.html';
                                 });
                             },
@@ -145,9 +145,9 @@ const editId = localStorage.getItem('edit_troca_id');
                 .then(record => {
                     Ext.getCmp('troca-data').setValue(record.data);
                     Ext.getCmp('combo-lojas-id').setValue(record.lojaNome);
-                    Ext.getCmp('troca-codigo-entrou').setValue(record.CODIGO_ORIGEM);
+                    Ext.getCmp('troca-codigo-entrou').setValue(record.codigoOrigem);
                     Ext.getCmp('troca-qtde-entrou').setValue(record.quantidadeEntrada);
-                    Ext.getCmp('troca-codigo-saiu').setValue(record.CODIGO_DESTINO);
+                    Ext.getCmp('troca-codigo-saiu').setValue(record.codigoDestino);
                     Ext.getCmp('troca-qtde-saiu').setValue(record.quantidadeSaida);
                 })
                 .catch(err => {

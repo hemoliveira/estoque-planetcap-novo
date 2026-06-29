@@ -77,6 +77,12 @@ function defaultEndDate30() {
     return defaultDateRange30().dataFinal;
 }
 
+function defaultStartDate365() {
+    const d = new Date();
+    d.setDate(d.getDate() - 365);
+    return d;
+}
+
 function formatDateForApi(date) {
     if (!(date instanceof Date)) return '';
     return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');

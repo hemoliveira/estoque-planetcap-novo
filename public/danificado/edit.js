@@ -9,7 +9,7 @@ const editId = localStorage.getItem('edit_danificado_id');
 
             var lojasStore = new Ext.data.Store({
                 proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'id' }, [{ name: 'id' }, { name: 'nome' }])
             });
 
             var comboLojas = new Ext.form.ComboBox({
@@ -19,9 +19,9 @@ const editId = localStorage.getItem('edit_danificado_id');
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Loja',
-                displayField:'NOME',
-                valueField: 'NOME',
-                name: 'LOJA',
+                displayField:'nome',
+                valueField: 'nome',
+                name: 'loja',
                 id: 'combo-lojas-id',
                 width: 150,
                 allowBlank: false

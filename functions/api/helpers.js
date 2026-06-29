@@ -373,9 +373,9 @@ const handleCollectionList = async (collectionName, req, res) => {
       if (!lojaIdFiltro && LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA && d.idLojaOrigem !== LOJA) return;
 
       list.push({
-        ID: doc.id,
-        DATA: d.data,
-        LOJA: lojaNome,
+        id: doc.id,
+        data: d.data,
+        loja: lojaNome,
         idLoja: d.idLoja,
         idLojaOrigem: d.idLojaOrigem,
         idLojaDestino: d.idLojaDestino,

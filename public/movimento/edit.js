@@ -9,7 +9,7 @@ const editId = localStorage.getItem('edit_movimento_id');
 
             var lojasStore = new Ext.data.Store({
                 proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'id' }, [{ name: 'id' }, { name: 'nome' }])
             });
 
             var comboLojas = new Ext.form.ComboBox({
@@ -19,9 +19,9 @@ const editId = localStorage.getItem('edit_movimento_id');
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Loja',
-                displayField:'NOME',
-                valueField: 'NOME',
-                name: 'LOJA',
+                displayField:'nome',
+                valueField: 'nome',
+                name: 'loja',
                 id: 'combo-lojas-id',
                 width: 150,
                 allowBlank: false
@@ -49,7 +49,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data Movimento',
-                            name: 'DATA',
+                            name: 'data',
                             id: 'mov-data',
                             allowBlank: false
                         }]
@@ -66,7 +66,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Movimento TOTAL - R$',
-                            name: 'MOVIMENTO_TOTAL',
+                            name: 'movimentoTotal',
                             id: 'mov-total'
                         }]
                     },{
@@ -75,7 +75,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Planos - R$',
-                            name: 'PLANOS',
+                            name: 'planos',
                             id: 'mov-planos'
                         }]
                     }]
@@ -88,7 +88,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Criações - R$',
-                            name: 'CRIACOES',
+                            name: 'criacoes',
                             id: 'mov-criacoes'
                         }]
                     },{
@@ -97,7 +97,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Acessórios - R$',
-                            name: 'ACESSORIOS',
+                            name: 'acessorios',
                             id: 'mov-acessorios'
                         }]
                     }]
@@ -110,7 +110,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Costuras - R$',
-                            name: 'COSTURAS',
+                            name: 'costuras',
                             id: 'mov-costuras'
                         }]
                     },{
@@ -119,7 +119,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Moda Praia - R$',
-                            name: 'MODA_PRAIA',
+                            name: 'modaPraia',
                             id: 'mov-modapraia'
                         }]
                     }]
@@ -132,7 +132,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'VISA Crédito - R$',
-                            name: 'VISA_CREDITO',
+                            name: 'visaCredito',
                             id: 'mov-visa-c'
                         }]
                     },{
@@ -141,7 +141,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'VISA Débito - R$',
-                            name: 'VISA_DEBITO',
+                            name: 'visaDebito',
                             id: 'mov-visa-d'
                         }]
                     }]
@@ -154,7 +154,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'MASTER Crédito - R$',
-                            name: 'MASTER_CREDITO',
+                            name: 'masterCredito',
                             id: 'mov-master-c'
                         }]
                     },{
@@ -163,7 +163,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'MASTER Débito - R$',
-                            name: 'MASTER_DEBITO',
+                            name: 'masterDebito',
                             id: 'mov-master-d'
                         }]
                     }]
@@ -176,7 +176,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'AMEX Crédito - R$',
-                            name: 'AMEX_CREDITO',
+                            name: 'amexCredito',
                             id: 'mov-amex-c'
                         }]
                     },{
@@ -185,7 +185,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'HIPERCARD Crédito - R$',
-                            name: 'HIPERCARD_CREDITO',
+                            name: 'hipercardCredito',
                             id: 'mov-hiper-c'
                         }]
                     }]
@@ -198,7 +198,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Dinheiro p/Depósito - R$',
-                            name: 'DEPOSITO_DINHEIRO',
+                            name: 'depositoDinheiro',
                             id: 'mov-dep-din'
                         }]
                     },{
@@ -207,7 +207,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Cheque p/Depósito - R$',
-                            name: 'DEPOSITO_CHEQUE',
+                            name: 'depositoCheque',
                             id: 'mov-dep-chq'
                         }]
                     }]
@@ -220,7 +220,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Qtde Bonés Bordados',
-                            name: 'QTDE_BONES_BORDADOS',
+                            name: 'qtdeBonesBordados',
                             id: 'mov-bones-b'
                         }]
                     },{
@@ -229,7 +229,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 150,
                             xtype:'textfield',
                             fieldLabel: 'Qtde Bonés Lisos',
-                            name: 'QTDE_BONES_LISOS',
+                            name: 'qtdeBonesLisos',
                             id: 'mov-bones-l'
                         }]
                     }]
@@ -242,7 +242,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 455,
                             xtype:'textarea',
                             fieldLabel: 'Despesas',
-                            name: 'DESPESAS',
+                            name: 'despesas',
                             id: 'mov-desp'
                         }]
                     }]
@@ -255,7 +255,7 @@ const editId = localStorage.getItem('edit_movimento_id');
                             width: 455,
                             xtype:'textarea',
                             fieldLabel: 'Observações',
-                            name: 'OBSERVACOES',
+                            name: 'observacoes',
                             id: 'mov-obs'
                         }]
                     }]
