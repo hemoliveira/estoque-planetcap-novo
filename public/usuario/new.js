@@ -9,14 +9,14 @@ Ext.onReady(function(){
                 forceSelection: true,
                 triggerAction: 'all',
                 fieldLabel: 'Perfil',
-                name: 'PERFIL',
+                name: 'perfil',
                 value: 'LOJA',
                 allowBlank: false
             });
 
             var lojasStore = new Ext.data.Store({
                 proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-                reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, [{ name: 'ID' }, { name: 'NOME' }])
+                reader: new Ext.data.JsonReader({ root: 'results', id: 'id' }, [{ name: 'id' }, { name: 'nome' }])
             });
 
             // Carrega lojas disponíveis
@@ -27,13 +27,13 @@ Ext.onReady(function(){
                 });
 
             var selector = new Ext.ux.ItemSelector({
-                name: "LOJAS",
+                name: "lojas",
                 fieldLabel: "Acesso às Lojas",
-                dataFields: ["ID", "NOME"],
+                dataFields: ["id", "nome"],
                 msWidth: 100,
                 msHeight: 150,
-                valueField: "ID",
-                displayField: "NOME",
+                valueField: "id",
+                displayField: "nome",
                 imagePath: "/resources/images/",
                 toLegend: "Selecionadas",
                 fromLegend: "Disponíveis",
@@ -55,11 +55,11 @@ Ext.onReady(function(){
                 defaultType: 'textfield',
                 items: [{
                     fieldLabel: 'Usuário',
-                    name: 'USERNAME',
+                    name: 'username',
                     allowBlank: false
                 },{
                     fieldLabel: 'Senha',
-                    name: 'PASSWORD',
+                    name: 'password',
                     allowBlank: false
                 },
                     comboPerfil,

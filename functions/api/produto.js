@@ -5,12 +5,12 @@ const { db, textoContem, getMapeamentosRelatorios } = require("./helpers");
 // Endpoints de Produtos
 router.get("/", async (req, res) => {
   try {
-    const { CODIGO, DESCRICAO, CATEGORIA_ID, FORNECEDOR_ID, ATIVO } = req.query;
+    const { codigo, descricao, categoriaId, fornecedorId, ativo } = req.query;
 
     const { catMap, fornMap } = await getMapeamentosRelatorios();
 
-    const categoriaFiltro = CATEGORIA_ID ? String(CATEGORIA_ID).trim() : "";
-    const fornecedorFiltro = FORNECEDOR_ID ? String(FORNECEDOR_ID).trim() : "";
+    const categoriaFiltro = categoriaId ? String(categoriaId).trim() : "";
+    const fornecedorFiltro = fornecedorId ? String(fornecedorId).trim() : "";
 
     let query = db.collection("produto");
     if (categoriaFiltro) {
@@ -19,8 +19,8 @@ router.get("/", async (req, res) => {
     if (fornecedorFiltro) {
       query = query.where("idFornecedor", "==", fornecedorFiltro);
     }
-    if (ATIVO) {
-      query = query.where("ativo", "==", ATIVO === "Sim");
+    if (ativo) {
+      query = query.where("ativo", "==", ativo === "Sim");
     }
 
     const snapshot = await query.get();
@@ -28,18 +28,18 @@ router.get("/", async (req, res) => {
     const list = [];
     snapshot.forEach(doc => {
       const d = doc.data();
-      if (!textoContem(d.codigo, CODIGO)) return;
-      if (!textoContem(d.descricao, DESCRICAO)) return;
+      if (!textoContem(d.codigo, codigo)) return;
+      if (!textoContem(d.descricao, descricao)) return;
 
       list.push({
-        ID: doc.id,
-        CODIGO: d.codigo,
-        DESCRICAO: d.descricao,
-        VALOR_CUSTO: d.valorCusto !== undefined ? parseFloat(Number(d.valorCusto).toFixed(2)) : 0,
-        VALOR_VENDA: d.valorVenda !== undefined ? parseFloat(Number(d.valorVenda).toFixed(2)) : 0,
-        CATEGORIA: catMap[d.idCategoria] || d.categoriaNome || "",
-        FORNECEDOR: fornMap[d.idFornecedor] || d.fornecedorNome || "",
-        ATIVO: d.ativo ? "Sim" : "Não"
+        id: doc.id,
+        codigo: d.codigo,
+        descricao: d.descricao,
+        valorCusto: d.valorCusto !== undefined ? parseFloat(Number(d.valorCusto).toFixed(2)) : 0,
+        valorVenda: d.valorVenda !== undefined ? parseFloat(Number(d.valorVenda).toFixed(2)) : 0,
+        categoria: catMap[d.idCategoria] || d.categoriaNome || "",
+        fornecedor: fornMap[d.idFornecedor] || d.fornecedorNome || "",
+        ativo: d.ativo ? "Sim" : "Não"
       });
     });
     res.json({ total: list.length, results: list });
@@ -61,14 +61,14 @@ router.get("/:id", async (req, res) => {
     res.json({
       success: true,
       data: {
-        ID: doc.id,
-        CODIGO: d.codigo,
-        DESCRICAO: d.descricao,
-        VALOR_CUSTO: d.valorCusto !== undefined ? parseFloat(Number(d.valorCusto).toFixed(2)) : 0,
-        VALOR_VENDA: d.valorVenda !== undefined ? parseFloat(Number(d.valorVenda).toFixed(2)) : 0,
-        CATEGORIA: catMap[d.idCategoria] || d.categoriaNome || "",
-        FORNECEDOR: fornMap[d.idFornecedor] || d.fornecedorNome || "",
-        ATIVO: d.ativo ? "Sim" : "Não"
+        id: doc.id,
+        codigo: d.codigo,
+        descricao: d.descricao,
+        valorCusto: d.valorCusto !== undefined ? parseFloat(Number(d.valorCusto).toFixed(2)) : 0,
+        valorVenda: d.valorVenda !== undefined ? parseFloat(Number(d.valorVenda).toFixed(2)) : 0,
+        categoria: catMap[d.idCategoria] || d.categoriaNome || "",
+        fornecedor: fornMap[d.idFornecedor] || d.fornecedorNome || "",
+        ativo: d.ativo ? "Sim" : "Não"
       }
     });
   } catch (error) {
@@ -77,12 +77,12 @@ router.get("/:id", async (req, res) => {
 });
 
 router.post("/novo", async (req, res) => {
-  const { CODIGO, DESCRICAO, VALOR_CUSTO, VALOR_VENDA, CATEGORIA, FORNECEDOR, ATIVO } = req.body;
-  if (!CODIGO || !DESCRICAO) return res.json({ success: false, errors: { reason: "Código e Descrição são obrigatórios" } });
+  const { codigo, descricao, valorCusto, valorVenda, categoria, fornecedor, ativo } = req.body;
+  if (!codigo || !descricao) return res.json({ success: false, errors: { reason: "Código e Descrição são obrigatórios" } });
   
   try {
     const [exists, { catMap, fornMap }] = await Promise.all([
-      db.collection("produto").where("codigo", "==", CODIGO).limit(1).get(),
+      db.collection("produto").where("codigo", "==", codigo).limit(1).get(),
       getMapeamentosRelatorios()
     ]);
 
@@ -90,22 +90,22 @@ router.post("/novo", async (req, res) => {
       return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
     }
 
-    const idCategoria = CATEGORIA ? (Object.keys(catMap).find(cid => catMap[cid] === CATEGORIA) || "") : "";
-    const idFornecedor = FORNECEDOR ? (Object.keys(fornMap).find(fid => fornMap[fid] === FORNECEDOR) || "") : "";
+    const idCategoria = categoria ? (Object.keys(catMap).find(cid => catMap[cid] === categoria) || "") : "";
+    const idFornecedor = fornecedor ? (Object.keys(fornMap).find(fid => fornMap[fid] === fornecedor) || "") : "";
 
-    const custo = Number(String(VALOR_CUSTO).replace(",", "."));
-    const venda = Number(String(VALOR_VENDA).replace(",", "."));
+    const custo = Number(String(valorCusto).replace(",", "."));
+    const venda = Number(String(valorVenda).replace(",", "."));
 
     const docRef = await db.collection("produto").add({
-      codigo: CODIGO,
-      descricao: DESCRICAO,
+      codigo: codigo,
+      descricao: descricao,
       valorCusto: isNaN(custo) ? 0 : custo,
       valorVenda: isNaN(venda) ? 0 : venda,
       idCategoria,
-      categoriaNome: CATEGORIA || "",
+      categoriaNome: categoria || "",
       idFornecedor,
-      fornecedorNome: FORNECEDOR || "",
-      ativo: ATIVO === "Sim",
+      fornecedorNome: fornecedor || "",
+      ativo: ativo === "Sim",
       dataAtualizacao: new Date().toISOString().split('T')[0]
     });
 
@@ -116,12 +116,12 @@ router.post("/novo", async (req, res) => {
 });
 
 router.post("/editar", async (req, res) => {
-  const { id, CODIGO, DESCRICAO, VALOR_CUSTO, VALOR_VENDA, CATEGORIA, FORNECEDOR, ATIVO } = req.body;
-  if (!id || !CODIGO || !DESCRICAO) return res.json({ success: false, errors: { reason: "ID, Código e Descrição são obrigatórios" } });
+  const { id, codigo, descricao, valorCusto, valorVenda, categoria, fornecedor, ativo } = req.body;
+  if (!id || !codigo || !descricao) return res.json({ success: false, errors: { reason: "ID, Código e Descrição são obrigatórios" } });
   
   try {
     const [exists, { catMap, fornMap }] = await Promise.all([
-      db.collection("produto").where("codigo", "==", CODIGO).limit(2).get(),
+      db.collection("produto").where("codigo", "==", codigo).limit(2).get(),
       getMapeamentosRelatorios()
     ]);
 
@@ -134,22 +134,22 @@ router.post("/editar", async (req, res) => {
       return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
     }
 
-    const idCategoria = CATEGORIA ? (Object.keys(catMap).find(cid => catMap[cid] === CATEGORIA) || "") : "";
-    const idFornecedor = FORNECEDOR ? (Object.keys(fornMap).find(fid => fornMap[fid] === FORNECEDOR) || "") : "";
+    const idCategoria = categoria ? (Object.keys(catMap).find(cid => catMap[cid] === categoria) || "") : "";
+    const idFornecedor = fornecedor ? (Object.keys(fornMap).find(fid => fornMap[fid] === fornecedor) || "") : "";
 
-    const custo = Number(String(VALOR_CUSTO).replace(",", "."));
-    const venda = Number(String(VALOR_VENDA).replace(",", "."));
+    const custo = Number(String(valorCusto).replace(",", "."));
+    const venda = Number(String(valorVenda).replace(",", "."));
 
     await db.collection("produto").doc(id).update({
-      codigo: CODIGO,
-      descricao: DESCRICAO,
+      codigo: codigo,
+      descricao: descricao,
       valorCusto: isNaN(custo) ? 0 : custo,
       valorVenda: isNaN(venda) ? 0 : venda,
       idCategoria,
-      categoriaNome: CATEGORIA || "",
+      categoriaNome: categoria || "",
       idFornecedor,
-      fornecedorNome: FORNECEDOR || "",
-      ativo: ATIVO === "Sim",
+      fornecedorNome: fornecedor || "",
+      ativo: ativo === "Sim",
       dataAtualizacao: new Date().toISOString().split('T')[0]
     });
 

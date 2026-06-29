@@ -8,13 +8,13 @@ router.get("/", async (req, res) => {
     const { fornMap, fornOrdem } = await getMapeamentosRelatorios();
     const list = Object.keys(fornMap)
       .map(id => ({
-        ID: id,
-        NOME: fornMap[id],
-        ORDEM: fornOrdem[id] || 0
+        id: id,
+        nome: fornMap[id],
+        ordem: fornOrdem[id] || 0
       }))
       .sort((a, b) => {
-        if (a.ORDEM !== b.ORDEM) return a.ORDEM - b.ORDEM;
-        return String(a.NOME || "").localeCompare(String(b.NOME || ""));
+        if (a.ordem !== b.ordem) return a.ordem - b.ordem;
+        return String(a.nome || "").localeCompare(String(b.nome || ""));
       });
     res.json({ total: list.length, results: list });
   } catch (error) {

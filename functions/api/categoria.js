@@ -10,10 +10,10 @@ router.get("/", async (req, res) => {
     snapshot.forEach(doc => {
       const d = doc.data();
       list.push({
-        ID: doc.id,
-        NOME: d.nome,
-        CONTATO: d.contato || '',
-        TELEFONE: d.telefone || ''
+        id: doc.id,
+        nome: d.nome,
+        contato: d.contato || '',
+        telefone: d.telefone || ''
       });
     });
     res.json({ total: list.length, results: list });

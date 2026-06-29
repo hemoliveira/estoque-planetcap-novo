@@ -1,6 +1,6 @@
 // Leitor de Cookies simples e livre de bugs
 function getCookie(name) {
-    var match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]*)'));
+    const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]*)'));
     if (match) {
         return decodeURIComponent(match[2]);
     }
@@ -24,13 +24,12 @@ function logout() {
     window.location.href = "/login.html";
 }
 
-// Sobrescreve DatePicker do ExtJS (como o cabecalho.php fazia)
+// Sobrescreve DatePicker do ExtJS para correção de layout/DST
 if (typeof Ext !== 'undefined') {
-
     if (Ext.DatePicker) {
         Ext.DatePicker.override({
             update : Ext.DatePicker.prototype.update.createSequence(function(){
-                var w = 190;
+                const w = 190;
                 this.el.setWidth(w + this.el.getBorderWidth("lr"));
                 Ext.fly(this.el.dom.firstChild).setWidth(w);
             })
@@ -38,10 +37,16 @@ if (typeof Ext !== 'undefined') {
     }
 }
 
-// Renderiza o HTML do cabeçalho
-document.write('<div id="cabecalho" style="padding-left: 20px; padding-top: 20px; font-family: verdana; font-size: 9px">');
-document.write('Usuário: <b>' + (usuario || '') + '</b>, <a href="/senha.html">Alterar Senha</a>, <a href="#" onclick="logout(); return false;">Sair do Sistema</a><br>');
-document.write('</div>');
+// Renderiza o HTML do cabeçalho de forma assíncrona após o DOM estar pronto
+if (typeof Ext !== 'undefined') {
+    Ext.onReady(function() {
+        const headerDiv = document.createElement('div');
+        headerDiv.id = 'cabecalho';
+        headerDiv.style.cssText = 'padding-left: 20px; padding-top: 20px; font-family: verdana; font-size: 9px';
+        headerDiv.innerHTML = `Usuário: <b>${usuario || ''}</b>, <a href="/senha.html">Alterar Senha</a>, <a href="#" onclick="logout(); return false;">Sair do Sistema</a><br>`;
+        document.body.insertBefore(headerDiv, document.body.firstChild);
+    });
+}
 
 // Helpers de formatação de números para relatórios
 function formatDecimal(val) {
@@ -55,8 +60,8 @@ function formatInt(val) {
 }
 
 function defaultDateRange30() {
-    var dataFinal = new Date();
-    var dataInicial = new Date();
+    const dataFinal = new Date();
+    const dataInicial = new Date();
     dataInicial.setDate(dataInicial.getDate() - 30);
     return {
         dataInicial: dataInicial,
@@ -78,8 +83,8 @@ function formatDateForApi(date) {
 }
 
 function getDateRangePayload(startFieldId, endFieldId) {
-    var startCmp = Ext.getCmp(startFieldId || 'filtro-di');
-    var endCmp = Ext.getCmp(endFieldId || 'filtro-df');
+    const startCmp = Ext.getCmp(startFieldId || 'filtro-di');
+    const endCmp = Ext.getCmp(endFieldId || 'filtro-df');
     return {
         DATA_INICIAL: startCmp ? formatDateForApi(startCmp.getValue()) : '',
         DATA_FINAL: endCmp ? formatDateForApi(endCmp.getValue()) : ''
@@ -87,7 +92,7 @@ function getDateRangePayload(startFieldId, endFieldId) {
 }
 
 function addDateRangeQueryParams(queryParams, startFieldId, endFieldId) {
-    var periodo = getDateRangePayload(startFieldId, endFieldId);
+    const periodo = getDateRangePayload(startFieldId, endFieldId);
     if (periodo.DATA_INICIAL) {
         queryParams.push('DATA_INICIAL=' + encodeURIComponent(periodo.DATA_INICIAL));
     }
@@ -99,19 +104,19 @@ function addDateRangeQueryParams(queryParams, startFieldId, endFieldId) {
 function createRemoteComboStore(fields) {
     return new Ext.data.Store({
         proxy: new Ext.data.MemoryProxy({ total: 0, results: [] }),
-        reader: new Ext.data.JsonReader({ root: 'results', id: 'ID' }, fields)
+        reader: new Ext.data.JsonReader({ root: 'results', id: 'id' }, fields)
     });
 }
 
 function loadRemoteComboStore(store, url) {
     fetch(url)
-        .then(function (res) { return res.json(); })
-        .then(function (data) { store.loadData(data); });
+        .then(res => res.json())
+        .then(data => { store.loadData(data); });
     return store;
 }
 
 function createRemoteCombo(config) {
-    var store = config.store || createRemoteComboStore(config.fields || [{ name: 'ID' }, { name: 'NOME' }]);
+    const store = config.store || createRemoteComboStore(config.fields || [{ name: 'id' }, { name: 'nome' }]);
     if (config.url) {
         loadRemoteComboStore(store, config.url);
     }
@@ -122,8 +127,8 @@ function createRemoteCombo(config) {
         forceSelection: true,
         triggerAction: 'all',
         fieldLabel: config.fieldLabel,
-        displayField: config.displayField || 'NOME',
-        valueField: config.valueField || 'ID',
+        displayField: config.displayField || 'nome',
+        valueField: config.valueField || 'id',
         name: config.name,
         id: config.id,
         mode: 'local',

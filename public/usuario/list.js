@@ -4,10 +4,10 @@ Ext.onReady(function(){
                 reader: new Ext.data.JsonReader({
                     root: 'results',
                     totalProperty: 'total',
-                    id: 'ID'
+                    id: 'id'
                 }, [
-                    { name: 'USERNAME' },
-                    { name: 'PERFIL' }
+                    { name: 'username' },
+                    { name: 'perfil' }
                 ])
             });
 
@@ -17,7 +17,7 @@ Ext.onReady(function(){
                     .then(data => {
                         if (filtroNome !== '') {
                             data.results = data.results.filter(item => 
-                                item.USERNAME.toLowerCase().includes(filtroNome.toLowerCase())
+                                item.username.toLowerCase().includes(filtroNome.toLowerCase())
                             );
                             data.total = data.results.length;
                         }
@@ -112,12 +112,12 @@ Ext.onReady(function(){
                 columns:[{
                     id: 'nome',
                     header: "Nome",
-                    dataIndex: 'USERNAME',
+                    dataIndex: 'username',
                     width: 100,
                     sortable: true
                 },{
                     header: "Perfil",
-                    dataIndex: 'PERFIL',
+                    dataIndex: 'perfil',
                     width: 100,
                     sortable: true
                 }]

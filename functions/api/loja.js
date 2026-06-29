@@ -7,10 +7,10 @@ router.get("/", async (req, res) => {
   try {
     const { lojasList } = await getMapeamentosRelatorios();
     const list = lojasList.map(loja => ({
-      ID: loja.id,
-      NOME: loja.nome,
-      ORDEM: loja.ordem,
-      EMAIL: loja.email
+      id: loja.id,
+      nome: loja.nome,
+      ordem: loja.ordem,
+      email: loja.email
     }));
     res.json({ total: list.length, results: list });
   } catch (error) {

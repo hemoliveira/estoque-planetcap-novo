@@ -12,66 +12,19 @@ function stockDocId(idLoja, idProduto) {
 }
 
 async function updateStock(idLoja, idProduto, delta) {
+  const stockRef = db.collection("estoques").doc(stockDocId(idLoja, idProduto));
   await db.runTransaction(async (transaction) => {
-    const stockRef = db.collection("estoques").doc(stockDocId(idLoja, idProduto));
     const stockDoc = await transaction.get(stockRef);
-    if (stockDoc.exists) {
-      const novaQtd = Math.max(0, (stockDoc.data().quantidade || 0) + delta);
-      transaction.update(stockRef, { idLoja, idProduto, quantidade: novaQtd });
-      return;
-    }
-
-    const stockQuery = db.collection("estoques")
-      .where("idLoja", "==", idLoja)
-      .where("idProduto", "==", idProduto)
-      .limit(1);
-
-    const snapshot = await transaction.get(stockQuery);
-    if (snapshot.empty) {
-      transaction.set(stockRef, {
-        idLoja,
-        idProduto,
-        quantidade: Math.max(0, delta)
-      });
-    } else {
-      const doc = snapshot.docs[0];
-      const novaQtd = Math.max(0, (doc.data().quantidade || 0) + delta);
-      transaction.set(stockRef, { idLoja, idProduto, quantidade: novaQtd });
-      if (doc.ref.path !== stockRef.path) {
-        transaction.delete(doc.ref);
-      }
-    }
+    const currentQtd = stockDoc.exists ? (stockDoc.data().quantidade || 0) : 0;
+    const novaQtd = Math.max(0, currentQtd + delta);
+    transaction.set(stockRef, { idLoja, idProduto, quantidade: novaQtd }, { merge: true });
   });
 }
 
 async function setStockAbsolute(idLoja, idProduto, absoluteValue) {
+  const stockRef = db.collection("estoques").doc(stockDocId(idLoja, idProduto));
   await db.runTransaction(async (transaction) => {
-    const stockRef = db.collection("estoques").doc(stockDocId(idLoja, idProduto));
-    const stockDoc = await transaction.get(stockRef);
-    if (stockDoc.exists) {
-      transaction.update(stockRef, { idLoja, idProduto, quantidade: Math.max(0, absoluteValue) });
-      return;
-    }
-
-    const stockQuery = db.collection("estoques")
-      .where("idLoja", "==", idLoja)
-      .where("idProduto", "==", idProduto)
-      .limit(1);
-
-    const snapshot = await transaction.get(stockQuery);
-    if (snapshot.empty) {
-      transaction.set(stockRef, {
-        idLoja,
-        idProduto,
-        quantidade: Math.max(0, absoluteValue)
-      });
-    } else {
-      const doc = snapshot.docs[0];
-      transaction.set(stockRef, { idLoja, idProduto, quantidade: Math.max(0, absoluteValue) });
-      if (doc.ref.path !== stockRef.path) {
-        transaction.delete(doc.ref);
-      }
-    }
+    transaction.set(stockRef, { idLoja, idProduto, quantidade: Math.max(0, absoluteValue) }, { merge: true });
   });
 }
 
@@ -102,9 +55,37 @@ async function applyStockDeltas(updates) {
     grouped.set(key, current);
   });
 
-  await runInChunks([...grouped.values()], update => (
-    updateStock(update.idLoja, update.idProduto, update.delta)
-  ));
+  const items = [...grouped.values()];
+  if (items.length === 0) return;
+
+  await db.runTransaction(async (transaction) => {
+    // 1. Iniciar todas as leituras em paralelo
+    const entries = items.map(item => {
+      const ref = db.collection("estoques").doc(stockDocId(item.idLoja, item.idProduto));
+      return {
+        item,
+        ref,
+        snapshotPromise: transaction.get(ref)
+      };
+    });
+
+    // 2. Aguardar a resolução de todas as leituras
+    for (const entry of entries) {
+      entry.snapshot = await entry.snapshotPromise;
+    }
+
+    // 3. Aplicar todas as escritas
+    for (const entry of entries) {
+      const { item, ref, snapshot } = entry;
+      const currentQtd = snapshot.exists ? (snapshot.data().quantidade || 0) : 0;
+      const novaQtd = Math.max(0, currentQtd + item.delta);
+      transaction.set(ref, {
+        idLoja: item.idLoja,
+        idProduto: item.idProduto,
+        quantidade: novaQtd
+      }, { merge: true });
+    }
+  });
 }
 
 async function applyStockAbsoluteValues(updates) {
@@ -118,9 +99,20 @@ async function applyStockAbsoluteValues(updates) {
     });
   });
 
-  await runInChunks([...grouped.values()], update => (
-    setStockAbsolute(update.idLoja, update.idProduto, update.quantidade)
-  ));
+  const items = [...grouped.values()];
+  if (items.length === 0) return;
+
+  // Como é valor absoluto, podemos gravar diretamente em lote (write batch) de forma super rápida e atômica
+  const batch = db.batch();
+  items.forEach(item => {
+    const ref = db.collection("estoques").doc(stockDocId(item.idLoja, item.idProduto));
+    batch.set(ref, {
+      idLoja: item.idLoja,
+      idProduto: item.idProduto,
+      quantidade: Math.max(0, item.quantidade)
+    }, { merge: true });
+  });
+  await batch.commit();
 }
 
 const floatVal = (val) => {
@@ -193,7 +185,7 @@ function filtrarProdutoPorCadastro(query, filtros) {
   return query;
 }
 
-let cacheMapeamentos = null;
+let cacheMapeamentosPromise = null;
 let cacheMapeamentosTime = 0;
 
 async function buscarEstoquesPorProdutos(produtoIds) {
@@ -220,71 +212,67 @@ async function buscarProdutosPorIds(produtoIds) {
   const ids = [...new Set(produtoIds.filter(Boolean))];
   if (ids.length === 0) return [];
 
-  const promises = [];
-  for (let i = 0; i < ids.length; i += 30) {
-    const chunk = ids.slice(i, i + 30);
-    promises.push(
-      db.collection("produto")
-        .where(admin.firestore.FieldPath.documentId(), "in", chunk)
-        .get()
-    );
-  }
-  const snapshots = await Promise.all(promises);
-  const docs = [];
-  snapshots.forEach(snap => {
-    docs.push(...snap.docs);
-  });
-  return docs;
+  const refs = ids.map(id => db.collection("produto").doc(id));
+  const snapshots = await db.getAll(...refs);
+  return snapshots.filter(snap => snap.exists);
 }
 
-async function getMapeamentosRelatorios() {
+function getMapeamentosRelatorios() {
   const agora = Date.now();
-  if (cacheMapeamentos && (agora - cacheMapeamentosTime < 300000)) { // 5 minutos de cache
-    return cacheMapeamentos;
+  if (cacheMapeamentosPromise && (agora - cacheMapeamentosTime < 300000)) { // 5 minutos de cache
+    return cacheMapeamentosPromise;
   }
 
-  // Carrega coleções estáticas em paralelo se o cache expirou
-  const [cats, forns, lojas] = await Promise.all([
-    db.collection("categoria").get(),
-    db.collection("fornecedor").get(),
-    db.collection("loja").orderBy("nome").get()
-  ]);
-
-  const catMap = {};
-  cats.forEach(d => { catMap[d.id] = d.data().nome; });
-
-  const fornMap = {};
-  const fornOrdem = {};
-  forns.forEach(d => {
-    fornMap[d.id] = d.data().nome;
-    fornOrdem[d.id] = d.data().ordem || 0;
-  });
-
-  const lojasList = [];
-  const lojaMap = {};
-  lojas.forEach(d => {
-    const data = d.data();
-    lojasList.push({
-      id: d.id,
-      nome: data.nome,
-      ordem: data.ordem || 0,
-      email: data.email || ""
-    });
-    lojaMap[d.id] = data.nome;
-  });
-  lojasList.sort((a, b) => {
-    if (a.ordem !== b.ordem) return a.ordem - b.ordem;
-    return a.nome.localeCompare(b.nome);
-  });
-
-  cacheMapeamentos = { catMap, fornMap, fornOrdem, lojasList, lojaMap };
   cacheMapeamentosTime = agora;
+  cacheMapeamentosPromise = (async () => {
+    try {
+      // Carrega coleções estáticas em paralelo
+      const [cats, forns, lojas] = await Promise.all([
+        db.collection("categoria").get(),
+        db.collection("fornecedor").get(),
+        db.collection("loja").orderBy("nome").get()
+      ]);
 
-  return cacheMapeamentos;
+      const catMap = {};
+      cats.forEach(d => { catMap[d.id] = d.data().nome; });
+
+      const fornMap = {};
+      const fornOrdem = {};
+      forns.forEach(d => {
+        fornMap[d.id] = d.data().nome;
+        fornOrdem[d.id] = d.data().ordem || 0;
+      });
+
+      const lojasList = [];
+      const lojaMap = {};
+      lojas.forEach(d => {
+        const data = d.data();
+        lojasList.push({
+          id: d.id,
+          nome: data.nome,
+          ordem: data.ordem || 0,
+          email: data.email || ""
+        });
+        lojaMap[d.id] = data.nome;
+      });
+      lojasList.sort((a, b) => {
+        if (a.ordem !== b.ordem) return a.ordem - b.ordem;
+        return a.nome.localeCompare(b.nome);
+      });
+
+      return { catMap, fornMap, fornOrdem, lojasList, lojaMap };
+    } catch (error) {
+      cacheMapeamentosPromise = null;
+      cacheMapeamentosTime = 0;
+      throw error;
+    }
+  })();
+
+  return cacheMapeamentosPromise;
 }
 
 function invalidateMapeamentosRelatorios() {
-  cacheMapeamentos = null;
+  cacheMapeamentosPromise = null;
   cacheMapeamentosTime = 0;
 }
 

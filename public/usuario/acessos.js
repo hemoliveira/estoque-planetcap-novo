@@ -8,12 +8,12 @@ Ext.onReady(function () {
                 reader: new Ext.data.JsonReader({
                     root: 'results',
                     totalProperty: 'total',
-                    id: 'ID'
+                    id: 'id'
                 }, [
-                    { name: 'USERNAME' },
-                    { name: 'DATA' },
-                    { name: 'SISTEMA' },
-                    { name: 'IP' }
+                    { name: 'username' },
+                    { name: 'data' },
+                    { name: 'sistema' },
+                    { name: 'ip' }
                 ])
             });
 
@@ -35,8 +35,8 @@ Ext.onReady(function () {
             function carregarAcessos(dataInicial = '', dataFinal = '') {
                 let url = '/api/usuarios/acessos';
                 let params = [];
-                if (dataInicial) params.push('DATA_INICIAL=' + encodeURIComponent(dataInicial));
-                if (dataFinal) params.push('DATA_FINAL=' + encodeURIComponent(dataFinal));
+                if (dataInicial) params.push('dataInicial=' + encodeURIComponent(dataInicial));
+                if (dataFinal) params.push('dataFinal=' + encodeURIComponent(dataFinal));
                 if (params.length > 0) {
                     url += '?' + params.join('&');
                 }
@@ -48,7 +48,7 @@ Ext.onReady(function () {
                         const formated = data.results.map(item => {
                             return {
                                 ...item,
-                                DATA: formatarData(item.DATA)
+                                data: formatarData(item.data)
                             };
                         });
                         store.loadData({ total: formated.length, results: formated });
@@ -109,22 +109,22 @@ Ext.onReady(function () {
                 },
                 columns: [{
                     header: "Usuário",
-                    dataIndex: 'USERNAME',
+                    dataIndex: 'username',
                     width: 150,
                     sortable: true
                 }, {
                     header: "Data",
-                    dataIndex: 'DATA',
+                    dataIndex: 'data',
                     width: 200,
                     sortable: true
                 }, {
                     header: "Sistema",
-                    dataIndex: 'SISTEMA',
+                    dataIndex: 'sistema',
                     width: 150,
                     sortable: true
                 }, {
                     header: "IP",
-                    dataIndex: 'IP',
+                    dataIndex: 'ip',
                     width: 150,
                     sortable: true
                 }]

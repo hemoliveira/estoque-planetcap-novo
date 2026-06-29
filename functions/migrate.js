@@ -190,6 +190,88 @@ async function migrateItens(collectionName) {
   console.log(`  [M1] '${collectionName}' concluído.`);
 }
 
+// ── M5: Estoques ──────────────────────────────────────────────────────────────
+async function migrateEstoques() {
+  console.log("\n[M5] Normalizando IDs dos estoques para 'idLoja_idProduto'...");
+  const docs = await getAllDocs("estoques");
+  
+  const correctIdMap = new Map();
+
+  docs.forEach(doc => {
+    const d = doc.data();
+    const idLoja = d.idLoja;
+    const idProduto = d.idProduto;
+    if (!idLoja || !idProduto) {
+      console.log(`  Pula doc inválido ${doc.id}`);
+      return;
+    }
+
+    const correctId = `${idLoja}_${idProduto}`;
+    const qty = Number(d.quantidade) || 0;
+
+    if (!correctIdMap.has(correctId)) {
+      correctIdMap.set(correctId, {
+        idLoja,
+        idProduto,
+        quantidade: 0,
+        toDelete: []
+      });
+    }
+
+    const entry = correctIdMap.get(correctId);
+    
+    if (doc.id === correctId) {
+      entry.quantidade += qty;
+    } else {
+      entry.quantidade += qty;
+      entry.toDelete.push(doc.ref);
+    }
+  });
+
+  let migratedCount = 0;
+  let deletedCount = 0;
+  const batchWrites = [];
+  
+  for (const [correctId, entry] of correctIdMap.entries()) {
+    const correctRef = db.collection("estoques").doc(correctId);
+    
+    if (entry.toDelete.length > 0) {
+      batchWrites.push({ action: 'set', ref: correctRef, data: { idLoja: entry.idLoja, idProduto: entry.idProduto, quantidade: entry.quantidade } });
+      migratedCount++;
+      
+      entry.toDelete.forEach(oldRef => {
+        batchWrites.push({ action: 'delete', ref: oldRef });
+        deletedCount++;
+      });
+    }
+  }
+
+  if (batchWrites.length === 0) {
+    console.log("  Todos os estoques já estão normalizados.");
+    return;
+  }
+
+  console.log(`  Preparados ${migratedCount} novos/mesclados estoques e ${deletedCount} deleções de estoques antigos.`);
+  
+  let done = 0;
+  for (let i = 0; i < batchWrites.length; i += 500) {
+    const batch = db.batch();
+    const chunk = batchWrites.slice(i, i + 500);
+    chunk.forEach(op => {
+      if (op.action === 'set') {
+        batch.set(op.ref, op.data, { merge: true });
+      } else if (op.action === 'delete') {
+        batch.delete(op.ref);
+      }
+    });
+    await batch.commit();
+    done += chunk.length;
+    console.log(`    Gravados ${done}/${batchWrites.length} operações`);
+  }
+
+  console.log(`  [M5] normalização concluída. ${migratedCount} estoques normalizados, ${deletedCount} obsoletos deletados.`);
+}
+
 // ── Main ──────────────────────────────────────────────────────────────────────
 async function main() {
   const args = process.argv.slice(2);
@@ -207,6 +289,8 @@ async function main() {
       await migrateItens(col);
     }
   }
+
+  if (run("m5")) await migrateEstoques();
 
   console.log("\n=== Migração concluída ===");
   process.exit(0);

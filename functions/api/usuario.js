@@ -88,10 +88,10 @@ router.get("/usuarios", async (req, res) => {
     snapshot.forEach(doc => {
       const d = doc.data();
       list.push({
-        ID: doc.id,
-        USERNAME: d.username,
-        PERFIL: d.perfil,
-        LOJAS: d.lojas || []
+        id: doc.id,
+        username: d.username,
+        perfil: d.perfil,
+        lojas: d.lojas || []
       });
     });
     res.json({ total: list.length, results: list });
@@ -101,22 +101,22 @@ router.get("/usuarios", async (req, res) => {
 });
 
 router.post("/usuarios/novo", async (req, res) => {
-  const { USERNAME, PASSWORD, PERFIL, LOJAS } = req.body;
-  if (!USERNAME || !PASSWORD) return res.json({ success: false, errors: { reason: "Usuário e Senha são obrigatórios" } });
+  const { username, password, perfil, lojas } = req.body;
+  if (!username || !password) return res.json({ success: false, errors: { reason: "Usuário e Senha são obrigatórios" } });
 
   try {
-    const exists = await db.collection("usuario").where("username", "==", USERNAME).limit(1).get();
+    const exists = await db.collection("usuario").where("username", "==", username).limit(1).get();
     if (!exists.empty) {
       return res.json({ success: false, errors: { reason: "Usuário já cadastrado!" } });
     }
 
-    const arrayLojas = LOJAS ? LOJAS.split(",").filter(x => x !== "") : [];
-    const hash = await bcrypt.hash(PASSWORD, SALT_ROUNDS);
+    const arrayLojas = lojas ? lojas.split(",").filter(x => x !== "") : [];
+    const hash = await bcrypt.hash(password, SALT_ROUNDS);
 
     const docRef = await db.collection("usuario").add({
-      username: USERNAME,
+      username: username,
       password: hash,
-      perfil: PERFIL,
+      perfil: perfil,
       lojas: arrayLojas
     });
 
@@ -127,11 +127,11 @@ router.post("/usuarios/novo", async (req, res) => {
 });
 
 router.post("/usuarios/editar", async (req, res) => {
-  const { id, USERNAME, PASSWORD, PERFIL, LOJAS } = req.body;
-  if (!id || !USERNAME) return res.json({ success: false, errors: { reason: "ID e Usuário são obrigatórios" } });
+  const { id, username, password, perfil, lojas } = req.body;
+  if (!id || !username) return res.json({ success: false, errors: { reason: "ID e Usuário são obrigatórios" } });
 
   try {
-    const exists = await db.collection("usuario").where("username", "==", USERNAME).limit(2).get();
+    const exists = await db.collection("usuario").where("username", "==", username).limit(2).get();
     let duplicado = false;
     exists.forEach(doc => {
       if (doc.id !== id) duplicado = true;
@@ -141,17 +141,17 @@ router.post("/usuarios/editar", async (req, res) => {
       return res.json({ success: false, errors: { reason: "Nome de Usuário já está sendo utilizado!" } });
     }
 
-    const arrayLojas = LOJAS ? LOJAS.split(",").filter(x => x !== "") : [];
+    const arrayLojas = lojas ? lojas.split(",").filter(x => x !== "") : [];
 
     const update = {
-      username: USERNAME,
-      perfil: PERFIL,
+      username: username,
+      perfil: perfil,
       lojas: arrayLojas
     };
 
     // Só atualiza a senha se uma nova senha foi enviada
-    if (PASSWORD && PASSWORD.trim() !== "") {
-      update.password = isBcryptHash(PASSWORD) ? PASSWORD : await bcrypt.hash(PASSWORD, SALT_ROUNDS);
+    if (password && password.trim() !== "") {
+      update.password = isBcryptHash(password) ? password : await bcrypt.hash(password, SALT_ROUNDS);
     }
 
     await db.collection("usuario").doc(id).update(update);
@@ -192,8 +192,8 @@ router.get("/usuario/lojas", async (req, res) => {
     const list = lojasList
       .filter(loja => isSpecial || lojasPermitidas.includes(loja.id))
       .map(loja => ({
-        ID: loja.id,
-        NOME: loja.nome
+        id: loja.id,
+        nome: loja.nome
       }));
     res.json({ total: list.length, results: list });
   } catch (error) {
@@ -242,8 +242,8 @@ router.post("/usuarios/alterar-senha", async (req, res) => {
 // Histórico de Acessos
 router.get("/usuarios/acessos", async (req, res) => {
   try {
-    const { DATA_INICIAL, DATA_FINAL } = req.query;
-    const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
+    const { dataInicial, dataFinal } = req.query;
+    const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
     let query = db.collection("usuario_acesso");
 
     query = query
@@ -255,11 +255,11 @@ router.get("/usuarios/acessos", async (req, res) => {
     snapshot.forEach(doc => {
       const d = doc.data();
       list.push({
-        ID: doc.id,
-        USERNAME: d.username || d.USERNAME || "",
-        DATA: d.data || d.DATA || "",
-        SISTEMA: d.sistema || d.SISTEMA || "",
-        IP: d.ip || d.IP || ""
+        id: doc.id,
+        username: d.username || d.USERNAME || "",
+        data: d.data || d.DATA || "",
+        sistema: d.sistema || d.SISTEMA || "",
+        ip: d.ip || d.IP || ""
       });
     });
     res.json({ total: list.length, results: list });
