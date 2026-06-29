@@ -5,6 +5,9 @@
   "private": true,
   "scripts": {
     "postinstall": "npm install --prefix functions && npm install --prefix scripts",
-    "start": "npx firebase-tools emulators:start --only functions,hosting"
+    "start": "npx firebase-tools emulators:start --only functions,hosting",
+    "deploy": "npx firebase-tools deploy",
+    "deploy:hosting": "npx firebase-tools deploy --only hosting",
+    "deploy:functions": "npx firebase-tools deploy --only functions"
   }
 }
