@@ -1,0 +1,10 @@
+{
+  "name": "estoque-planetcap-novo",
+  "version": "1.0.0",
+  "description": "Controle de Estoque Planet Cap",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm install --prefix functions && npm install --prefix scripts",
+    "start": "npx firebase-tools emulators:start --only functions,hosting"
+  }
+}
