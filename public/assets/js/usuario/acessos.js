@@ -1,4 +1,4 @@
-﻿document.addEventListener('DOMContentLoaded', function () {
+document.addEventListener('DOMContentLoaded', function () {
     function formatarData(dataStr) {
         if (!dataStr) return "";
         const tIdx = dataStr.indexOf("T");
@@ -45,7 +45,7 @@
 
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 4;
+        td.colSpan = 2;
         td.className = 'no-data-msg';
         if (isError) td.style.color = '#b91c1c';
         td.textContent = texto;
@@ -57,20 +57,13 @@
         const tr = document.createElement('tr');
         const tdUsuario = document.createElement('td');
         const tdData = document.createElement('td');
-        const tdSistema = document.createElement('td');
-        const tdIp = document.createElement('td');
 
         tdUsuario.style.fontWeight = '600';
         tdUsuario.textContent = item.username || '';
         tdData.textContent = formatarData(item.data);
-        tdSistema.textContent = item.sistema || '';
-        tdIp.style.fontFamily = 'monospace';
-        tdIp.textContent = item.ip || '';
 
         tr.appendChild(tdUsuario);
         tr.appendChild(tdData);
-        tr.appendChild(tdSistema);
-        tr.appendChild(tdIp);
         return tr;
     }
 

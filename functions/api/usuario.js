@@ -395,7 +395,7 @@ router.get("/usuarios/acessos", async (req, res) => {
     await ensureAccessLogIndex();
 
     const rows = await sql`
-      SELECT id, username, data, ip
+      SELECT id, username, data
       FROM usuario_acessos
       WHERE data >= ${dataIStr + " 00:00:00"}::timestamp
         AND data <= ${dataFStr + " 23:59:59"}::timestamp
@@ -408,9 +408,7 @@ router.get("/usuarios/acessos", async (req, res) => {
       results: rows.map(r => ({
         id:       r.id,
         username: r.username || "",
-        data:     formatTs(r.data),
-        sistema:  "ESTOQUE",
-        ip:       r.ip || ""
+        data:     formatTs(r.data)
       }))
     });
   } catch (error) {
