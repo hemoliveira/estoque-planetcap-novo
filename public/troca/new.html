@@ -1,17 +1,75 @@
-<html>
-    <head>
-        <title>Cadastro Troca de Produto</title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
-        <script type="text/javascript" src="/js/ext-base.js"></script>
-        <script type="text/javascript" src="/js/ext-all.js"></script>
-        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
-        <script type="text/javascript" src="/js/correcoes.js"></script>
-        <script type="text/javascript" src="/js/cabecalho.js"></script>
-        
-        <script type="text/javascript" src="new.js"></script>
-    </head>
-    <body>
-        <div id="newForm" style="padding:20px"></div>
-    </body>
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro Troca de Produto</title>
+    <script defer type="text/javascript" src="/assets/js/cabecalho.js"></script>
+    <script defer type="text/javascript" src="/assets/js/troca/new.js"></script>
+
+    <link rel="stylesheet" type="text/css" href="/assets/css/estoque.css" />
+</head>
+
+<body>
+    <div class="login-container" style="max-width: 600px; margin-top: 50px; margin-bottom: 50px;">
+        <div class="dashboard-card">
+            <div class="card-header">
+                <div class="card-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                </div>
+                <h1 class="card-title">Cadastro Troca de Produto</h1>
+            </div>
+            <div class="card-body">
+                <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
+                <div id="success-message" class="error-message" role="alert" aria-live="assertive" style="display: none; background-color: #d1fae5; border-color: #a7f3d0; color: #065f46;"></div>
+
+                <form id="troca-form">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label for="troca-data" class="form-label">Data</label>
+                            <input type="date" id="troca-data" name="data" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="troca-loja" class="form-label">Loja</label>
+                            <select id="troca-loja" name="loja" class="form-control" required>
+                                <option value="">Selecione...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px;">
+                        <div class="form-group">
+                            <label for="troca-codigo-origem" class="form-label">Código Entrou</label>
+                            <input type="text" id="troca-codigo-origem" name="codigoOrigem" class="form-control" placeholder="Código do produto que entrou" required autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label for="troca-qtde-origem" class="form-label">Qtde Entrou</label>
+                            <input type="number" id="troca-qtde-origem" name="qtdeOrigem" class="form-control" placeholder="Quantidade" min="1" required autocomplete="off">
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px;">
+                        <div class="form-group">
+                            <label for="troca-codigo-destino" class="form-label">Código Saiu</label>
+                            <input type="text" id="troca-codigo-destino" name="codigoDestino" class="form-control" placeholder="Código do produto que saiu" required autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label for="troca-qtde-destino" class="form-label">Qtde Saiu</label>
+                            <input type="number" id="troca-qtde-destino" name="qtdeDestino" class="form-control" placeholder="Quantidade" min="1" required autocomplete="off">
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; margin-top: 20px;">
+                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;">Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+
 </html>

@@ -1,9 +1,8 @@
-const { db, getMapeamentosRelatorios } = require("./helpers");
+const { getMapeamentosRelatorios } = require("./helpers");
+const { sql } = require("../db");
 
 /**
  * Normaliza e valida uma data para o formato YYYY-MM-DD.
- * @param {string} dateStr 
- * @returns {{ success: boolean, date?: string, reason?: string }}
  */
 function validateAndFormatDate(dateStr) {
   if (!dateStr || typeof dateStr !== "string") {
@@ -37,9 +36,7 @@ function validateAndFormatDate(dateStr) {
 }
 
 /**
- * Busca e valida se a loja existe no banco de dados pelo seu nome.
- * @param {string} storeName 
- * @returns {Promise<{ success: boolean, id?: string, nome?: string, reason?: string }>}
+ * Busca e valida se a loja existe pelo nome.
  */
 async function validateStoreByName(storeName) {
   if (!storeName || typeof storeName !== "string") {
@@ -59,11 +56,7 @@ async function validateStoreByName(storeName) {
 }
 
 /**
- * Valida a lista de códigos de produtos e suas respectivas quantidades de forma otimizada.
- * Evita queries N+1 consultando todos os produtos em lote (in operator).
- * @param {string|string[]} codes 
- * @param {number|number[]|string|string[]} quantities 
- * @returns {Promise<{ success: boolean, items?: { idProduto: string, codigo: string, quantidade: number }[], reason?: string }>}
+ * Valida a lista de códigos de produtos e suas quantidades.
  */
 async function validateProductsAndQuantities(codes, quantities) {
   if (!codes) {
@@ -71,7 +64,7 @@ async function validateProductsAndQuantities(codes, quantities) {
   }
 
   const cods = Array.isArray(codes) ? codes : [codes];
-  const qts = Array.isArray(quantities) ? quantities : [quantities];
+  const qts  = Array.isArray(quantities) ? quantities : [quantities];
 
   const cleanCods = cods.map(c => String(c).toUpperCase().trim()).filter(Boolean);
   if (cleanCods.length === 0) {
@@ -85,20 +78,13 @@ async function validateProductsAndQuantities(codes, quantities) {
 
   try {
     const uniqueCods = [...new Set(cleanCods)];
-    const promises = [];
-    for (let i = 0; i < uniqueCods.length; i += 30) {
-      const chunk = uniqueCods.slice(i, i + 30);
-      promises.push(db.collection("produto").where("codigo", "in", chunk).get());
-    }
-    const snapshots = await Promise.all(promises);
-    const prodMap = {};
+    const rows = await sql`
+      SELECT id, codigo, descricao FROM produtos
+      WHERE codigo = ANY(${uniqueCods}) AND ativo = true
+    `;
 
-    snapshots.forEach(snap => {
-      snap.forEach(doc => {
-        const d = doc.data();
-        prodMap[d.codigo] = { id: doc.id, descricao: d.descricao || "" };
-      });
-    });
+    const prodMap = {};
+    rows.forEach(r => { prodMap[r.codigo] = { id: r.id, descricao: r.descricao || "" }; });
 
     const items = [];
     for (let i = 0; i < cleanCods.length; i++) {

@@ -1,0 +1,160 @@
+﻿(function() {
+    let activeReportController = null;
+    // Role verification
+    function verificarAcesso() {
+        const perfilAtual = getCookie('perfil') || window.perfil;
+        if (perfilAtual && perfilAtual !== 'ADMINISTRADOR') {
+            window.location.href = '/index.html';
+        }
+    }
+
+    verificarAcesso();
+    window.addEventListener('estoque:session-ready', verificarAcesso);
+
+    // Initial setup when DOM is ready
+    function init() {
+        // Set default dates
+        document.getElementById('filtro-di').value = formatDateForApi(defaultStartDate30());
+        document.getElementById('filtro-df').value = formatDateForApi(defaultEndDate30());
+
+        const form = document.getElementById('form-filtros');
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            gerarRelatorio();
+        });
+    }
+
+    function gerarRelatorio() {
+        const di = document.getElementById('filtro-di').value;
+        const df = document.getElementById('filtro-df').value;
+        const username = getCookie('usuario') || window.usuario;
+
+        if (!di || !df) {
+            alert('Preencha as datas inicial e final.');
+            return;
+        }
+
+        const payload = {
+            username: username,
+            dataInicial: di,
+            dataFinal: df
+        };
+
+        const containerResultados = document.getElementById('container-resultados');
+        const tabelaResultados = document.getElementById('tabela-resultados');
+        if (activeReportController) activeReportController.abort();
+        activeReportController = new AbortController();
+
+
+        containerResultados.style.display = 'block';
+        EstoqueDOM.renderStatusMessage(tabelaResultados, 'Carregando relatório...');
+
+        fetch('/api/relatorios/resumo-mensal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: activeReportController.signal
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.results || data.results.length === 0 || !data.lojas || data.lojas.length === 0) {
+                EstoqueDOM.renderStatusMessage(tabelaResultados, 'Nenhum resultado encontrado.');
+                return;
+            }
+
+            let html = '<table class="modern-table" style="text-align: center;">';
+            html += '<thead>';
+
+            // Top header row
+            html += '<tr>';
+            html += '<th rowspan="2" style="vertical-align: middle; border-bottom: 2px solid rgba(37, 99, 235, 0.08); text-align: center;">Data</th>';
+            data.lojas.forEach(l => {
+                html += `<th colspan="8" style="text-align: center; border-bottom: 1px solid rgba(37, 99, 235, 0.08);">${l.nome}</th>`;
+            });
+            html += '</tr>';
+
+            // Sub header row
+            html += '<tr>';
+            data.lojas.forEach(() => {
+                html += '<th style="text-align: right; font-size: 11px;">Mov. Total</th>';
+                html += '<th style="text-align: right; font-size: 11px;">BB</th>';
+                html += '<th style="text-align: right; font-size: 11px;">BL</th>';
+                html += '<th style="text-align: right; font-size: 11px;">PL</th>';
+                html += '<th style="text-align: right; font-size: 11px;">CRIA</th>';
+                html += '<th style="text-align: right; font-size: 11px;">ACESS</th>';
+                html += '<th style="text-align: right; font-size: 11px;">COSTU</th>';
+                html += '<th style="text-align: right; font-size: 11px;">MODA PRAIA</th>';
+            });
+            html += '</tr>';
+            html += '</thead>';
+            html += '<tbody>';
+
+            const totaisLojas = {};
+            data.lojas.forEach(l => {
+                totaisLojas[l.nome] = {
+                    movimentoTotal: 0, bb: 0, bl: 0, plans: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0
+                };
+            });
+
+            data.results.forEach(rec => {
+                const formattedDate = rec.data ? rec.data.split('-').reverse().join('/') : '';
+                html += '<tr>';
+                html += `<td>${formattedDate}</td>`;
+
+                data.lojas.forEach(l => {
+                    const ljInfo = rec.lojas[l.nome] || {};
+                    html += `<td style="text-align: right;">${ljInfo.movimentoTotal ? formatDecimal(ljInfo.movimentoTotal) : '-'}</td>`;
+                    html += `<td style="text-align: right;">${ljInfo.qtdeBonesBordados ? formatInt(ljInfo.qtdeBonesBordados) : '-'}</td>`;
+                    html += `<td style="text-align: right;">${ljInfo.qtdeBonesLisos ? formatInt(ljInfo.qtdeBonesLisos) : '-'}</td>`;
+                    html += `<td style="text-align: right;">${ljInfo.planos ? formatDecimal(ljInfo.planos) : '-'}</td>`;
+                    html += `<td style="text-align: right;">${ljInfo.criacoes ? formatDecimal(ljInfo.criacoes) : '-'}</td>`;
+                    html += `<td style="text-align: right;">${ljInfo.acessorios ? formatDecimal(ljInfo.acessorios) : '-'}</td>`;
+                    html += `<td style="text-align: right;">${ljInfo.costuras ? formatDecimal(ljInfo.costuras) : '-'}</td>`;
+                    html += `<td style="text-align: right;">${ljInfo.modaPraia ? formatDecimal(ljInfo.modaPraia) : '-'}</td>`;
+
+                    totaisLojas[l.nome].movimentoTotal += (ljInfo.movimentoTotal || 0);
+                    totaisLojas[l.nome].bb += (ljInfo.qtdeBonesBordados || 0);
+                    totaisLojas[l.nome].bl += (ljInfo.qtdeBonesLisos || 0);
+                    totaisLojas[l.nome].plans += (ljInfo.planos || 0);
+                    totaisLojas[l.nome].criacoes += (ljInfo.criacoes || 0);
+                    totaisLojas[l.nome].acessorios += (ljInfo.acessorios || 0);
+                    totaisLojas[l.nome].costuras += (ljInfo.costuras || 0);
+                    totaisLojas[l.nome].modaPraia += (ljInfo.modaPraia || 0);
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody>';
+            html += '<tfoot>';
+            html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
+            html += '<td>TOTAL</td>';
+            data.lojas.forEach(l => {
+                const tot = totaisLojas[l.nome];
+                html += `<td style="text-align: right;">${formatDecimal(tot.movimentoTotal)}</td>`;
+                html += `<td style="text-align: right;">${formatInt(tot.bb)}</td>`;
+                html += `<td style="text-align: right;">${formatInt(tot.bl)}</td>`;
+                html += `<td style="text-align: right;">${formatDecimal(tot.plans)}</td>`;
+                html += `<td style="text-align: right;">${formatDecimal(tot.criacoes)}</td>`;
+                html += `<td style="text-align: right;">${formatDecimal(tot.acessorios)}</td>`;
+                html += `<td style="text-align: right;">${formatDecimal(tot.costuras)}</td>`;
+                html += `<td style="text-align: right;">${formatDecimal(tot.modaPraia)}</td>`;
+            });
+            html += '</tr>';
+            html += '</tfoot>';
+            html += '</table>';
+
+            EstoqueDOM.renderHtml(tabelaResultados, html);
+        })
+        .catch(err => {
+            if (err.name === 'AbortError') return;
+            console.error('Erro ao gerar relatório:', err);
+            EstoqueDOM.renderStatusMessage(tabelaResultados, 'Erro ao carregar relatório: ' + err.message, 'error-message');
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();

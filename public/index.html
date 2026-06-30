@@ -1,57 +1,160 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-BR">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Controle de Estoque</title>
-        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
-        <script type="text/javascript" src="/js/ext-base.js"></script>
-        <script type="text/javascript" src="/js/ext-all.js"></script>
-        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
-        
-        <!-- Cabeçalho Dinâmico Unificado (verifica cookies, executa overrides e renderiza o topo) -->
-        <script type="text/javascript" src="/js/cabecalho.js"></script>
-        
-        <script type="text/javascript" src="index.js"></script>
-    </head>
-    <body>        
-        <div id="formulario" style="font-family: verdana;font-size: 11px;padding:20px; vertical-align: top"> 
-            <h3>
-                Lojas<br><br>
-                <a href="/movimento/list.html">Cadastro de Movimento Diário</a><br><br>
-                <a href="/troca/list.html">Troca de Produtos</a><br><br>
-                <a href="/danificado/list.html">Baixa de Produtos Danificados</a><br><br>
-                <a href="/relatorio/estoque-geral.html">Relatório de Estoque Geral</a><br><br>
-                
-                <div id="secao-gerentes" style="display: none;">
-                    <br>Gerentes<br><br>
-                    <a href="/entrada/list.html">Entrada de Produtos</a><br><br>
-                    <!-- <a href="/transferencia/list.html">Transferência de Produtos</a><br><br> -->
-                    <a href="/contagem/list.html">Contagem de Estoque</a><br><br>
-                </div>
 
-                <div id="secao-supervisores" style="display: none;">
-                    <br>Supervisores<br><br>
-                    <a href="/fornecedor/list.html">Cadastro de Fornecedores</a><br><br>
-                    <a href="/categoria/list.html">Cadastro de Categorias</a><br><br>
-                    <a href="/produto/list.html">Cadastro de Produtos</a><br><br>
-                    <a href="/relatorio/movimentos.html">Relatório de Movimentos</a><br><br>
-                    <a href="/relatorio/entradas.html">Relatório de Entradas</a><br><br>
-                    <!-- <a href="/relatorio/transferencias.html">Relatório de Transferências</a><br><br> -->
-                    <a href="/relatorio/contagens.html">Relatório de Contagens</a><br><br>
-                    <a href="/relatorio/danificados.html">Relatório de Produtos Danificados</a><br><br>
-                </div>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Estoque</title>
 
-                <div id="secao-administradores" style="display: none;">
-                    <br>Administradores<br><br>
-                    <a href="/relatorio/resumo-mensal.html">Relatório de Resumo Mensal</a><br><br>
-                    <a href="/relatorio/resumo-mensal-loja.html">Relatório de Resumo Mensal por Loja</a><br><br>
-                    <a href="/relatorio/cartoes.html">Relatório de Cartões de Crédito/Débito</a><br><br>
-                    <a href="/relatorio/cartoes-loja.html">Relatório de Cartões de Crédito/Débito por Loja</a><br><br>
-                    <a href="/usuario/list.html">Cadastro de Usuários</a><br><br> 
-                    <a href="/usuario/acessos.html">Histórico de Acessos dos Usuários</a><br><br> 
-                </div>
-            </h3>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script defer type="text/javascript" src="/assets/js/cabecalho.js"></script>
+    <script defer type="text/javascript" src="/assets/js/index.js"></script>
+
+    <link rel="stylesheet" type="text/css" href="/assets/css/estoque.css" />
+</head>
+
+<body>
+    <div class="dashboard-container">
+        <div class="header-title-section">
+            <h1>Controle de Estoque</h1>
+            <p>Selecione um módulo para iniciar</p>
         </div>
-    </body>
+
+        <div class="dashboard-grid">
+            <!-- Módulo Lojas -->
+            <div class="dashboard-card" id="secao-lojas">
+                <div class="card-header">
+                    <div class="card-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round">
+                            <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+                            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                            <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+                            <path d="M2 7h20" />
+                            <path
+                                d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7" />
+                        </svg>
+                    </div>
+                    <h2 class="card-title">Lojas</h2>
+                </div>
+                <div class="card-body">
+                    <a href="/movimento/list.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Cadastro de Movimento Diário</span>
+                    </a>
+                    <a href="/troca/list.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Troca de Produtos</span>
+                    </a>
+                    <a href="/danificado/list.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Baixa de Produtos Danificados</span>
+                    </a>
+                    <a href="/relatorio/estoque-geral.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Relatório de Estoque Geral</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Módulo Gerentes -->
+            <div class="dashboard-card" id="secao-gerentes" style="display: none;">
+                <div class="card-header">
+                    <div class="card-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                    </div>
+                    <h2 class="card-title">Gerentes</h2>
+                </div>
+                <div class="card-body">
+                    <a href="/entrada/list.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Entrada de Produtos</span>
+                    </a>
+                    <a href="/contagem/list.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Contagem de Estoque</span>
+                    </a>
+                    <a href="/fornecedor/list.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Cadastro de Fornecedores</span>
+                    </a>
+                    <a href="/categoria/list.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Cadastro de Categorias</span>
+                    </a>
+                    <a href="/produto/list.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Cadastro de Produtos</span>
+                    </a>
+                    <a href="/relatorio/movimentos.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Relatório de Movimentos</span>
+                    </a>
+                    <a href="/relatorio/entradas.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Relatório de Entradas</span>
+                    </a>
+                    <a href="/relatorio/contagens.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Relatório de Contagens</span>
+                    </a>
+                    <a href="/relatorio/danificados.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Relatório de Produtos Danificados</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Módulo Administradores -->
+            <div class="dashboard-card" id="secao-administradores" style="display: none;">
+                <div class="card-header">
+                    <div class="card-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round">
+                            <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                    </div>
+                    <h2 class="card-title">Administradores</h2>
+                </div>
+                <div class="card-body">
+                    <a href="/relatorio/resumo-mensal.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Relatório de Resumo Mensal</span>
+                    </a>
+                    <a href="/relatorio/resumo-mensal-loja.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Relatório de Resumo Mensal por Loja</span>
+                    </a>
+                    <a href="/relatorio/cartoes.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Relatório de Cartões de Crédito/Débito</span>
+                    </a>
+                    <a href="/relatorio/cartoes-loja.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Relatório de Cartões por Loja</span>
+                    </a>
+                    <a href="/usuario/list.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Cadastro de Usuários</span>
+                    </a>
+                    <a href="/usuario/acessos.html" class="menu-link">
+                        <span class="menu-link-icon">✦</span>
+                        <span>Histórico de Acessos</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+
 </html>

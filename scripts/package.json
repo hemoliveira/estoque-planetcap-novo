@@ -3,7 +3,9 @@
   "description": "Scripts utilitários de manutenção do banco de dados",
   "private": true,
   "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
     "bcrypt": "^5.1.1",
+    "dotenv": "^16.4.5",
     "firebase-admin": "^13.10.0"
   }
 }

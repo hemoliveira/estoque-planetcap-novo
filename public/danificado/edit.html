@@ -1,17 +1,118 @@
-<html>
-    <head>
-        <title>Baixa de Produtos Danificados</title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
-        <script type="text/javascript" src="/js/ext-base.js"></script>
-        <script type="text/javascript" src="/js/ext-all.js"></script>
-        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
-        <script type="text/javascript" src="/js/correcoes.js"></script>
-        <script type="text/javascript" src="/js/cabecalho.js"></script>
-        
-        <script type="text/javascript" src="edit.js"></script>
-    </head>
-    <body>
-        <div id="editForm" style="padding:20px"></div>
-    </body>
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editar Baixa de Produtos Danificados</title>
+    <script defer type="text/javascript" src="/assets/js/cabecalho.js"></script>
+    <script defer type="text/javascript" src="/assets/js/danificado/edit.js"></script>
+
+    <link rel="stylesheet" type="text/css" href="/assets/css/estoque.css" />
+    <style>
+        .produtos-secao {
+            margin-top: 24px;
+            border-top: 1px solid var(--card-border);
+            padding-top: 20px;
+        }
+        .produtos-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .produtos-titulo {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+        .produto-row {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr auto;
+            gap: 12px;
+            align-items: flex-end;
+            margin-bottom: 12px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.4);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+        }
+        .btn-remover-prod {
+            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            height: 40px;
+            padding: 0 16px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+        .btn-remover-prod:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.2);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="dashboard-container" style="max-width: 700px; padding: 40px 20px;">
+        <!-- Voltar ao Painel -->
+        <div style="margin-bottom: 24px;">
+            <a href="list.html" class="menu-link" style="width: fit-content; padding: 8px 16px;">
+                <span class="menu-link-icon">←</span>
+                <span>Voltar à Lista</span>
+            </a>
+        </div>
+
+        <div class="dashboard-card">
+            <div class="card-header">
+                <div class="card-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z" />
+                    </svg>
+                </div>
+                <h1 class="card-title">Editar Produtos Danificados</h1>
+            </div>
+            <div class="card-body">
+                <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
+
+                <form id="danificado-form">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label for="danificado-data" class="form-label">Data</label>
+                            <input type="date" id="danificado-data" name="data" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="danificado-loja" class="form-label">Loja</label>
+                            <select id="danificado-loja" name="loja" class="form-control" required>
+                                <option value="">Carregando lojas...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="produtos-secao">
+                        <div class="produtos-header">
+                            <span class="produtos-titulo">Itens / Produtos</span>
+                            <button type="button" id="btn-add-produto" class="btn-submit" style="margin-top: 0; width: auto; height: 36px; padding: 0 16px; font-size: 13px;">Adicionar Produto</button>
+                        </div>
+                        <div id="produtos-container">
+                            <!-- Product rows go here -->
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; margin-top: 24px;">
+                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;">Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255, 255, 255, 0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+
 </html>

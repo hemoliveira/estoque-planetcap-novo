@@ -1,48 +1,49 @@
 const express = require("express");
 const router = express.Router();
-const { db, textoContem, getMapeamentosRelatorios } = require("./helpers");
+const { sql } = require("../db");
+const { getMapeamentosRelatorios } = require("./helpers");
 
-// Endpoints de Produtos
 router.get("/", async (req, res) => {
   try {
     const { codigo, descricao, categoriaId, fornecedorId, ativo } = req.query;
 
-    const { catMap, fornMap } = await getMapeamentosRelatorios();
+    const conditions = [];
+    const params = [];
+    let p = 1;
 
-    const categoriaFiltro = categoriaId ? String(categoriaId).trim() : "";
-    const fornecedorFiltro = fornecedorId ? String(fornecedorId).trim() : "";
+    if (categoriaId && categoriaId.trim()) { conditions.push(`p.id_categoria = $${p++}`); params.push(categoriaId.trim()); }
+    if (fornecedorId && fornecedorId.trim()) { conditions.push(`p.id_fornecedor = $${p++}`); params.push(fornecedorId.trim()); }
+    if (ativo) { conditions.push(`p.ativo = $${p++}`); params.push(ativo === "Sim"); }
+    if (codigo && codigo.trim()) { conditions.push(`p.codigo ILIKE $${p++}`); params.push(`%${codigo.trim()}%`); }
+    if (descricao && descricao.trim()) { conditions.push(`p.descricao ILIKE $${p++}`); params.push(`%${descricao.trim()}%`); }
 
-    let query = db.collection("produto");
-    if (categoriaFiltro) {
-      query = query.where("idCategoria", "==", categoriaFiltro);
-    }
-    if (fornecedorFiltro) {
-      query = query.where("idFornecedor", "==", fornecedorFiltro);
-    }
-    if (ativo) {
-      query = query.where("ativo", "==", ativo === "Sim");
-    }
+    const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
 
-    const snapshot = await query.get();
+    const rows = await sql(
+      `SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda, p.ativo,
+              c.nome AS categoria, f.nome AS fornecedor
+       FROM produtos p
+       LEFT JOIN categorias c ON c.id = p.id_categoria
+       LEFT JOIN fornecedores f ON f.id = p.id_fornecedor
+       ${where}
+       ORDER BY p.codigo
+       LIMIT 500`,
+      params
+    );
 
-    const list = [];
-    snapshot.forEach(doc => {
-      const d = doc.data();
-      if (!textoContem(d.codigo, codigo)) return;
-      if (!textoContem(d.descricao, descricao)) return;
-
-      list.push({
-        id: doc.id,
-        codigo: d.codigo,
-        descricao: d.descricao,
-        valorCusto: d.valorCusto !== undefined ? parseFloat(Number(d.valorCusto).toFixed(2)) : 0,
-        valorVenda: d.valorVenda !== undefined ? parseFloat(Number(d.valorVenda).toFixed(2)) : 0,
-        categoria: catMap[d.idCategoria] || d.categoriaNome || "",
-        fornecedor: fornMap[d.idFornecedor] || d.fornecedorNome || "",
-        ativo: d.ativo ? "Sim" : "Não"
-      });
+    res.json({
+      total: rows.length,
+      results: rows.map(r => ({
+        id:         r.id,
+        codigo:     r.codigo,
+        descricao:  r.descricao,
+        valorCusto: parseFloat(Number(r.valor_custo).toFixed(2)) || 0,
+        valorVenda: parseFloat(Number(r.valor_venda).toFixed(2)) || 0,
+        categoria:  r.categoria || "",
+        fornecedor: r.fornecedor || "",
+        ativo:      r.ativo ? "Sim" : "Não"
+      }))
     });
-    res.json({ total: list.length, results: list });
   } catch (error) {
     res.status(500).send(error.toString());
   }
@@ -51,24 +52,31 @@ router.get("/", async (req, res) => {
 router.get("/:id", async (req, res) => {
   try {
     const { id } = req.params;
-    const doc = await db.collection("produto").doc(id).get();
-    if (!doc.exists) {
+    const rows = await sql`
+      SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda, p.ativo,
+             p.id_categoria, p.id_fornecedor,
+             c.nome AS categoria, f.nome AS fornecedor
+      FROM produtos p
+      LEFT JOIN categorias c ON c.id = p.id_categoria
+      LEFT JOIN fornecedores f ON f.id = p.id_fornecedor
+      WHERE p.id = ${id}
+      LIMIT 1
+    `;
+    if (rows.length === 0) {
       return res.status(404).json({ success: false, errors: { reason: "Produto não encontrado!" } });
     }
-    const d = doc.data();
-    const { catMap, fornMap } = await getMapeamentosRelatorios();
-    
+    const r = rows[0];
     res.json({
       success: true,
       data: {
-        id: doc.id,
-        codigo: d.codigo,
-        descricao: d.descricao,
-        valorCusto: d.valorCusto !== undefined ? parseFloat(Number(d.valorCusto).toFixed(2)) : 0,
-        valorVenda: d.valorVenda !== undefined ? parseFloat(Number(d.valorVenda).toFixed(2)) : 0,
-        categoria: catMap[d.idCategoria] || d.categoriaNome || "",
-        fornecedor: fornMap[d.idFornecedor] || d.fornecedorNome || "",
-        ativo: d.ativo ? "Sim" : "Não"
+        id:         r.id,
+        codigo:     r.codigo,
+        descricao:  r.descricao,
+        valorCusto: parseFloat(Number(r.valor_custo).toFixed(2)) || 0,
+        valorVenda: parseFloat(Number(r.valor_venda).toFixed(2)) || 0,
+        categoria:  r.categoria || "",
+        fornecedor: r.fornecedor || "",
+        ativo:      r.ativo ? "Sim" : "Não"
       }
     });
   } catch (error) {
@@ -78,38 +86,40 @@ router.get("/:id", async (req, res) => {
 
 router.post("/novo", async (req, res) => {
   const { codigo, descricao, valorCusto, valorVenda, categoria, fornecedor, ativo } = req.body;
-  if (!codigo || !descricao) return res.json({ success: false, errors: { reason: "Código e Descrição são obrigatórios" } });
-  
+  if (!codigo || !descricao) {
+    return res.json({ success: false, errors: { reason: "Código e Descrição são obrigatórios" } });
+  }
+
   try {
-    const [exists, { catMap, fornMap }] = await Promise.all([
-      db.collection("produto").where("codigo", "==", codigo).limit(1).get(),
-      getMapeamentosRelatorios()
-    ]);
+    const { catMap, fornMap } = await getMapeamentosRelatorios();
 
-    if (!exists.empty) {
-      return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
-    }
-
-    const idCategoria = categoria ? (Object.keys(catMap).find(cid => catMap[cid] === categoria) || "") : "";
-    const idFornecedor = fornecedor ? (Object.keys(fornMap).find(fid => fornMap[fid] === fornecedor) || "") : "";
-
+    const idCategoria  = categoria  ? (Object.keys(catMap).find(id => catMap[id]  === categoria)  || null) : null;
+    const idFornecedor = fornecedor ? (Object.keys(fornMap).find(id => fornMap[id] === fornecedor) || null) : null;
     const custo = Number(String(valorCusto).replace(",", "."));
     const venda = Number(String(valorVenda).replace(",", "."));
+    const hoje  = new Date().toISOString().split("T")[0];
 
-    const docRef = await db.collection("produto").add({
-      codigo: codigo,
-      descricao: descricao,
-      valorCusto: isNaN(custo) ? 0 : custo,
-      valorVenda: isNaN(venda) ? 0 : venda,
-      idCategoria,
-      categoriaNome: categoria || "",
-      idFornecedor,
-      fornecedorNome: fornecedor || "",
-      ativo: ativo === "Sim",
-      dataAtualizacao: new Date().toISOString().split('T')[0]
-    });
+    const rows = await sql`
+      INSERT INTO produtos (id, codigo, descricao, valor_custo, valor_venda, id_categoria, id_fornecedor, ativo, data_atualizacao)
+      VALUES (
+        gen_random_uuid()::text,
+        ${codigo.toUpperCase().trim()},
+        ${descricao},
+        ${isNaN(custo) ? 0 : custo},
+        ${isNaN(venda) ? 0 : venda},
+        ${idCategoria},
+        ${idFornecedor},
+        ${ativo === "Sim"},
+        ${hoje}
+      )
+      ON CONFLICT (codigo) DO NOTHING
+      RETURNING id
+    `;
 
-    res.json({ success: true, id: docRef.id });
+    if (rows.length === 0) {
+      return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
+    }
+    res.json({ success: true, id: rows[0].id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
   }
@@ -117,42 +127,41 @@ router.post("/novo", async (req, res) => {
 
 router.post("/editar", async (req, res) => {
   const { id, codigo, descricao, valorCusto, valorVenda, categoria, fornecedor, ativo } = req.body;
-  if (!id || !codigo || !descricao) return res.json({ success: false, errors: { reason: "ID, Código e Descrição são obrigatórios" } });
-  
+  if (!id || !codigo || !descricao) {
+    return res.json({ success: false, errors: { reason: "ID, Código e Descrição são obrigatórios" } });
+  }
+
   try {
-    const [exists, { catMap, fornMap }] = await Promise.all([
-      db.collection("produto").where("codigo", "==", codigo).limit(2).get(),
-      getMapeamentosRelatorios()
-    ]);
+    const { catMap, fornMap } = await getMapeamentosRelatorios();
 
-    let duplicado = false;
-    exists.forEach(doc => {
-      if (doc.id !== id) duplicado = true;
-    });
-
-    if (duplicado) {
+    const dup = await sql`SELECT id FROM produtos WHERE codigo = ${codigo.toUpperCase().trim()} AND id != ${id} LIMIT 1`;
+    if (dup.length > 0) {
       return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
     }
 
-    const idCategoria = categoria ? (Object.keys(catMap).find(cid => catMap[cid] === categoria) || "") : "";
-    const idFornecedor = fornecedor ? (Object.keys(fornMap).find(fid => fornMap[fid] === fornecedor) || "") : "";
-
+    const idCategoria  = categoria  ? (Object.keys(catMap).find(cid => catMap[cid]  === categoria)  || null) : null;
+    const idFornecedor = fornecedor ? (Object.keys(fornMap).find(fid => fornMap[fid] === fornecedor) || null) : null;
     const custo = Number(String(valorCusto).replace(",", "."));
     const venda = Number(String(valorVenda).replace(",", "."));
+    const hoje  = new Date().toISOString().split("T")[0];
 
-    await db.collection("produto").doc(id).update({
-      codigo: codigo,
-      descricao: descricao,
-      valorCusto: isNaN(custo) ? 0 : custo,
-      valorVenda: isNaN(venda) ? 0 : venda,
-      idCategoria,
-      categoriaNome: categoria || "",
-      idFornecedor,
-      fornecedorNome: fornecedor || "",
-      ativo: ativo === "Sim",
-      dataAtualizacao: new Date().toISOString().split('T')[0]
-    });
+    const rows = await sql`
+      UPDATE produtos SET
+        codigo           = ${codigo.toUpperCase().trim()},
+        descricao        = ${descricao},
+        valor_custo      = ${isNaN(custo) ? 0 : custo},
+        valor_venda      = ${isNaN(venda) ? 0 : venda},
+        id_categoria     = ${idCategoria},
+        id_fornecedor    = ${idFornecedor},
+        ativo            = ${ativo === "Sim"},
+        data_atualizacao = ${hoje}
+      WHERE id = ${id}
+      RETURNING id
+    `;
 
+    if (rows.length === 0) {
+      return res.json({ success: false, errors: { reason: "Produto não encontrado!" } });
+    }
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -163,28 +172,44 @@ router.post("/deletar", async (req, res) => {
   const { id } = req.body;
   if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
   try {
-    // Verifica se possui estoque cadastrado
-    const stockSnapshot = await db.collection("estoques").where("idProduto", "==", id).limit(1).get();
-    if (!stockSnapshot.empty) {
-      return res.json({ success: false, errors: { reason: "Produto não pôde ser removido, está sendo referenciado no estoque!" } });
-    }
-
-    await db.collection("produto").doc(id).delete();
+    await sql`DELETE FROM produtos WHERE id = ${id}`;
     res.json({ success: true });
   } catch (error) {
+    if (error.message.includes("foreign key") || error.message.includes("violates")) {
+      return res.json({ success: false, errors: { reason: "Produto não pôde ser removido, está sendo referenciado no estoque!" } });
+    }
     res.json({ success: false, errors: { reason: error.toString() } });
   }
 });
 
 router.get("/buscar/:codigo", async (req, res) => {
   try {
-    const { codigo } = req.params;
-    const snap = await db.collection("produto").where("codigo", "==", codigo.toUpperCase().trim()).limit(1).get();
-    if (snap.empty) {
+    const codigo = req.params.codigo.toUpperCase().trim();
+    const rows = await sql`
+      SELECT id, codigo, descricao, valor_custo, valor_venda,
+             id_categoria, id_fornecedor, ativo, data_atualizacao
+      FROM produtos
+      WHERE codigo = ${codigo}
+      LIMIT 1
+    `;
+    if (rows.length === 0) {
       return res.json({ success: false, errors: { reason: "Produto não cadastrado!" } });
     }
-    const doc = snap.docs[0];
-    res.json({ success: true, id: doc.id, data: doc.data() });
+    const r = rows[0];
+    res.json({
+      success: true,
+      id: r.id,
+      data: {
+        codigo:          r.codigo,
+        descricao:       r.descricao,
+        valorCusto:      parseFloat(r.valor_custo) || 0,
+        valorVenda:      parseFloat(r.valor_venda) || 0,
+        idCategoria:     r.id_categoria || "",
+        idFornecedor:    r.id_fornecedor || "",
+        ativo:           r.ativo,
+        dataAtualizacao: r.data_atualizacao || ""
+      }
+    });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
   }

@@ -1,68 +1,102 @@
 const express = require("express");
 const router = express.Router();
-const { db, getMapeamentosRelatorios, invalidateMapeamentosRelatorios } = require("./helpers");
+const { sql } = require("../db");
+const { invalidateMapeamentosRelatorios } = require("./helpers");
 
-// Endpoints de Fornecedores
+function normalizeNome(nome) {
+  return String(nome || "").trim().toUpperCase();
+}
+
+function parseLimit(value) {
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 500;
+  return Math.min(parsed, 1000);
+}
+
+function parseOrdem(value) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function mapFornecedor(row) {
+  return { id: row.id, nome: row.nome, ordem: row.ordem };
+}
+
 router.get("/", async (req, res) => {
   try {
-    const { fornMap, fornOrdem } = await getMapeamentosRelatorios();
-    const list = Object.keys(fornMap)
-      .map(id => ({
-        id: id,
-        nome: fornMap[id],
-        ordem: fornOrdem[id] || 0
-      }))
-      .sort((a, b) => {
-        if (a.ordem !== b.ordem) return a.ordem - b.ordem;
-        return String(a.nome || "").localeCompare(String(b.nome || ""));
-      });
-    res.json({ total: list.length, results: list });
+    const { id, q } = req.query;
+    const limit = parseLimit(req.query.limit);
+
+    if (id) {
+      const rows = await sql`SELECT id, nome, ordem FROM fornecedores WHERE id = ${id} LIMIT 1`;
+      return res.json({ total: rows.length, results: rows.map(mapFornecedor) });
+    }
+
+    const filtro = String(q || "").trim();
+    const rows = filtro
+      ? await sql`
+          SELECT id, nome, ordem
+          FROM fornecedores
+          WHERE nome ILIKE ${"%" + filtro + "%"}
+          ORDER BY ordem, nome
+          LIMIT ${limit}
+        `
+      : await sql`
+          SELECT id, nome, ordem
+          FROM fornecedores
+          ORDER BY ordem, nome
+          LIMIT ${limit}
+        `;
+
+    res.json({ total: rows.length, results: rows.map(mapFornecedor) });
   } catch (error) {
     res.status(500).send(error.toString());
   }
 });
 
 router.post("/novo", async (req, res) => {
-  const { nome, ordem } = req.body;
-  if (!nome || ordem === undefined) return res.json({ success: false, errors: { reason: "Nome e Ordem são obrigatórios" } });
+  const nome = normalizeNome(req.body && req.body.nome);
+  const ordemRaw = req.body && req.body.ordem;
+  if (!nome || ordemRaw === undefined) return res.json({ success: false, errors: { reason: "Nome e Ordem são obrigatórios" } });
   try {
-    const snapshot = await db.collection("fornecedor").where("nome", "==", nome.toUpperCase()).limit(1).get();
-    if (!snapshot.empty) {
+    const ordemInt = parseOrdem(ordemRaw);
+    const rows = await sql`
+      INSERT INTO fornecedores (id, nome, ordem)
+      VALUES (gen_random_uuid()::text, ${nome}, ${ordemInt})
+      ON CONFLICT (nome) DO NOTHING
+      RETURNING id
+    `;
+    if (rows.length === 0) {
       return res.json({ success: false, errors: { reason: "Fornecedor já existe!" } });
     }
-
-    const docRef = await db.collection("fornecedor").add({ 
-      nome: nome.toUpperCase(), 
-      ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) 
-    });
     invalidateMapeamentosRelatorios();
-    res.json({ success: true, id: docRef.id });
+    res.json({ success: true, id: rows[0].id });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
   }
 });
 
 router.post("/editar", async (req, res) => {
-  const { id, nome, ordem } = req.body;
-  if (!id || !nome || ordem === undefined) return res.json({ success: false, errors: { reason: "ID, Nome e Ordem são obrigatórios" } });
+  const id = req.body && req.body.id;
+  const nome = normalizeNome(req.body && req.body.nome);
+  const ordemRaw = req.body && req.body.ordem;
+  if (!id || !nome || ordemRaw === undefined) return res.json({ success: false, errors: { reason: "ID, Nome e Ordem são obrigatórios" } });
   try {
-    const snapshot = await db.collection("fornecedor").where("nome", "==", nome.toUpperCase()).limit(2).get();
-    let duplicado = false;
-    snapshot.forEach(doc => {
-      if (doc.id !== id) {
-        duplicado = true;
-      }
-    });
-
-    if (duplicado) {
-      return res.json({ success: false, errors: { reason: "Fornecedor já existe com este nome!" } });
+    const ordemInt = parseOrdem(ordemRaw);
+    const rows = await sql`
+      UPDATE fornecedores SET nome = ${nome}, ordem = ${ordemInt}
+      WHERE id = ${id}
+      RETURNING id
+    `;
+    if (rows.length === 0) {
+      return res.json({ success: false, errors: { reason: "Fornecedor não encontrado!" } });
     }
-
-    const novoNome = nome.toUpperCase();
-    await db.collection("fornecedor").doc(id).update({ nome: novoNome, ordem: isNaN(parseInt(ordem)) ? 0 : parseInt(ordem) });
     invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {
+    if (error.message.includes("unique") || error.message.includes("duplicate")) {
+      return res.json({ success: false, errors: { reason: "Fornecedor já existe com este nome!" } });
+    }
     res.json({ success: false, errors: { reason: error.toString() } });
   }
 });
@@ -71,15 +105,13 @@ router.post("/deletar", async (req, res) => {
   const { id } = req.body;
   if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
   try {
-    const prodSnapshot = await db.collection("produto").where("idFornecedor", "==", id).limit(1).get();
-    if (!prodSnapshot.empty) {
-      return res.json({ success: false, errors: { reason: "Fornecedor não pôde ser removido, está sendo referenciado em um produto!" } });
-    }
-
-    await db.collection("fornecedor").doc(id).delete();
+    await sql`DELETE FROM fornecedores WHERE id = ${id}`;
     invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {
+    if (error.message.includes("foreign key")) {
+      return res.json({ success: false, errors: { reason: "Fornecedor não pôde ser removido, está sendo referenciado em um produto!" } });
+    }
     res.json({ success: false, errors: { reason: error.toString() } });
   }
 });

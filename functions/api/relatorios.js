@@ -1,125 +1,115 @@
 const express = require("express");
-const router = express.Router();
-const { 
-  db, 
-  getMapeamentosRelatorios, 
-  normalizeFiltroId, 
-  filtrarProdutoPorCadastro, 
-  textoContem, 
-  buscarEstoquesPorProdutos, 
-  buscarProdutosPorIds, 
-  resolveDateRange, 
+const router  = express.Router();
+const { sql } = require("../db");
+const {
+  getMapeamentosRelatorios,
+  normalizeFiltroId,
+  textoContem,
+  buscarEstoquesPorProdutos,
+  buscarProdutosPorIds,
+  resolveDateRange,
   resolveLojaIdByNomeOuId,
-  obterResumoFinanceiro 
+  obterResumoFinanceiro
 } = require("./helpers");
 
-async function getLojasPermitidas(username, lojasList) {
-  if (!username) return lojasList;
+// ── Permissões por usuário ────────────────────────────────────────────────────
 
-  const userSnapshot = await db.collection("usuario")
-    .where("username", "==", username)
-    .limit(1)
-    .get();
-
-  if (userSnapshot.empty) return [];
-
-  const userData = userSnapshot.docs[0].data();
-  const isSpecial = userData.perfil === "ADMINISTRADOR" || userData.perfil === "SUPERVISOR";
-  if (isSpecial) return lojasList;
-
-  const lojasPermitidas = new Set((userData.lojas || []).map(String));
-  return lojasList.filter(loja => lojasPermitidas.has(String(loja.id)));
+async function resolveUserLojas(username, lojasList) {
+  if (!username) return { lojasPermitidas: lojasList, isRestricted: false };
+  const rows = await sql`SELECT perfil, lojas FROM usuarios WHERE username = ${username} LIMIT 1`;
+  if (rows.length === 0) return { lojasPermitidas: [], isRestricted: true };
+  const { perfil, lojas } = rows[0];
+  if (perfil === "ADMINISTRADOR") return { lojasPermitidas: lojasList, isRestricted: false };
+  const permitidos = new Set((lojas || []).map(String));
+  return {
+    lojasPermitidas: lojasList.filter(l => permitidos.has(String(l.id))),
+    isRestricted: true
+  };
 }
 
 function getLojaIds(lojasList) {
-  return new Set(lojasList.map(loja => String(loja.id)));
+  return new Set(lojasList.map(l => String(l.id)));
 }
 
 function selectedLojaIsAllowed(lojaId, lojaIdsPermitidas) {
   return !lojaId || lojaIdsPermitidas.has(String(lojaId));
 }
 
-// Helper para processar itens acumulados por produto em relatórios
-const processAcumuladoPorProduto = async (collectionName, req, res) => {
+// ── Helper: acumulado por produto (movimentacoes/entradas/danificados/contagens)
+
+const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
   try {
     const { codigo, fornecedor, fornecedorId, categoria, categoriaId, dataInicial, dataFinal, loja, username } = req.body;
     const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = await getMapeamentosRelatorios();
-    const lojasPermitidas = await getLojasPermitidas(username, lojasList);
+    const { lojasPermitidas, isRestricted } = await resolveUserLojas(username, lojasList);
     const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
-    const catId = normalizeFiltroId(categoriaId);
+
+    const catId  = normalizeFiltroId(categoriaId);
     const fornId = normalizeFiltroId(fornecedorId);
     const lojaIdFiltro = resolveLojaIdByNomeOuId(loja, lojaMap);
-    if (!selectedLojaIsAllowed(lojaIdFiltro, lojaIdsPermitidas)) {
-      return res.json({ lojas: [], results: [] });
-    }
+
+    if (!selectedLojaIsAllowed(lojaIdFiltro, lojaIdsPermitidas)) return res.json({ lojas: [], results: [] });
+
     const lojasRelatorio = lojaIdFiltro
       ? lojasPermitidas.filter(l => String(l.id) === String(lojaIdFiltro))
       : lojasPermitidas;
 
     const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
 
-    let query = db.collection(collectionName)
-      .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr);
-
+    const params = [dataIStr, dataFStr];
+    let extra = "";
     if (lojaIdFiltro) {
-      query = query.where("idLoja", "==", lojaIdFiltro);
+      params.push(lojaIdFiltro); extra = `AND id_loja = $${params.length}`;
+    } else if (isRestricted) {
+      params.push(lojasPermitidas.map(l => l.id)); extra = `AND id_loja = ANY($${params.length})`;
     }
 
-    const snap = await query
-      .orderBy("data", "desc")
-      .limit(1000)
-      .get();
+    const rows = await sql(
+      `SELECT id_loja, itens FROM ${tabelaSql} WHERE data >= $1::date AND data <= $2::date ${extra} LIMIT 1000`,
+      params
+    );
 
-    const acumulado = {}; // { idProduto: { idLoja: quantidade } }
-    snap.forEach(doc => {
-      const d = doc.data();
-      if (!lojaIdsPermitidas.has(String(d.idLoja))) return;
-      const lNome = lojaMap[d.idLoja] || "";
-      if (!lojaIdFiltro && loja && loja !== "" && lNome.toLowerCase() !== loja.toLowerCase() && d.idLoja !== loja) return;
-
-      if (d.itens) {
-        d.itens.forEach(it => {
-          if (!acumulado[it.idProduto]) acumulado[it.idProduto] = {};
-          acumulado[it.idProduto][d.idLoja] = (acumulado[it.idProduto][d.idLoja] || 0) + (it.quantidade || 0);
-        });
-      }
+    const acumulado = {};
+    rows.forEach(r => {
+      if (!r.itens) return;
+      r.itens.forEach(it => {
+        if (!acumulado[it.idProduto]) acumulado[it.idProduto] = {};
+        acumulado[it.idProduto][r.id_loja] = (acumulado[it.idProduto][r.id_loja] || 0) + (it.quantidade || 0);
+      });
     });
 
     const prodDocs = await buscarProdutosPorIds(Object.keys(acumulado));
-    const results = [];
-    prodDocs.forEach(d => {
-      const p = d.data();
-      if (!acumulado[d.id]) return; // só produtos que tiveram movimentação no período
+    const results  = [];
 
-      const catNome = catMap[p.idCategoria] || "";
+    prodDocs.forEach(p => {
+      if (!acumulado[p.id]) return;
+      const catNome  = catMap[p.idCategoria]  || "";
       const fornNome = fornMap[p.idFornecedor] || "";
 
-      if (catId && p.idCategoria !== catId) return;
-      if (fornId && p.idFornecedor !== fornId) return;
-      if (!textoContem(p.codigo, codigo)) return;
+      if (catId  && p.idCategoria  !== catId)  return;
+      if (fornId && p.idFornecedor !== fornId)  return;
+      if (!textoContem(p.codigo,  codigo))      return;
       if (!fornId && !textoContem(fornNome, fornecedor)) return;
-      if (!catId && !textoContem(catNome, categoria)) return;
+      if (!catId  && !textoContem(catNome,  categoria))  return;
 
       const lojaValores = {};
       let total = 0;
       lojasRelatorio.forEach(l => {
-        const val = acumulado[d.id][l.id] || 0;
+        const val = acumulado[p.id][l.id] || 0;
         lojaValores[l.nome] = val;
         total += val;
       });
-
       if (total === 0) return;
 
       results.push({
-        id: d.id,
-        codigo: p.codigo,
-        descricao: p.descricao,
-        fornecedor: fornNome,
+        id:             p.id,
+        codigo:         p.codigo,
+        descricao:      p.descricao,
+        fornecedor:     fornNome,
         ordemFornecedor: fornOrdem[p.idFornecedor] || 999,
-        valorCusto: p.valorCusto || 0,
-        valorVenda: p.valorVenda || 0,
-        lojas: lojaValores,
+        valorCusto:     parseFloat(p.valorCusto) || 0,
+        valorVenda:     parseFloat(p.valorVenda) || 0,
+        lojas:          lojaValores,
         total
       });
     });
@@ -135,101 +125,87 @@ const processAcumuladoPorProduto = async (collectionName, req, res) => {
   }
 };
 
-// 8.1. Relatório de Estoque Geral
+// ── 8.1. Estoque Geral ────────────────────────────────────────────────────────
+
 router.post("/estoque-geral", async (req, res) => {
   try {
     const { codigo, descricao, categoria, categoriaId, fornecedor, fornecedorId, ativo, periodo, lojaId, username } = req.body;
-    const catId = normalizeFiltroId(categoriaId);
+    const catId  = normalizeFiltroId(categoriaId);
     const fornId = normalizeFiltroId(fornecedorId);
 
-    let produtosQuery = db.collection("produto");
-    produtosQuery = filtrarProdutoPorCadastro(produtosQuery, {
-      categoriaId: catId,
-      fornecedorId: fornId,
-      ativo: ativo ? ativo === "Sim" : true
-    });
-
-    // Busca mapeamentos (com cache) e produtos em paralelo
-    const [mapeamentos, prodSnap] = await Promise.all([
-      getMapeamentosRelatorios(),
-      produtosQuery.get()
-    ]);
-    const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = mapeamentos;
-    const lojasPermitidas = await getLojasPermitidas(username, lojasList);
+    const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = await getMapeamentosRelatorios();
+    const { lojasPermitidas, isRestricted } = await resolveUserLojas(username, lojasList);
     const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
     const lojaIdVal = resolveLojaIdByNomeOuId(lojaId, lojaMap);
-    if (!selectedLojaIsAllowed(lojaIdVal, lojaIdsPermitidas)) {
-      return res.json({ lojas: [], results: [] });
-    }
+
+    if (!selectedLojaIsAllowed(lojaIdVal, lojaIdsPermitidas)) return res.json({ lojas: [], results: [] });
     const lojasFiltered = lojaIdVal ? lojasPermitidas.filter(l => l.id === lojaIdVal) : lojasPermitidas;
 
-    let produtos = [];
-    prodSnap.forEach(d => {
-      const p = d.data();
-      const catNome = catMap[p.idCategoria] || "";
-      const fornNome = fornMap[p.idFornecedor] || "";
-      const ativoSimNao = p.ativo ? "Sim" : "Não";
+    // Buscar produtos com filtros de cadastro em SQL
+    const pParams = [];
+    const pCond   = [];
+    let pp = 1;
+    if (catId)  { pCond.push(`id_categoria = $${pp++}`);  pParams.push(catId); }
+    if (fornId) { pCond.push(`id_fornecedor = $${pp++}`); pParams.push(fornId); }
+    pCond.push(`ativo = $${pp++}`); pParams.push(ativo ? ativo === "Sim" : true);
+    const prodRows = await sql(
+      `SELECT id, codigo, descricao, valor_custo, valor_venda, id_categoria, id_fornecedor
+       FROM produtos WHERE ${pCond.join(" AND ")}`,
+      pParams
+    );
 
-      if (!textoContem(p.codigo, codigo)) return;
-      if (!textoContem(p.descricao, descricao)) return;
-      if (!catId && !textoContem(catNome, categoria)) return;
-      if (!fornId && !textoContem(fornNome, fornecedor)) return;
-      if (ativo && ativoSimNao !== ativo) return;
-      if (!ativo && !p.ativo) return; // por padrão no PHP mostra apenas os ativos se não filtrado
-
-      produtos.push({
-        id: d.id,
-        codigo: p.codigo,
-        descricao: p.descricao,
-        valorCusto: p.valorCusto || 0,
-        valorVenda: p.valorVenda || 0,
-        categoria: catNome,
-        fornecedor: fornNome,
-        ordemFornecedor: fornOrdem[p.idFornecedor] || 999
+    // Filtros de texto em JS
+    const produtos = prodRows.reduce((acc, p) => {
+      const catNome  = catMap[p.id_categoria]  || "";
+      const fornNome = fornMap[p.id_fornecedor] || "";
+      if (!textoContem(p.codigo,    codigo))    return acc;
+      if (!textoContem(p.descricao, descricao)) return acc;
+      if (!catId  && !textoContem(catNome,  categoria))  return acc;
+      if (!fornId && !textoContem(fornNome, fornecedor))  return acc;
+      acc.push({
+        id: p.id, codigo: p.codigo, descricao: p.descricao,
+        valorCusto: parseFloat(p.valor_custo) || 0,
+        valorVenda:  parseFloat(p.valor_venda)  || 0,
+        categoria: catNome, fornecedor: fornNome,
+        ordemFornecedor: fornOrdem[p.id_fornecedor] || 999
       });
-    });
+      return acc;
+    }, []);
 
-    // Buscar estoque e vendas do período (opcional) de forma concorrente
+    // Buscar estoques + vendas no período em paralelo
     const promises = [buscarEstoquesPorProdutos(produtos.map(p => p.id))];
     if (periodo) {
-      const meses = parseInt(periodo) || 3;
-      const dataF = new Date();
-      const dataI = new Date();
+      const meses  = parseInt(periodo) || 3;
+      const dataF  = new Date();
+      const dataI  = new Date();
       dataI.setMonth(dataI.getMonth() - meses);
-      const dataIStr = dataI.toISOString().split('T')[0];
-      const dataFStr = dataF.toISOString().split('T')[0];
-
-      let movsQuery = db.collection("movimentacoes")
-        .where("data", ">=", dataIStr)
-        .where("data", "<=", dataFStr);
-      if (lojaIdVal) movsQuery = movsQuery.where("idLoja", "==", lojaIdVal);
-      promises.push(movsQuery.get());
+      const dataIStr = dataI.toISOString().split("T")[0];
+      const dataFStr = dataF.toISOString().split("T")[0];
+      const mParams  = [dataIStr, dataFStr];
+      let mExtra = "";
+      if (lojaIdVal) { mParams.push(lojaIdVal); mExtra = `AND id_loja = $${mParams.length}`; }
+      else if (isRestricted) { mParams.push(lojasPermitidas.map(l => l.id)); mExtra = `AND id_loja = ANY($${mParams.length})`; }
+      promises.push(sql(`SELECT id_loja, itens FROM movimentacoes WHERE data >= $1::date AND data <= $2::date ${mExtra}`, mParams));
     }
 
-    const [estoqueDocs, movsSnap] = await Promise.all(promises);
+    const [estoqueDocs, movsRows] = await Promise.all(promises);
 
-    const estoqueMap = {}; // { idProduto: { idLoja: quantidade } }
-    estoqueDocs.forEach(d => {
-      const e = d.data();
+    const estoqueMap = {};
+    estoqueDocs.forEach(e => {
       if (!estoqueMap[e.idProduto]) estoqueMap[e.idProduto] = {};
       estoqueMap[e.idProduto][e.idLoja] = e.quantidade || 0;
     });
 
-    // Calcular vendas no período se o snapshot existe
     const vendasPeriodoMap = {};
-    if (periodo && movsSnap) {
-      movsSnap.forEach(doc => {
-        const m = doc.data();
-        if (!lojaIdsPermitidas.has(String(m.idLoja))) return;
-        if (m.itens) {
-          m.itens.forEach(it => {
-            vendasPeriodoMap[it.idProduto] = (vendasPeriodoMap[it.idProduto] || 0) + (it.quantidade || 0);
-          });
-        }
+    if (periodo && movsRows) {
+      movsRows.forEach(r => {
+        if (!lojaIdsPermitidas.has(String(r.id_loja))) return;
+        (r.itens || []).forEach(it => {
+          vendasPeriodoMap[it.idProduto] = (vendasPeriodoMap[it.idProduto] || 0) + (it.quantidade || 0);
+        });
       });
     }
 
-    // Montar resultado final (apenas produtos com estoque > 0)
     const results = produtos.reduce((acc, p) => {
       const lojaEstoque = {};
       let totalEstoque = 0;
@@ -238,21 +214,12 @@ router.post("/estoque-geral", async (req, res) => {
         lojaEstoque[l.nome] = qtd;
         totalEstoque += qtd;
       });
-
-      // Inclui o produto se ele tem estoque > 0 ou se possui registro explícito (mesmo que quantidade = 0) nas lojas do filtro
-      const temRegistroEstoque = lojasFiltered.some(l => estoqueMap[p.id] && estoqueMap[p.id][l.id] !== undefined);
-      if (totalEstoque === 0 && !temRegistroEstoque) return acc; // omite produtos sem nenhum registro de estoque nas lojas filtradas
-
-      acc.push({
-        ...p,
-        lojas: lojaEstoque,
-        total: totalEstoque,
-        vendasPeriodo: vendasPeriodoMap[p.id] || 0
-      });
+      const temRegistro = lojasFiltered.some(l => estoqueMap[p.id] && estoqueMap[p.id][l.id] !== undefined);
+      if (totalEstoque === 0 && !temRegistro) return acc;
+      acc.push({ ...p, lojas: lojaEstoque, total: totalEstoque, vendasPeriodo: vendasPeriodoMap[p.id] || 0 });
       return acc;
     }, []);
 
-    // Ordenar por fornecedor e código
     results.sort((a, b) => {
       if (a.ordemFornecedor !== b.ordemFornecedor) return a.ordemFornecedor - b.ordemFornecedor;
       return a.codigo.localeCompare(b.codigo);
@@ -264,104 +231,75 @@ router.post("/estoque-geral", async (req, res) => {
   }
 });
 
-// 8.2. Relatório de Movimentos (Vendas)
-router.post("/movimentos", (req, res) => processAcumuladoPorProduto("movimentacoes", req, res));
+// ── 8.2–8.5. Acumulados por produto ──────────────────────────────────────────
+router.post("/movimentos",  (req, res) => processAcumuladoPorProduto("movimentacoes", req, res));
+router.post("/entradas",    (req, res) => processAcumuladoPorProduto("entradas",      req, res));
+router.post("/danificados", (req, res) => processAcumuladoPorProduto("danificados",   req, res));
+router.post("/contagens",   (req, res) => processAcumuladoPorProduto("contagens",     req, res));
 
-// 8.3. Relatório de Entradas
-router.post("/entradas", (req, res) => processAcumuladoPorProduto("entradas", req, res));
-
-// 8.4. Relatório de Danificados
-router.post("/danificados", (req, res) => processAcumuladoPorProduto("danificados", req, res));
-
-// 8.5. Relatório de Contagens
-router.post("/contagens", (req, res) => processAcumuladoPorProduto("contagens", req, res));
-
-// 8.6. Relatório de Transferências
+// ── 8.6. Transferências ───────────────────────────────────────────────────────
 router.post("/transferencias", async (req, res) => {
   try {
     const { codigo, fornecedor, fornecedorId, categoria, categoriaId, dataInicial, dataFinal, lojaOrigem, lojaDestino, username } = req.body;
     const { catMap, fornMap, fornOrdem, lojaMap, lojasList } = await getMapeamentosRelatorios();
-    const lojasPermitidas = await getLojasPermitidas(username, lojasList);
+    const { lojasPermitidas, isRestricted } = await resolveUserLojas(username, lojasList);
     const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
-    const catId = normalizeFiltroId(categoriaId);
+
+    const catId  = normalizeFiltroId(categoriaId);
     const fornId = normalizeFiltroId(fornecedorId);
-    const lojaOrigemIdFiltro = resolveLojaIdByNomeOuId(lojaOrigem, lojaMap);
-    const lojaDestinoIdFiltro = resolveLojaIdByNomeOuId(lojaDestino, lojaMap);
-    if (!selectedLojaIsAllowed(lojaOrigemIdFiltro, lojaIdsPermitidas) || !selectedLojaIsAllowed(lojaDestinoIdFiltro, lojaIdsPermitidas)) {
+    const lojaOrigemId  = resolveLojaIdByNomeOuId(lojaOrigem,  lojaMap);
+    const lojaDestinoId = resolveLojaIdByNomeOuId(lojaDestino, lojaMap);
+
+    if (!selectedLojaIsAllowed(lojaOrigemId, lojaIdsPermitidas) || !selectedLojaIsAllowed(lojaDestinoId, lojaIdsPermitidas)) {
       return res.json({ results: [] });
     }
 
     const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
+    const params = [dataIStr, dataFStr];
+    const conds  = [];
 
-    let query = db.collection("transferencias")
-      .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr);
+    if (lojaOrigemId)  { params.push(lojaOrigemId);  conds.push(`id_loja_origem = $${params.length}`); }
+    if (lojaDestinoId) { params.push(lojaDestinoId); conds.push(`id_loja_destino = $${params.length}`); }
+    if (isRestricted && !lojaOrigemId) { params.push(lojasPermitidas.map(l => l.id)); conds.push(`id_loja_origem = ANY($${params.length})`); }
 
-    if (lojaOrigemIdFiltro) {
-      query = query.where("idLojaOrigem", "==", lojaOrigemIdFiltro);
-    }
-    if (lojaDestinoIdFiltro) {
-      query = query.where("idLojaDestino", "==", lojaDestinoIdFiltro);
-    }
+    const extra = conds.length ? "AND " + conds.join(" AND ") : "";
+    const rows  = await sql(
+      `SELECT id_loja_origem, id_loja_destino, data::text AS data, itens
+       FROM transferencias WHERE data >= $1::date AND data <= $2::date ${extra}
+       ORDER BY data ASC`,
+      params
+    );
 
-    const snap = await query
-      .orderBy("data", "asc")
-      .get();
-
-    // Busca apenas os produtos envolvidos nas transferências filtradas.
-    const transferenciasFiltradas = [];
     const produtoIds = [];
-    for (const doc of snap.docs) {
-      const d = doc.data();
-      if (!lojaIdsPermitidas.has(String(d.idLojaOrigem))) continue;
-      const lOrig = lojaMap[d.idLojaOrigem] || "";
-      const lDest = lojaMap[d.idLojaDestino] || "";
-
-      if (!lojaOrigemIdFiltro && lojaOrigem && lojaOrigem !== "" && lOrig.toLowerCase() !== lojaOrigem.toLowerCase() && d.idLojaOrigem !== lojaOrigem) continue;
-      if (!lojaDestinoIdFiltro && lojaDestino && lojaDestino !== "" && lDest.toLowerCase() !== lojaDestino.toLowerCase() && d.idLojaDestino !== lojaDestino) continue;
-
-      if (d.itens) {
-        transferenciasFiltradas.push({ d, lOrig, lDest });
-        d.itens.forEach(it => produtoIds.push(it.idProduto));
-      }
-    }
-
+    rows.forEach(r => (r.itens || []).forEach(it => produtoIds.push(it.idProduto)));
     const prodDocs = await buscarProdutosPorIds(produtoIds);
-    const prodMap = {};
-    prodDocs.forEach(d => {
-      prodMap[d.id] = d.data();
-    });
+    const prodMap  = {};
+    prodDocs.forEach(p => { prodMap[p.id] = p; });
 
     const list = [];
-    for (const transferencia of transferenciasFiltradas) {
-      const { d, lOrig, lDest } = transferencia;
-      for (const it of d.itens) {
+    rows.forEach(r => {
+      const lOrig = lojaMap[r.id_loja_origem]  || "";
+      const lDest = lojaMap[r.id_loja_destino] || "";
+      (r.itens || []).forEach(it => {
         const p = prodMap[it.idProduto];
-        if (!p) continue;
-
-        const catNome = catMap[p.idCategoria] || "";
+        if (!p) return;
+        const catNome  = catMap[p.idCategoria]  || "";
         const fornNome = fornMap[p.idFornecedor] || "";
-
-        if (catId && p.idCategoria !== catId) continue;
-        if (fornId && p.idFornecedor !== fornId) continue;
-        if (!textoContem(p.codigo, codigo)) continue;
-        if (!fornId && !textoContem(fornNome, fornecedor)) continue;
-        if (!catId && !textoContem(catNome, categoria)) continue;
-
+        if (catId  && p.idCategoria  !== catId)  return;
+        if (fornId && p.idFornecedor !== fornId)  return;
+        if (!textoContem(p.codigo,  codigo))      return;
+        if (!fornId && !textoContem(fornNome, fornecedor)) return;
+        if (!catId  && !textoContem(catNome,  categoria))  return;
         list.push({
-          data: d.data,
-          origem: lOrig,
-          destino: lDest,
-          codigo: p.codigo,
-          descricao: p.descricao,
+          data: r.data, origem: lOrig, destino: lDest,
+          codigo: p.codigo, descricao: p.descricao,
           quantidade: it.quantidade || 0,
-          custo: p.valorCusto || 0,
-          venda: p.valorVenda || 0,
-          fornecedor: fornNome,
-          ordemFornecedor: fornOrdem[p.idFornecedor] || 999
+          custo: parseFloat(p.valorCusto) || 0,
+          venda: parseFloat(p.valorVenda) || 0,
+          fornecedor: fornNome, ordemFornecedor: fornOrdem[p.idFornecedor] || 999
         });
-      }
-    }
+      });
+    });
 
     list.sort((a, b) => {
       if (a.data !== b.data) return a.data.localeCompare(b.data);
@@ -375,7 +313,7 @@ router.post("/transferencias", async (req, res) => {
   }
 });
 
-// 8.7. Relatório de Resumo Mensal
+// ── 8.7. Resumo Mensal ────────────────────────────────────────────────────────
 router.post("/resumo-mensal", async (req, res) => {
   try {
     const { dataInicial, dataFinal, username } = req.body;
@@ -383,12 +321,10 @@ router.post("/resumo-mensal", async (req, res) => {
       getMapeamentosRelatorios(),
       obterResumoFinanceiro(dataInicial, dataFinal)
     ]);
-    const lojasPermitidas = await getLojasPermitidas(username, lojasList);
+    const { lojasPermitidas } = await resolveUserLojas(username, lojasList);
 
-    // Listar datas ordenadas
-    const datas = Object.keys(financeiro).sort();
-    const results = [];
-    datas.forEach(d => {
+    const datas   = Object.keys(financeiro).sort();
+    const results = datas.map(d => {
       const row = { data: d, lojas: {} };
       lojasPermitidas.forEach(l => {
         row.lojas[l.nome] = financeiro[d][l.id] || {
@@ -398,7 +334,7 @@ router.post("/resumo-mensal", async (req, res) => {
           qtdeBonesBordados: 0, qtdeBonesLisos: 0
         };
       });
-      results.push(row);
+      return row;
     });
 
     res.json({ lojas: lojasPermitidas, results });
@@ -407,60 +343,51 @@ router.post("/resumo-mensal", async (req, res) => {
   }
 });
 
-// 8.8. Relatório de Resumo Mensal por Loja
+// ── 8.8. Resumo Mensal por Loja ───────────────────────────────────────────────
 router.post("/resumo-mensal-loja", async (req, res) => {
   try {
     const { dataInicial, dataFinal, loja, username } = req.body;
     const { lojaMap, lojasList } = await getMapeamentosRelatorios();
-    const lojasPermitidas = await getLojasPermitidas(username, lojasList);
-    const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
-    
-    let idLoja = loja;
-    // Se LOJA for nome amigável, resolve
-    if (loja) {
-      idLoja = resolveLojaIdByNomeOuId(loja, lojaMap) || loja;
-    }
+    const { lojasPermitidas } = await resolveUserLojas(username, lojasList);
+    const lojaIdsPermitidas   = getLojaIds(lojasPermitidas);
 
+    const idLoja = resolveLojaIdByNomeOuId(loja, lojaMap) || loja;
     if (!idLoja) return res.json({ success: false, errors: { reason: "Selecione uma loja." } });
     if (!lojaIdsPermitidas.has(String(idLoja))) return res.json({ results: [] });
 
     const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
+    const rows = await sql`
+      SELECT data::text AS data,
+             movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
+             qtde_bones_bordados, qtde_bones_lisos, deposito_dinheiro, deposito_cheque, observacoes
+      FROM movimentacoes
+      WHERE id_loja = ${idLoja} AND data >= ${dataIStr}::date AND data <= ${dataFStr}::date
+      ORDER BY data
+    `;
 
-    // Consulta otimizada utilizando filtro de data no banco via índice composto
-    const snap = await db.collection("movimentacoes")
-      .where("idLoja", "==", idLoja)
-      .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
-      .get();
-
-    const results = [];
-    snap.forEach(doc => {
-      const d = doc.data();
-      const dataDoc = d.data || "";
-      results.push({
-        data: dataDoc,
-        movimentoTotal: d.movimentoTotal || 0,
-        planos: d.planos || 0,
-        criacoes: d.criacoes || 0,
-        acessorios: d.acessorios || 0,
-        costuras: d.costuras || 0,
-        modaPraia: d.modaPraia || 0,
-        qtdeBonesBordados: d.qtdeBonesBordados || 0,
-        qtdeBonesLisos: d.qtdeBonesLisos || 0,
-        depositoDinheiro: d.depositoDinheiro || 0,
-        depositoCheque: d.depositoCheque || 0,
-        observacoes: d.observacoes || ""
-      });
+    res.json({
+      lojaNome: lojaMap[idLoja] || "",
+      results: rows.map(r => ({
+        data:              r.data,
+        movimentoTotal:    parseFloat(r.movimento_total)    || 0,
+        planos:            parseFloat(r.planos)             || 0,
+        criacoes:          parseFloat(r.criacoes)           || 0,
+        acessorios:        parseFloat(r.acessorios)         || 0,
+        costuras:          parseFloat(r.costuras)           || 0,
+        modaPraia:         parseFloat(r.moda_praia)         || 0,
+        qtdeBonesBordados: parseInt(r.qtde_bones_bordados)  || 0,
+        qtdeBonesLisos:    parseInt(r.qtde_bones_lisos)     || 0,
+        depositoDinheiro:  parseFloat(r.deposito_dinheiro)  || 0,
+        depositoCheque:    parseFloat(r.deposito_cheque)    || 0,
+        observacoes:       r.observacoes || ""
+      }))
     });
-
-    results.sort((a, b) => (a.data || "").localeCompare(b.data || ""));
-    res.json({ lojaNome: lojaMap[idLoja] || "", results });
   } catch (error) {
     res.status(500).send(error.toString());
   }
 });
 
-// 8.9. Relatório de Cartões
+// ── 8.9. Cartões ──────────────────────────────────────────────────────────────
 router.post("/cartoes", async (req, res) => {
   try {
     const { dataInicial, dataFinal, username } = req.body;
@@ -468,18 +395,17 @@ router.post("/cartoes", async (req, res) => {
       getMapeamentosRelatorios(),
       obterResumoFinanceiro(dataInicial, dataFinal)
     ]);
-    const lojasPermitidas = await getLojasPermitidas(username, lojasList);
+    const { lojasPermitidas } = await resolveUserLojas(username, lojasList);
 
-    const datas = Object.keys(financeiro).sort();
-    const results = [];
-    datas.forEach(d => {
+    const datas   = Object.keys(financeiro).sort();
+    const results = datas.map(d => {
       const row = { data: d, lojas: {} };
       lojasPermitidas.forEach(l => {
         row.lojas[l.nome] = financeiro[d][l.id] || {
           visaCredito: 0, visaDebito: 0, masterCredito: 0, masterDebito: 0, amexCredito: 0, hipercardCredito: 0
         };
       });
-      results.push(row);
+      return row;
     });
 
     res.json({ lojas: lojasPermitidas, results });
@@ -488,47 +414,42 @@ router.post("/cartoes", async (req, res) => {
   }
 });
 
-// 8.10. Relatório de Cartões por Loja
+// ── 8.10. Cartões por Loja ────────────────────────────────────────────────────
 router.post("/cartoes-loja", async (req, res) => {
   try {
     const { dataInicial, dataFinal, loja, username } = req.body;
     const { lojaMap, lojasList } = await getMapeamentosRelatorios();
-    const lojasPermitidas = await getLojasPermitidas(username, lojasList);
-    const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
+    const { lojasPermitidas } = await resolveUserLojas(username, lojasList);
+    const lojaIdsPermitidas   = getLojaIds(lojasPermitidas);
 
-    let idLoja = loja;
-    if (loja) {
-      idLoja = resolveLojaIdByNomeOuId(loja, lojaMap) || loja;
-    }
-
+    const idLoja = resolveLojaIdByNomeOuId(loja, lojaMap) || loja;
     if (!idLoja) return res.json({ success: false, errors: { reason: "Selecione uma loja." } });
     if (!lojaIdsPermitidas.has(String(idLoja))) return res.json({ results: [] });
 
     const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
+    const rows = await sql`
+      SELECT data::text AS data,
+             visa_credito, visa_debito, master_credito, master_debito, amex_credito, hipercard_credito
+      FROM movimentacoes
+      WHERE id_loja = ${idLoja} AND data >= ${dataIStr}::date AND data <= ${dataFStr}::date
+      ORDER BY data
+    `;
 
-    const snap = await db.collection("movimentacoes")
-      .where("idLoja", "==", idLoja)
-      .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr)
-      .get();
-
-    const results = [];
-    snap.forEach(doc => {
-      const d = doc.data();
-      results.push({
-        data: d.data,
-        visaCredito: d.visaCredito || 0,
-        visaDebito: d.visaDebito || 0,
-        masterCredito: d.masterCredito || 0,
-        masterDebito: d.masterDebito || 0,
-        amexCredito: d.amexCredito || 0,
-        hipercardCredito: d.hipercardCredito || 0,
-        total: (d.visaCredito || 0) + (d.visaDebito || 0) + (d.masterCredito || 0) + (d.masterDebito || 0) + (d.amexCredito || 0) + (d.hipercardCredito || 0)
-      });
+    res.json({
+      lojaNome: lojaMap[idLoja] || "",
+      results: rows.map(r => ({
+        data:             r.data,
+        visaCredito:      parseFloat(r.visa_credito)      || 0,
+        visaDebito:       parseFloat(r.visa_debito)       || 0,
+        masterCredito:    parseFloat(r.master_credito)    || 0,
+        masterDebito:     parseFloat(r.master_debito)     || 0,
+        amexCredito:      parseFloat(r.amex_credito)      || 0,
+        hipercardCredito: parseFloat(r.hipercard_credito) || 0,
+        total: (parseFloat(r.visa_credito)||0) + (parseFloat(r.visa_debito)||0)
+             + (parseFloat(r.master_credito)||0) + (parseFloat(r.master_debito)||0)
+             + (parseFloat(r.amex_credito)||0)  + (parseFloat(r.hipercard_credito)||0)
+      }))
     });
-
-    results.sort((a, b) => a.data.localeCompare(b.data));
-    res.json({ lojaNome: lojaMap[idLoja] || "", results });
   } catch (error) {
     res.status(500).send(error.toString());
   }

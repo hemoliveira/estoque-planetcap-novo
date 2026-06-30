@@ -1,17 +1,65 @@
-<html>
-    <head>
-        <title>Entrada de Produtos</title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
-        <script type="text/javascript" src="/js/ext-base.js"></script>
-        <script type="text/javascript" src="/js/ext-all.js"></script>
-        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
-        <script type="text/javascript" src="/js/correcoes.js"></script>
-        <script type="text/javascript" src="/js/cabecalho.js"></script>
-        
-        <script type="text/javascript" src="new.js"></script>
-    </head>
-    <body>
-        <div id="newForm" style="padding:20px"></div>
-    </body>
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro Entrada de Produtos</title>
+    <script defer type="text/javascript" src="/assets/js/cabecalho.js"></script>
+    <script defer type="text/javascript" src="/assets/js/entrada/new.js"></script>
+
+    <link rel="stylesheet" type="text/css" href="/assets/css/estoque.css" />
+</head>
+
+<body>
+    <div class="login-container" style="margin-top: 50px; max-width: 700px;">
+        <div class="dashboard-card">
+            <div class="card-header">
+                <div class="card-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                </div>
+                <h1 class="card-title">Nova Entrada de Produtos</h1>
+            </div>
+            <div class="card-body">
+                <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
+                <div id="success-message" class="error-message" role="alert" aria-live="assertive" style="display: none; background-color: #d1fae5; border-color: #a7f3d0; color: #065f46;"></div>
+
+                <form id="entrada-form">
+                    <!-- Data e Loja -->
+                    <div class="form-grid" style="margin-bottom: 24px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="entrada-data" class="form-label">Data</label>
+                            <input type="date" id="entrada-data" name="data" class="form-control" required>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="entrada-loja" class="form-label">Loja</label>
+                            <select id="entrada-loja" name="loja" class="form-control" required>
+                                <option value="">Carregando lojas...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Listagem de Produtos -->
+                    <div style="margin-bottom: 24px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--card-border); padding-bottom: 8px;">
+                            <h3 style="margin: 0; font-size: 15px; color: var(--text-main); font-weight: 700;">Produtos</h3>
+                            <button type="button" id="btn-adicionar-produto" class="btn-submit" style="margin-top: 0; height: 32px; padding: 0 12px; width: auto; font-size: 12px;">+ Adicionar Produto</button>
+                        </div>
+                        <div id="produtos-container" style="display: flex; flex-direction: column; gap: 12px;">
+                            <!-- Dynamic rows will be inserted here -->
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; margin-top: 20px;">
+                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;">Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+
 </html>

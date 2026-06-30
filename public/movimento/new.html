@@ -1,17 +1,162 @@
-<html>
-    <head>
-        <title>Cadastro Movimento</title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
-        <script type="text/javascript" src="/js/ext-base.js"></script>
-        <script type="text/javascript" src="/js/ext-all.js"></script>
-        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
-        <script type="text/javascript" src="/js/correcoes.js"></script>
-        <script type="text/javascript" src="/js/cabecalho.js"></script>
-        
-        <script type="text/javascript" src="new.js"></script>
-    </head>
-    <body>
-        <div id="newForm" style="padding:20px"></div>
-    </body>
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro Movimento</title>
+    <script defer type="text/javascript" src="/assets/js/cabecalho.js"></script>
+    <script defer type="text/javascript" src="/assets/js/movimento/new.js"></script>
+
+    <link rel="stylesheet" type="text/css" href="/assets/css/estoque.css" />
+</head>
+
+<body>
+    <div class="dashboard-container" style="max-width: 800px; padding: 40px 20px;">
+        <!-- Voltar ao Painel -->
+        <div style="margin-bottom: 24px;">
+            <a href="list.html" class="menu-link" style="width: fit-content; padding: 8px 16px;">
+                <span class="menu-link-icon">←</span>
+                <span>Voltar à Listagem</span>
+            </a>
+        </div>
+
+        <div class="dashboard-card">
+            <div class="card-header">
+                <div class="card-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    </svg>
+                </div>
+                <h1 class="card-title">Cadastro de Movimento Diário</h1>
+            </div>
+            <div class="card-body">
+                <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
+                <div id="success-message" class="error-message" role="alert" aria-live="assertive" style="display: none; background-color: #d1fae5; border-color: #a7f3d0; color: #065f46;"></div>
+
+                <form id="movimento-form">
+                    <!-- Informações Básicas -->
+                    <h3 style="margin-top: 10px; margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary);">Informações Gerais</h3>
+                    <div class="form-grid" style="margin-bottom: 24px;">
+                        <div class="form-group">
+                            <label for="mov-data" class="form-label">Data Movimento</label>
+                            <input type="date" id="mov-data" name="data" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-loja" class="form-label">Loja</label>
+                            <select id="mov-loja" name="loja" class="form-control" required>
+                                <option value="">Selecione uma loja...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Faturamento -->
+                    <h3 style="margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary);">Valores Faturamento (R$)</h3>
+                    <div class="form-grid" style="margin-bottom: 24px;">
+                        <div class="form-group">
+                            <label for="mov-total" class="form-label">Movimento TOTAL</label>
+                            <input type="text" id="mov-total" name="movimentoTotal" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-planos" class="form-label">Planos</label>
+                            <input type="text" id="mov-planos" name="planos" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-criacoes" class="form-label">Criações</label>
+                            <input type="text" id="mov-criacoes" name="criacoes" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-acessorios" class="form-label">Acessórios</label>
+                            <input type="text" id="mov-acessorios" name="acessorios" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-costuras" class="form-label">Costuras</label>
+                            <input type="text" id="mov-costuras" name="costuras" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-modaPraia" class="form-label">Moda Praia</label>
+                            <input type="text" id="mov-modaPraia" name="modaPraia" class="form-control" placeholder="0,00">
+                        </div>
+                    </div>
+
+                    <!-- Meios de Pagamento -->
+                    <h3 style="margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary);">Meios de Pagamento - Cartões (R$)</h3>
+                    <div class="form-grid" style="margin-bottom: 24px;">
+                        <div class="form-group">
+                            <label for="mov-visaCredito" class="form-label">VISA Crédito</label>
+                            <input type="text" id="mov-visaCredito" name="visaCredito" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-visaDebito" class="form-label">VISA Débito</label>
+                            <input type="text" id="mov-visaDebito" name="visaDebito" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-masterCredito" class="form-label">MASTER Crédito</label>
+                            <input type="text" id="mov-masterCredito" name="masterCredito" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-masterDebito" class="form-label">MASTER Débito</label>
+                            <input type="text" id="mov-masterDebito" name="masterDebito" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-amexCredito" class="form-label">AMEX Crédito</label>
+                            <input type="text" id="mov-amexCredito" name="amexCredito" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-hipercardCredito" class="form-label">HIPERCARD Crédito</label>
+                            <input type="text" id="mov-hipercardCredito" name="hipercardCredito" class="form-control" placeholder="0,00">
+                        </div>
+                    </div>
+
+                    <!-- Depósitos -->
+                    <h3 style="margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary);">Depósitos e Produtos (R$ / Unidades)</h3>
+                    <div class="form-grid" style="margin-bottom: 24px;">
+                        <div class="form-group">
+                            <label for="mov-depositoDinheiro" class="form-label">Dinheiro p/Depósito</label>
+                            <input type="text" id="mov-depositoDinheiro" name="depositoDinheiro" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-depositoCheque" class="form-label">Cheque p/Depósito</label>
+                            <input type="text" id="mov-depositoCheque" name="depositoCheque" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-bonesBordados" class="form-label">Qtde Bonés Bordados</label>
+                            <input type="text" id="mov-bonesBordados" name="qtdeBonesBordados" class="form-control" placeholder="0">
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-bonesLisos" class="form-label">Qtde Bonés Lisos</label>
+                            <input type="text" id="mov-bonesLisos" name="qtdeBonesLisos" class="form-control" placeholder="0">
+                        </div>
+                    </div>
+
+                    <!-- Textareas -->
+                    <div class="form-group" style="margin-bottom: 18px;">
+                        <label for="mov-despesas" class="form-label">Despesas</label>
+                        <textarea id="mov-despesas" name="despesas" class="form-control" style="height: 80px; padding: 10px; resize: vertical;" placeholder="Descrição de despesas..."></textarea>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 24px;">
+                        <label for="mov-observacoes" class="form-label">Observações</label>
+                        <textarea id="mov-observacoes" name="observacoes" class="form-control" style="height: 80px; padding: 10px; resize: vertical;" placeholder="Observações adicionais..."></textarea>
+                    </div>
+
+                    <!-- Produtos Consumidos -->
+                    <h3 style="margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary); display: flex; justify-content: space-between; align-items: center;">
+                        <span>Baixa de Produtos Vendidos</span>
+                        <button type="button" id="btn-add-produto" class="btn-submit" style="margin-top: 0; height: 32px; padding: 0 12px; width: auto; font-size: 12px; font-weight: 600;">+ Adicionar Produto</button>
+                    </h3>
+                    <div id="produtos-container" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px;">
+                        <!-- dynamic products added here -->
+                    </div>
+
+                    <!-- Botões -->
+                    <div style="display: flex; gap: 10px; margin-top: 20px;">
+                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;">Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+
 </html>

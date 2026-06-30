@@ -1,119 +1,6 @@
-const admin = require("firebase-admin");
-let _db = null;
-const db = new Proxy({}, {
-  get(_, prop) {
-    if (!_db) _db = admin.firestore();
-    return _db[prop].bind(_db);
-  }
-});
+const { sql } = require("../db");
 
-function stockDocId(idLoja, idProduto) {
-  return `${idLoja}_${idProduto}`;
-}
-
-async function updateStock(idLoja, idProduto, delta) {
-  const stockRef = db.collection("estoques").doc(stockDocId(idLoja, idProduto));
-  await db.runTransaction(async (transaction) => {
-    const stockDoc = await transaction.get(stockRef);
-    const currentQtd = stockDoc.exists ? (stockDoc.data().quantidade || 0) : 0;
-    const novaQtd = Math.max(0, currentQtd + delta);
-    transaction.set(stockRef, { idLoja, idProduto, quantidade: novaQtd }, { merge: true });
-  });
-}
-
-async function setStockAbsolute(idLoja, idProduto, absoluteValue) {
-  const stockRef = db.collection("estoques").doc(stockDocId(idLoja, idProduto));
-  await db.runTransaction(async (transaction) => {
-    transaction.set(stockRef, { idLoja, idProduto, quantidade: Math.max(0, absoluteValue) }, { merge: true });
-  });
-}
-
-async function runInChunks(items, worker, chunkSize = 25) {
-  for (let i = 0; i < items.length; i += chunkSize) {
-    await Promise.all(items.slice(i, i + chunkSize).map(worker));
-  }
-}
-
-function stockKey(idLoja, idProduto) {
-  return `${idLoja}::${idProduto}`;
-}
-
-async function applyStockDeltas(updates) {
-  const grouped = new Map();
-  updates.forEach(update => {
-    if (!update || !update.idLoja || !update.idProduto) return;
-    const delta = Number(update.delta) || 0;
-    if (delta === 0) return;
-
-    const key = stockKey(update.idLoja, update.idProduto);
-    const current = grouped.get(key) || {
-      idLoja: update.idLoja,
-      idProduto: update.idProduto,
-      delta: 0
-    };
-    current.delta += delta;
-    grouped.set(key, current);
-  });
-
-  const items = [...grouped.values()];
-  if (items.length === 0) return;
-
-  await db.runTransaction(async (transaction) => {
-    // 1. Iniciar todas as leituras em paralelo
-    const entries = items.map(item => {
-      const ref = db.collection("estoques").doc(stockDocId(item.idLoja, item.idProduto));
-      return {
-        item,
-        ref,
-        snapshotPromise: transaction.get(ref)
-      };
-    });
-
-    // 2. Aguardar a resolução de todas as leituras
-    for (const entry of entries) {
-      entry.snapshot = await entry.snapshotPromise;
-    }
-
-    // 3. Aplicar todas as escritas
-    for (const entry of entries) {
-      const { item, ref, snapshot } = entry;
-      const currentQtd = snapshot.exists ? (snapshot.data().quantidade || 0) : 0;
-      const novaQtd = Math.max(0, currentQtd + item.delta);
-      transaction.set(ref, {
-        idLoja: item.idLoja,
-        idProduto: item.idProduto,
-        quantidade: novaQtd
-      }, { merge: true });
-    }
-  });
-}
-
-async function applyStockAbsoluteValues(updates) {
-  const grouped = new Map();
-  updates.forEach(update => {
-    if (!update || !update.idLoja || !update.idProduto) return;
-    grouped.set(stockKey(update.idLoja, update.idProduto), {
-      idLoja: update.idLoja,
-      idProduto: update.idProduto,
-      quantidade: Number(update.quantidade) || 0
-    });
-  });
-
-  const items = [...grouped.values()];
-  if (items.length === 0) return;
-
-  // Como é valor absoluto, podemos gravar diretamente em lote (write batch) de forma super rápida e atômica
-  const batch = db.batch();
-  items.forEach(item => {
-    const ref = db.collection("estoques").doc(stockDocId(item.idLoja, item.idProduto));
-    batch.set(ref, {
-      idLoja: item.idLoja,
-      idProduto: item.idProduto,
-      quantidade: Math.max(0, item.quantidade)
-    }, { merge: true });
-  });
-  await batch.commit();
-}
+// ── Utilitários puros ─────────────────────────────────────────────────────────
 
 const floatVal = (val) => {
   if (!val) return 0;
@@ -131,25 +18,25 @@ function textoContem(valor, filtro) {
 }
 
 function formatDateOnly(date) {
-  const year = date.getFullYear();
+  const year  = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+  const day   = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 
 function parseDateFilter(value) {
   if (!value) return "";
-  const dateValue = String(value);
-  return dateValue.includes("/") ? dateValue.split("/").reverse().join("-") : dateValue.split("T")[0];
+  const v = String(value);
+  return v.includes("/") ? v.split("/").reverse().join("-") : v.split("T")[0];
 }
 
 function resolveDateRange(dataInicial, dataFinal) {
-  const dataFinalPadrao = new Date();
-  const dataInicialPadrao = new Date();
-  dataInicialPadrao.setDate(dataInicialPadrao.getDate() - 30);
+  const hoje = new Date();
+  const trintaDiasAtras = new Date();
+  trintaDiasAtras.setDate(hoje.getDate() - 30);
   return {
-    dataIStr: parseDateFilter(dataInicial) || formatDateOnly(dataInicialPadrao),
-    dataFStr: parseDateFilter(dataFinal) || formatDateOnly(dataFinalPadrao)
+    dataIStr: parseDateFilter(dataInicial) || formatDateOnly(trintaDiasAtras),
+    dataFStr: parseDateFilter(dataFinal)   || formatDateOnly(hoje)
   };
 }
 
@@ -157,113 +44,46 @@ function resolveLojaIdByNomeOuId(loja, lojaMap) {
   const filtro = normalizeFiltroId(loja);
   if (!filtro) return "";
   if (lojaMap[filtro]) return filtro;
-
   const filtroLower = filtro.toLowerCase();
   return Object.keys(lojaMap).find(id => String(lojaMap[id] || "").toLowerCase() === filtroLower) || "";
 }
 
-function aplicarFiltroLojasPermitidas(query, fieldName, userLojas) {
-  if (!userLojas || userLojas.length === 0 || userLojas.length > 30) {
-    return { query, applied: false };
-  }
-  return {
-    query: query.where(fieldName, "in", userLojas),
-    applied: true
-  };
-}
-
-function filtrarProdutoPorCadastro(query, filtros) {
-  if (filtros.categoriaId) {
-    query = query.where("idCategoria", "==", filtros.categoriaId);
-  }
-  if (filtros.fornecedorId) {
-    query = query.where("idFornecedor", "==", filtros.fornecedorId);
-  }
-  if (filtros.ativo !== undefined) {
-    query = query.where("ativo", "==", filtros.ativo);
-  }
-  return query;
-}
+// ── Cache de mapeamentos ──────────────────────────────────────────────────────
 
 let cacheMapeamentosPromise = null;
-let cacheMapeamentosTime = 0;
-
-async function buscarEstoquesPorProdutos(produtoIds) {
-  if (produtoIds.length === 0) return [];
-
-  const promises = [];
-  for (let i = 0; i < produtoIds.length; i += 30) {
-    const chunk = produtoIds.slice(i, i + 30);
-    promises.push(
-      db.collection("estoques")
-        .where("idProduto", "in", chunk)
-        .get()
-    );
-  }
-  const snapshots = await Promise.all(promises);
-  const docs = [];
-  snapshots.forEach(snap => {
-    docs.push(...snap.docs);
-  });
-  return docs;
-}
-
-async function buscarProdutosPorIds(produtoIds) {
-  const ids = [...new Set(produtoIds.filter(Boolean))];
-  if (ids.length === 0) return [];
-
-  const refs = ids.map(id => db.collection("produto").doc(id));
-  const snapshots = await db.getAll(...refs);
-  return snapshots.filter(snap => snap.exists);
-}
+let cacheMapeamentosTime    = 0;
 
 function getMapeamentosRelatorios() {
   const agora = Date.now();
-  if (cacheMapeamentosPromise && (agora - cacheMapeamentosTime < 300000)) { // 5 minutos de cache
+  if (cacheMapeamentosPromise && (agora - cacheMapeamentosTime < 300000)) {
     return cacheMapeamentosPromise;
   }
 
-  cacheMapeamentosTime = agora;
+  cacheMapeamentosTime    = agora;
   cacheMapeamentosPromise = (async () => {
     try {
-      // Carrega coleções estáticas em paralelo
       const [cats, forns, lojas] = await Promise.all([
-        db.collection("categoria").get(),
-        db.collection("fornecedor").get(),
-        db.collection("loja").orderBy("nome").get()
+        sql`SELECT id, nome FROM categorias`,
+        sql`SELECT id, nome, ordem FROM fornecedores`,
+        sql`SELECT id, nome, ordem, email FROM lojas ORDER BY ordem, nome`
       ]);
 
       const catMap = {};
-      cats.forEach(d => { catMap[d.id] = d.data().nome; });
+      cats.forEach(r => { catMap[r.id] = r.nome; });
 
-      const fornMap = {};
-      const fornOrdem = {};
-      forns.forEach(d => {
-        fornMap[d.id] = d.data().nome;
-        fornOrdem[d.id] = d.data().ordem || 0;
-      });
+      const fornMap = {}, fornOrdem = {};
+      forns.forEach(r => { fornMap[r.id] = r.nome; fornOrdem[r.id] = r.ordem || 0; });
 
-      const lojasList = [];
-      const lojaMap = {};
-      lojas.forEach(d => {
-        const data = d.data();
-        lojasList.push({
-          id: d.id,
-          nome: data.nome,
-          ordem: data.ordem || 0,
-          email: data.email || ""
-        });
-        lojaMap[d.id] = data.nome;
-      });
-      lojasList.sort((a, b) => {
-        if (a.ordem !== b.ordem) return a.ordem - b.ordem;
-        return a.nome.localeCompare(b.nome);
+      const lojasList = [], lojaMap = {};
+      lojas.forEach(r => {
+        lojasList.push({ id: r.id, nome: r.nome, ordem: r.ordem || 0, email: r.email || "" });
+        lojaMap[r.id] = r.nome;
       });
 
       return { catMap, fornMap, fornOrdem, lojasList, lojaMap };
     } catch (error) {
       cacheMapeamentosPromise = null;
-      cacheMapeamentosTime = 0;
+      cacheMapeamentosTime    = 0;
       throw error;
     }
   })();
@@ -273,115 +93,206 @@ function getMapeamentosRelatorios() {
 
 function invalidateMapeamentosRelatorios() {
   cacheMapeamentosPromise = null;
-  cacheMapeamentosTime = 0;
+  cacheMapeamentosTime    = 0;
 }
+
+// ── Estoque ───────────────────────────────────────────────────────────────────
+
+async function applyStockDeltas(updates) {
+  const grouped = new Map();
+  updates.forEach(u => {
+    if (!u || !u.idLoja || !u.idProduto) return;
+    const delta = Number(u.delta) || 0;
+    if (delta === 0) return;
+    const key = `${u.idLoja}::${u.idProduto}`;
+    const cur = grouped.get(key) || { idLoja: u.idLoja, idProduto: u.idProduto, delta: 0 };
+    cur.delta += delta;
+    grouped.set(key, cur);
+  });
+
+  const items = [...grouped.values()];
+  if (items.length === 0) return;
+
+  await Promise.all(items.map(({ idLoja, idProduto, delta }) =>
+    sql`
+      INSERT INTO estoques (id_loja, id_produto, quantidade)
+      VALUES (${idLoja}, ${idProduto}, GREATEST(0, ${delta}))
+      ON CONFLICT (id_loja, id_produto) DO UPDATE
+      SET quantidade = GREATEST(0, estoques.quantidade + ${delta})
+    `
+  ));
+}
+
+async function applyStockAbsoluteValues(updates) {
+  const grouped = new Map();
+  updates.forEach(u => {
+    if (!u || !u.idLoja || !u.idProduto) return;
+    grouped.set(`${u.idLoja}::${u.idProduto}`, {
+      idLoja: u.idLoja,
+      idProduto: u.idProduto,
+      quantidade: Math.max(0, Number(u.quantidade) || 0)
+    });
+  });
+
+  const items = [...grouped.values()];
+  if (items.length === 0) return;
+
+  await Promise.all(items.map(({ idLoja, idProduto, quantidade }) =>
+    sql`
+      INSERT INTO estoques (id_loja, id_produto, quantidade)
+      VALUES (${idLoja}, ${idProduto}, ${quantidade})
+      ON CONFLICT (id_loja, id_produto) DO UPDATE
+      SET quantidade = EXCLUDED.quantidade
+    `
+  ));
+}
+
+async function buscarEstoquesPorProdutos(produtoIds) {
+  if (produtoIds.length === 0) return [];
+  const ids = [...new Set(produtoIds.filter(Boolean))];
+  return sql`
+    SELECT id_loja AS "idLoja", id_produto AS "idProduto", quantidade
+    FROM estoques WHERE id_produto = ANY(${ids})
+  `;
+}
+
+async function buscarProdutosPorIds(produtoIds) {
+  const ids = [...new Set(produtoIds.filter(Boolean))];
+  if (ids.length === 0) return [];
+  return sql`
+    SELECT id, codigo, descricao,
+           valor_custo    AS "valorCusto",
+           valor_venda    AS "valorVenda",
+           id_categoria   AS "idCategoria",
+           id_fornecedor  AS "idFornecedor",
+           ativo, data_atualizacao AS "dataAtualizacao"
+    FROM produtos WHERE id = ANY(${ids})
+  `;
+}
+
+// ── Resumo financeiro (usado por relatórios) ──────────────────────────────────
 
 const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
   const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
 
-  const snap = await db.collection("movimentacoes")
-    .where("data", ">=", dataIStr)
-    .where("data", "<=", dataFStr)
-    .limit(1000)
-    .get();
+  const rows = await sql`
+    SELECT data::text AS data, id_loja,
+           movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
+           visa_credito, visa_debito, master_credito, master_debito,
+           amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
+           qtde_bones_bordados, qtde_bones_lisos
+    FROM movimentacoes
+    WHERE data >= ${dataIStr}::date AND data <= ${dataFStr}::date
+    LIMIT 1000
+  `;
 
-  const financeiro = {}; // { data: { idLoja: { movimentoTotal, etc } } }
-  snap.forEach(doc => {
-    const d = doc.data();
-    if (!financeiro[d.data]) financeiro[d.data] = {};
-    financeiro[d.data][d.idLoja] = {
-      movimentoTotal: d.movimentoTotal || 0,
-      planos: d.planos || 0,
-      criacoes: d.criacoes || 0,
-      acessorios: d.acessorios || 0,
-      costuras: d.costuras || 0,
-      modaPraia: d.modaPraia || 0,
-      visaCredito: d.visaCredito || 0,
-      visaDebito: d.visaDebito || 0,
-      masterCredito: d.masterCredito || 0,
-      masterDebito: d.masterDebito || 0,
-      amexCredito: d.amexCredito || 0,
-      hipercardCredito: d.hipercardCredito || 0,
-      depositoDinheiro: d.depositoDinheiro || 0,
-      depositoCheque: d.depositoCheque || 0,
-      qtdeBonesBordados: d.qtdeBonesBordados || 0,
-      qtdeBonesLisos: d.qtdeBonesLisos || 0
+  const financeiro = {};
+  rows.forEach(r => {
+    if (!financeiro[r.data]) financeiro[r.data] = {};
+    financeiro[r.data][r.id_loja] = {
+      movimentoTotal:    parseFloat(r.movimento_total)    || 0,
+      planos:            parseFloat(r.planos)             || 0,
+      criacoes:          parseFloat(r.criacoes)           || 0,
+      acessorios:        parseFloat(r.acessorios)         || 0,
+      costuras:          parseFloat(r.costuras)           || 0,
+      modaPraia:         parseFloat(r.moda_praia)         || 0,
+      visaCredito:       parseFloat(r.visa_credito)       || 0,
+      visaDebito:        parseFloat(r.visa_debito)        || 0,
+      masterCredito:     parseFloat(r.master_credito)     || 0,
+      masterDebito:      parseFloat(r.master_debito)      || 0,
+      amexCredito:       parseFloat(r.amex_credito)       || 0,
+      hipercardCredito:  parseFloat(r.hipercard_credito)  || 0,
+      depositoDinheiro:  parseFloat(r.deposito_dinheiro)  || 0,
+      depositoCheque:    parseFloat(r.deposito_cheque)    || 0,
+      qtdeBonesBordados: parseInt(r.qtde_bones_bordados)  || 0,
+      qtdeBonesLisos:    parseInt(r.qtde_bones_lisos)     || 0
     };
   });
   return financeiro;
 };
 
-const handleCollectionList = async (collectionName, req, res) => {
+// ── Lista genérica de coleções transacionais ──────────────────────────────────
+
+const handleCollectionList = async (tabelaSql, req, res) => {
   try {
     const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
-
-    const promises = [getMapeamentosRelatorios()];
-    if (username) {
-      promises.push(db.collection("usuario").where("username", "==", username).limit(1).get());
-    }
-    const [mapeamentos, uSnap] = await Promise.all(promises);
-    const { lojaMap } = mapeamentos;
+    const { lojaMap } = await getMapeamentosRelatorios();
 
     let userLojas = null;
-    if (username && uSnap && !uSnap.empty) {
-      const uData = uSnap.docs[0].data();
-      if (uData.perfil !== "ADMINISTRADOR" && uData.perfil !== "SUPERVISOR") {
-        userLojas = uData.lojas || [];
+    if (username) {
+      const uRows = await sql`SELECT perfil, lojas FROM usuarios WHERE username = ${username} LIMIT 1`;
+      if (uRows.length > 0) {
+        const u = uRows[0];
+        if (u.perfil !== "ADMINISTRADOR") {
+          userLojas = u.lojas || [];
+        }
       }
     }
 
-    if (userLojas && userLojas.length === 0 && collectionName !== "previsoes") {
+    if (userLojas && userLojas.length === 0 && tabelaSql !== "previsoes") {
       return res.json({ total: 0, results: [] });
     }
 
     const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
-    const lojaFieldFiltro = lojaIdFiltro && collectionName !== "previsoes"
-      ? (collectionName === "transferencias" ? "idLojaOrigem" : "idLoja")
-      : "";
-    let query = db.collection(collectionName)
-      .where("data", ">=", dataIStr)
-      .where("data", "<=", dataFStr);
-    if (lojaFieldFiltro) {
-      query = query.where(lojaFieldFiltro, "==", lojaIdFiltro);
-    } else if (collectionName !== "previsoes" && userLojas) {
-      const lojaField = collectionName === "transferencias" ? "idLojaOrigem" : "idLoja";
-      const filtroLojas = aplicarFiltroLojasPermitidas(query, lojaField, userLojas);
-      query = filtroLojas.query;
-      if (filtroLojas.applied) {
-        userLojas = null;
+    let rows;
+
+    if (tabelaSql === "previsoes") {
+      rows = await sql(
+        `SELECT id, data::text AS data, NULL AS id_loja, NULL AS id_loja_origem, NULL AS id_loja_destino, itens
+         FROM previsoes WHERE data >= $1::date AND data <= $2::date
+         ORDER BY data DESC LIMIT 200`,
+        [dataIStr, dataFStr]
+      );
+    } else if (tabelaSql === "transferencias") {
+      const params = [dataIStr, dataFStr];
+      let extra = "";
+      if (lojaIdFiltro) {
+        params.push(lojaIdFiltro);
+        extra = `AND id_loja_origem = $${params.length}`;
+      } else if (userLojas) {
+        params.push(userLojas);
+        extra = `AND id_loja_origem = ANY($${params.length})`;
       }
+      rows = await sql(
+        `SELECT id, data::text AS data, NULL AS id_loja, id_loja_origem, id_loja_destino, itens
+         FROM transferencias WHERE data >= $1::date AND data <= $2::date ${extra}
+         ORDER BY data DESC LIMIT 200`,
+        params
+      );
+    } else {
+      const params = [dataIStr, dataFStr];
+      let extra = "";
+      if (lojaIdFiltro) {
+        params.push(lojaIdFiltro);
+        extra = `AND id_loja = $${params.length}`;
+      } else if (userLojas) {
+        params.push(userLojas);
+        extra = `AND id_loja = ANY($${params.length})`;
+      }
+      rows = await sql(
+        `SELECT id, data::text AS data, id_loja, NULL AS id_loja_origem, NULL AS id_loja_destino, itens
+         FROM ${tabelaSql} WHERE data >= $1::date AND data <= $2::date ${extra}
+         ORDER BY data DESC LIMIT 200`,
+        params
+      );
     }
 
-    const snapshot = await query
-      .orderBy("data", "desc")
-      .limit(200)
-      .get();
-    const list = [];
-    snapshot.forEach(doc => {
-      const d = doc.data();
+    const list = rows.map(r => {
       let lojaNome = "";
-      if (d.idLoja) {
-        lojaNome = lojaMap[d.idLoja] || "";
-      } else if (d.idLojaOrigem) {
-        lojaNome = (lojaMap[d.idLojaOrigem] || "") + " -> " + (lojaMap[d.idLojaDestino] || "");
-      }
-      
-      if (d.idLoja && userLojas && !userLojas.includes(d.idLoja)) return;
-      if (d.idLojaOrigem && userLojas && !userLojas.includes(d.idLojaOrigem)) return;
-      
-      if (!lojaIdFiltro && LOJA && LOJA !== "" && lojaNome.toLowerCase() !== LOJA.toLowerCase() && d.idLoja !== LOJA && d.idLojaOrigem !== LOJA) return;
-
-      list.push({
-        id: doc.id,
-        data: d.data,
-        loja: lojaNome,
-        idLoja: d.idLoja,
-        idLojaOrigem: d.idLojaOrigem,
-        idLojaDestino: d.idLojaDestino,
-        itens: d.itens || []
-      });
+      if (r.id_loja)        lojaNome = lojaMap[r.id_loja] || "";
+      else if (r.id_loja_origem) lojaNome = (lojaMap[r.id_loja_origem] || "") + " -> " + (lojaMap[r.id_loja_destino] || "");
+      return {
+        id:            r.id,
+        data:          r.data,
+        loja:          lojaNome,
+        idLoja:        r.id_loja        || null,
+        idLojaOrigem:  r.id_loja_origem || null,
+        idLojaDestino: r.id_loja_destino || null,
+        itens:         r.itens || []
+      };
     });
+
     res.json({ total: list.length, results: list });
   } catch (error) {
     res.status(500).send(error.toString());
@@ -389,7 +300,6 @@ const handleCollectionList = async (collectionName, req, res) => {
 };
 
 module.exports = {
-  db,
   applyStockDeltas,
   applyStockAbsoluteValues,
   floatVal,
@@ -399,8 +309,6 @@ module.exports = {
   parseDateFilter,
   resolveDateRange,
   resolveLojaIdByNomeOuId,
-  aplicarFiltroLojasPermitidas,
-  filtrarProdutoPorCadastro,
   buscarEstoquesPorProdutos,
   buscarProdutosPorIds,
   getMapeamentosRelatorios,

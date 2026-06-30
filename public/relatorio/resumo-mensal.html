@@ -1,18 +1,80 @@
-<html>
-    <head>
-        <title>Resumo Mensal</title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-        <link rel="stylesheet" type="text/css" href="/resources/css/ext-all.css" />
-        <script type="text/javascript" src="/js/ext-base.js"></script>
-        <script type="text/javascript" src="/js/ext-all.js"></script>
-        <script type="text/javascript" src="/js/ext-lang-pt_BR.js"></script>
-        <script type="text/javascript" src="/js/correcoes.js"></script>
-        <script type="text/javascript" src="/js/cabecalho.js"></script>
-        
-        <script type="text/javascript" src="resumo-mensal.js"></script>
-    </head>
-    <body>
-        <div id="filtro" style="padding: 20px"></div>
-        <div id="relatorio-tabela" style="padding: 20px; overflow-x: auto;"></div>
-    </body>
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resumo Mensal</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script defer type="text/javascript" src="/assets/js/cabecalho.js"></script>
+    <script defer type="text/javascript" src="/assets/js/relatorio/resumo-mensal.js"></script>
+
+    <link rel="stylesheet" type="text/css" href="/assets/css/estoque.css" />
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="header-title-section">
+            <h1>Resumo Mensal</h1>
+            <p>Consulte o demonstrativo mensal de movimentações consolidado por loja</p>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+            <a href="/index.html" class="menu-link" style="width: fit-content; display: inline-flex; align-items: center; gap: 8px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m12 19-7-7 7-7"/>
+                    <path d="M19 12H5"/>
+                </svg>
+                <span>Voltar ao Início</span>
+            </a>
+        </div>
+
+        <div class="dashboard-card">
+            <div class="card-header">
+                <div class="card-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                    </svg>
+                </div>
+                <h2 class="card-title">Filtros</h2>
+            </div>
+            <form id="form-filtros" class="card-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="filtro-di">Data Inicial</label>
+                        <input type="date" id="filtro-di" name="DATA_INICIAL" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="filtro-df">Data Final</label>
+                        <input type="date" id="filtro-df" name="DATA_FINAL" class="form-control" required>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px;">
+                    <a href="/index.html" class="menu-link" style="padding: 10px 20px; background: rgba(0,0,0,0.05); border: 1px solid transparent; transform: none;">Cancelar</a>
+                    <button type="submit" class="btn-submit" style="width: auto; padding: 0 30px; margin-top: 0;">Buscar</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="dashboard-card" style="margin-top: 30px; display: none;" id="container-resultados">
+            <div class="card-header">
+                <div class="card-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect width="18" height="18" x="3" y="3" rx="2"/>
+                        <path d="M3 9h18"/>
+                        <path d="M9 21V9"/>
+                    </svg>
+                </div>
+                <h2 class="card-title" id="titulo-resultados">Resultados</h2>
+            </div>
+            <div class="card-body">
+                <div class="table-container" id="tabela-resultados">
+                    <!-- Dynamic Table -->
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
 </html>
