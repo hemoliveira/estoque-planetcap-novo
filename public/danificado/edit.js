@@ -49,7 +49,7 @@ const editId = localStorage.getItem('edit_danificado_id');
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data',
-                            name: 'DATA',
+                            name: 'data',
                             id: 'dan-data',
                             allowBlank: false
                         }]

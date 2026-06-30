@@ -49,7 +49,7 @@ const editId = localStorage.getItem('edit_entrada_id');
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data',
-                            name: 'DATA',
+                            name: 'data',
                             id: 'ent-data',
                             allowBlank: false
                         }]

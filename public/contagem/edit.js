@@ -49,7 +49,7 @@ const editId = localStorage.getItem('edit_contagem_id');
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data',
-                            name: 'DATA',
+                            name: 'data',
                             id: 'cnt-data',
                             allowBlank: false
                         }]

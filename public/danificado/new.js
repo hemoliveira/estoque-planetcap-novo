@@ -45,7 +45,7 @@ Ext.onReady(function(){
                             width: 150,
                             xtype:'datefield',
                             fieldLabel: 'Data',
-                            name: 'DATA',
+                            name: 'data',
                             allowBlank: false
                         }]
                     },{
