@@ -10,7 +10,7 @@
  *
  * Uso:
  *   node scripts/firestore-to-neon.js               # migra tudo
- *   node scripts/firestore-to-neon.js categorias    # migra só categorias
+ *   node scripts/firestore-to-neon.js categoria    # migra só categoria
  *   node scripts/firestore-to-neon.js --dry-run     # mostra contagens sem gravar
  */
 
@@ -94,56 +94,55 @@ async function inserir(tabela, docs, mapper, opcoes = {}) {
 
 // ── Migrações por coleção ─────────────────────────────────────────────────────
 
-async function migrarCategorias() {
+async function migrarCategoria() {
   const docs = await readAll("categoria");
-  await inserir("categorias", docs, async doc => {
+  await inserir("categoria", docs, async doc => {
     const d = doc.data();
     await sql`
-      INSERT INTO categorias (id, nome)
+      INSERT INTO categoria (id, nome)
       VALUES (${doc.id}, ${v(d.nome)})
       ON CONFLICT (id) DO NOTHING
     `;
   });
 }
 
-async function migrarFornecedores() {
+async function migrarFornecedor() {
   const docs = await readAll("fornecedor");
-  await inserir("fornecedores", docs, async doc => {
+  await inserir("fornecedor", docs, async doc => {
     const d = doc.data();
     await sql`
-      INSERT INTO fornecedores (id, nome, ordem)
+      INSERT INTO fornecedor (id, nome, ordem)
       VALUES (${doc.id}, ${v(d.nome)}, ${vi(d.ordem)})
       ON CONFLICT (id) DO NOTHING
     `;
   });
 }
 
-async function migrarLojas() {
+async function migrarLoja() {
   const docs = await readAll("loja");
-  await inserir("lojas", docs, async doc => {
+  await inserir("loja", docs, async doc => {
     const d = doc.data();
     await sql`
-      INSERT INTO lojas (id, nome, ordem, email)
+      INSERT INTO loja (id, nome, ordem, email)
       VALUES (${doc.id}, ${v(d.nome)}, ${vi(d.ordem)}, ${v(d.email) || ""})
       ON CONFLICT (id) DO NOTHING
     `;
   });
 }
 
-async function migrarUsuarios() {
+async function migrarUsuario() {
   const docs = await readAll("usuario");
-  await inserir("usuarios", docs, async doc => {
+  await inserir("usuario", docs, async doc => {
     const d = doc.data();
     const lojas = Array.isArray(d.lojas) ? d.lojas : [];
     await sql`
-      INSERT INTO usuarios (id, username, password, perfil, lojas, ativo)
+      INSERT INTO usuario (id, username, password, perfil, lojas)
       VALUES (
         ${doc.id},
         ${v(d.username)},
         ${v(d.password)},
         ${v(d.perfil)},
-        ${lojas},
-        ${d.ativo !== false}
+        ${lojas}
       )
       ON CONFLICT (id) DO NOTHING
     `;
@@ -162,29 +161,29 @@ function utcParaSp(str) {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
 }
 
-async function migrarUsuarioAcessos() {
+async function migrarUsuarioAcesso() {
   const docs = await readAll("usuario_acesso");
-  await inserir("usuario_acessos", docs, async doc => {
+  await inserir("usuario_acesso", docs, async doc => {
     const d = doc.data();
     // Firestore armazena em UTC (Firebase Functions = UTC) → converte para SP
     const dataVal = d.data ? utcParaSp(d.data) : null;
     await sql`
-      INSERT INTO usuario_acessos (username, data, ip)
+      INSERT INTO usuario_acesso (username, data_hora, ip)
       VALUES (${v(d.username)}, ${dataVal}::timestamp, ${v(d.ip)})
     `;
-  }, { label: "usuario_acessos" });
+  }, { label: "usuario_acesso" });
 }
 
-async function migrarProdutos() {
+async function migrarProduto() {
   const docs = await readAll("produto");
-  await inserir("produtos", docs, async doc => {
+  await inserir("produto", docs, async doc => {
     const d = doc.data();
     await sql`
-      INSERT INTO produtos (
+      INSERT INTO produto (
         id, codigo, descricao,
         valor_custo, valor_venda,
         id_categoria, id_fornecedor,
-        ativo, data_atualizacao
+        data_atualizacao
       )
       VALUES (
         ${doc.id},
@@ -194,7 +193,6 @@ async function migrarProdutos() {
         ${vf(d.valorVenda)},
         ${v(d.idCategoria) || null},
         ${v(d.idFornecedor) || null},
-        ${d.ativo !== false},
         ${vdate(d.dataAtualizacao)}
       )
       ON CONFLICT (id) DO NOTHING
@@ -202,25 +200,25 @@ async function migrarProdutos() {
   });
 }
 
-async function migrarEstoques() {
+async function migrarEstoque() {
   const docs = await readAll("estoques");
-  await inserir("estoques", docs, async doc => {
+  await inserir("estoque", docs, async doc => {
     const d = doc.data();
     if (!d.idLoja || !d.idProduto) return;
     await sql`
-      INSERT INTO estoques (id_loja, id_produto, quantidade)
+      INSERT INTO estoque (id_loja, id_produto, quantidade)
       VALUES (${d.idLoja}, ${d.idProduto}, ${vi(d.quantidade)})
       ON CONFLICT (id_loja, id_produto) DO NOTHING
     `;
   });
 }
 
-async function migrarMovimentacoes() {
+async function migrarMovimento() {
   const docs = await readAll("movimentacoes");
-  await inserir("movimentacoes", docs, async doc => {
+  await inserir("movimento", docs, async doc => {
     const d = doc.data();
     await sql`
-      INSERT INTO movimentacoes (
+      INSERT INTO movimento (
         id, id_loja, data, usuario, data_atualizacao,
         movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
         visa_credito, visa_debito, master_credito, master_debito,
@@ -247,16 +245,16 @@ async function migrarMovimentacoes() {
   });
 }
 
-async function migrarTrocas() {
+async function migrarTroca() {
   const docs = await readAll("trocas");
 
   // Carrega IDs válidos de produtos para evitar FK violations
   // (produtos deletados no Firestore ainda podem ser referenciados em trocas antigas)
-  const prodRows = await sql`SELECT id FROM produtos`;
+  const prodRows = await sql`SELECT id FROM produto`;
   const prodIds  = new Set(prodRows.map(r => r.id));
 
   let nullados = 0;
-  await inserir("trocas", docs, async doc => {
+  await inserir("troca", docs, async doc => {
     const d = doc.data();
 
     const idEntrada = prodIds.has(d.idProdutoEntrada) ? d.idProdutoEntrada : null;
@@ -264,7 +262,7 @@ async function migrarTrocas() {
     if (!idEntrada || !idSaida) nullados++;
 
     await sql`
-      INSERT INTO trocas (
+      INSERT INTO troca (
         id, id_loja, data,
         id_produto_entrada, codigo_entrada, quantidade_entrada,
         id_produto_saida, codigo_saida, quantidade_saida,
@@ -322,20 +320,19 @@ async function migrarColecaoComItens(colecaoFirestore, tabelaSql) {
 // ── Orquestração ──────────────────────────────────────────────────────────────
 
 const ETAPAS = [
-  { nome: "categorias",      fn: migrarCategorias     },
-  { nome: "fornecedores",    fn: migrarFornecedores   },
-  { nome: "lojas",           fn: migrarLojas          },
-  { nome: "usuarios",        fn: migrarUsuarios       },
-  { nome: "usuario_acessos", fn: migrarUsuarioAcessos },
-  { nome: "produtos",        fn: migrarProdutos       },
-  { nome: "estoques",        fn: migrarEstoques       },
-  { nome: "movimentacoes",   fn: migrarMovimentacoes  },
-  { nome: "trocas",          fn: migrarTrocas         },
-  { nome: "danificados",     fn: () => migrarColecaoComItens("danificados",   "danificados")   },
-  { nome: "entradas",        fn: () => migrarColecaoComItens("entradas",      "entradas")      },
-  { nome: "transferencias",  fn: () => migrarColecaoComItens("transferencias","transferencias") },
-  { nome: "contagens",       fn: () => migrarColecaoComItens("contagens",     "contagens")     },
-  { nome: "previsoes",       fn: () => migrarColecaoComItens("previsoes",     "previsoes")     },
+  { nome: "categoria",       fn: migrarCategoria     },
+  { nome: "fornecedor",      fn: migrarFornecedor   },
+  { nome: "loja",            fn: migrarLoja          },
+  { nome: "usuario",         fn: migrarUsuario       },
+  { nome: "usuario_acesso",  fn: migrarUsuarioAcesso },
+  { nome: "produto",         fn: migrarProduto       },
+  { nome: "estoque",         fn: migrarEstoque       },
+  { nome: "movimento",       fn: migrarMovimento  },
+  { nome: "troca",           fn: migrarTroca         },
+  { nome: "danificado",      fn: () => migrarColecaoComItens("danificados",   "danificado")   },
+  { nome: "entrada",         fn: () => migrarColecaoComItens("entradas",      "entrada")      },
+  { nome: "transferencia",   fn: () => migrarColecaoComItens("transferencias","transferencia") },
+  { nome: "contagem",        fn: () => migrarColecaoComItens("contagens",     "contagem")     },
 ];
 
 async function main() {

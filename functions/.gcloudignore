@@ -1,3 +1,0 @@
-# Ignore package-lock.json so that Cloud Build runs npm install instead of npm ci
-package-lock.json
-node_modules

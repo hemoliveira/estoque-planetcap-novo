@@ -32,8 +32,10 @@ service-account*.json
 .firebase/
 .firebaserc.local
 
+# Vercel
+.vercel/
+
 # Dumps e backups de Banco de Dados
-*.sql
 *.backup
 *.dump
 *.sql.gz
