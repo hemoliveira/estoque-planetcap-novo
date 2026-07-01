@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(res => res.json())
         .then(data => {
             const items = Array.isArray(data.results) ? data.results : [];
-            EstoqueDOM.setSelectOptions(filtroLojaSelect, items, 'Selecione uma loja...', item => item.id, item => item.nome);
+            EstoqueDOM.setSelectOptions(filtroLojaSelect, items, 'Selecione...', item => item.id, item => item.nome);
             carregarDanificados();
         })
         .catch(() => carregarDanificados());
@@ -29,6 +29,10 @@ document.addEventListener('DOMContentLoaded', function() {
     filtroForm.addEventListener('submit', function(e) {
         e.preventDefault();
         carregarDanificados();
+    });
+
+    [filtroDiInput, filtroDfInput, filtroLojaSelect].forEach(element => {
+        element.addEventListener('change', carregarDanificados);
     });
 
     btnLimpar.addEventListener('click', function() {

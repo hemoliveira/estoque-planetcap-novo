@@ -41,7 +41,7 @@
                 EstoqueDOM.setSelectOptions(
                     select,
                     lojas,
-                    'Selecione uma loja...',
+                    'Selecione...',
                     loja => loja.id,
                     loja => loja.nome
                 );

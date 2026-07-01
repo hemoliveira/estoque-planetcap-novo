@@ -251,7 +251,7 @@ router.post("/session/validate", async (req, res) => {
 router.get("/usuarios", async (req, res) => {
   try {
     const rows = await sql`
-      SELECT id, username, perfil, lojas FROM usuarios ORDER BY username LIMIT 500
+      SELECT id, username, perfil, lojas FROM usuarios ORDER BY username
     `;
     res.json({
       total: rows.length,

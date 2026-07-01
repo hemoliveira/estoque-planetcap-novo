@@ -15,7 +15,8 @@ function parseLimit(value) {
 
 function parseOrdem(value) {
   const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) ? parsed : 0;
+  if (!Number.isFinite(parsed) || parsed < 0) return 0;
+  return parsed;
 }
 
 function mapFornecedor(row) {
@@ -25,7 +26,6 @@ function mapFornecedor(row) {
 router.get("/", async (req, res) => {
   try {
     const { id, q } = req.query;
-    const limit = parseLimit(req.query.limit);
 
     if (id) {
       const rows = await sql`SELECT id, nome, ordem FROM fornecedores WHERE id = ${id} LIMIT 1`;
@@ -39,18 +39,16 @@ router.get("/", async (req, res) => {
           FROM fornecedores
           WHERE nome ILIKE ${"%" + filtro + "%"}
           ORDER BY ordem, nome
-          LIMIT ${limit}
         `
       : await sql`
           SELECT id, nome, ordem
           FROM fornecedores
           ORDER BY ordem, nome
-          LIMIT ${limit}
         `;
 
     res.json({ total: rows.length, results: rows.map(mapFornecedor) });
   } catch (error) {
-    res.status(500).send(error.toString());
+    res.status(500).json({ success: false, errors: { reason: error.toString() } });
   }
 });
 

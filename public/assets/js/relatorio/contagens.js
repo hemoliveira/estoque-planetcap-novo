@@ -8,9 +8,9 @@
 
         // Load comboboxes
         const username = getCookie('usuario') || window.usuario;
-        populateCombo('/api/usuario/lojas?username=' + encodeURIComponent(username), 'filtro-loja', 'Selecione uma loja...');
-        populateCombo('/api/fornecedores', 'filtro-fornecedor', 'Selecione um fornecedor...');
-        populateCombo('/api/categorias', 'filtro-categoria', 'Selecione uma categoria...');
+        populateCombo('/api/usuario/lojas?username=' + encodeURIComponent(username), 'filtro-loja', 'Selecione...');
+        populateCombo('/api/fornecedores', 'filtro-fornecedor', 'Selecione...');
+        populateCombo('/api/categorias', 'filtro-categoria', 'Selecione...');
 
         const form = document.getElementById('form-filtros');
         form.addEventListener('submit', function(e) {

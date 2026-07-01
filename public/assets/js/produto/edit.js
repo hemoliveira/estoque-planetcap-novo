@@ -12,7 +12,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const valorVendaInput = document.getElementById('produto-valor-venda');
     const categoriaSelect = document.getElementById('produto-categoria');
     const fornecedorSelect = document.getElementById('produto-fornecedor');
-    const ativoSelect = document.getElementById('produto-ativo');
     const submitBtn = document.getElementById('submit-btn');
     const btnCancelar = document.getElementById('btn-cancelar');
     const errorMsg = document.getElementById('error-message');
@@ -53,7 +52,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function setLoadingState(loading) {
-        [codigoInput, descricaoInput, valorCustoInput, valorVendaInput, categoriaSelect, fornecedorSelect, ativoSelect, submitBtn].forEach(el => {
+        [codigoInput, descricaoInput, valorCustoInput, valorVendaInput, categoriaSelect, fornecedorSelect, submitBtn].forEach(el => {
             el.disabled = loading;
         });
     }
@@ -81,7 +80,6 @@ document.addEventListener('DOMContentLoaded', function() {
         valorVendaInput.value = formatDecimal(record.valorVenda);
         categoriaSelect.value = record.categoria || '';
         fornecedorSelect.value = record.fornecedor || '';
-        ativoSelect.value = record.ativo || 'Sim';
 
         setLoadingState(false);
     }).catch(err => {
@@ -98,7 +96,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const valorVenda = valorVendaInput.value.trim();
         const categoria = categoriaSelect.value;
         const fornecedor = fornecedorSelect.value;
-        const ativo = ativoSelect.value;
 
         if (!codigo || !descricao) {
             showError('Código e Descrição são obrigatórios.');
@@ -123,7 +120,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 valorVenda: valorVenda,
                 categoria: categoria,
                 fornecedor: fornecedor,
-                ativo: ativo
+                ativo: 'Sim'
             })
         })
         .then(res => {

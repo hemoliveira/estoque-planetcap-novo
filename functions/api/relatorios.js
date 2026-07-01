@@ -65,7 +65,7 @@ const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
     }
 
     const rows = await sql(
-      `SELECT id_loja, itens FROM ${tabelaSql} WHERE data >= $1::date AND data <= $2::date ${extra} LIMIT 1000`,
+      `SELECT id_loja, itens FROM ${tabelaSql} WHERE data >= $1::date AND data <= $2::date ${extra}`,
       params
     );
 
@@ -121,7 +121,7 @@ const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
 
     res.json({ lojas: lojasRelatorio, results });
   } catch (error) {
-    res.status(500).send(error.toString());
+    res.status(500).json({ success: false, errors: { reason: error.toString() } });
   }
 };
 

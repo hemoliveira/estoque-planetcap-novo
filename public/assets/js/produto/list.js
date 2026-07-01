@@ -5,7 +5,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const filtroDescricaoInput = document.getElementById('filtro-descricao');
     const filtroCategoriaSelect = document.getElementById('filtro-categoria');
     const filtroFornecedorSelect = document.getElementById('filtro-fornecedor');
-    const filtroAtivoSelect = document.getElementById('filtro-ativo');
     const btnLimpar = document.getElementById('btn-limpar');
     const btnAdicionar = document.getElementById('btn-adicionar');
     const btnEditar = document.getElementById('btn-editar');
@@ -41,7 +40,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    [filtroCategoriaSelect, filtroFornecedorSelect, filtroAtivoSelect].forEach(select => {
+    [filtroCategoriaSelect, filtroFornecedorSelect].forEach(select => {
         select.addEventListener('change', carregarProdutos);
     });
 
@@ -50,7 +49,6 @@ document.addEventListener('DOMContentLoaded', function() {
         filtroDescricaoInput.value = '';
         filtroCategoriaSelect.value = '';
         filtroFornecedorSelect.value = '';
-        filtroAtivoSelect.value = '';
         carregarProdutos();
     });
 
@@ -106,7 +104,7 @@ document.addEventListener('DOMContentLoaded', function() {
         tbody.textContent = '';
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 7;
+        td.colSpan = 6;
         td.className = 'no-data-msg';
         if (isError) td.style.color = '#dc2626';
         td.textContent = texto;
@@ -141,8 +139,6 @@ document.addEventListener('DOMContentLoaded', function() {
             tdCategoria.textContent = produto.categoria || '';
             const tdFornecedor = document.createElement('td');
             tdFornecedor.textContent = produto.fornecedor || '';
-            const tdAtivo = document.createElement('td');
-            tdAtivo.textContent = produto.ativo || '';
 
             tr.appendChild(tdCodigo);
             tr.appendChild(tdDescricao);
@@ -150,7 +146,6 @@ document.addEventListener('DOMContentLoaded', function() {
             tr.appendChild(tdVenda);
             tr.appendChild(tdCategoria);
             tr.appendChild(tdFornecedor);
-            tr.appendChild(tdAtivo);
             fragment.appendChild(tr);
         });
 
@@ -169,7 +164,6 @@ document.addEventListener('DOMContentLoaded', function() {
         if (filtroDescricaoInput.value.trim()) params.set('descricao', filtroDescricaoInput.value.trim());
         if (filtroCategoriaSelect.value) params.set('categoriaId', filtroCategoriaSelect.value);
         if (filtroFornecedorSelect.value) params.set('fornecedorId', filtroFornecedorSelect.value);
-        if (filtroAtivoSelect.value) params.set('ativo', filtroAtivoSelect.value);
 
         const qs = params.toString();
         fetch('/api/produtos' + (qs ? '?' + qs : ''), { signal: activeController.signal })

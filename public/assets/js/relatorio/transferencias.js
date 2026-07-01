@@ -10,8 +10,8 @@
         const username = getCookie('usuario') || window.usuario;
         populateCombo('/api/usuario/lojas?username=' + encodeURIComponent(username), 'filtro-origem', 'Selecione a loja de origem...');
         populateCombo('/api/usuario/lojas?username=' + encodeURIComponent(username), 'filtro-destino', 'Selecione a loja de destino...');
-        populateCombo('/api/fornecedores', 'filtro-fornecedor', 'Selecione um fornecedor...');
-        populateCombo('/api/categorias', 'filtro-categoria', 'Selecione uma categoria...');
+        populateCombo('/api/fornecedores', 'filtro-fornecedor', 'Selecione...');
+        populateCombo('/api/categorias', 'filtro-categoria', 'Selecione...');
 
         const form = document.getElementById('form-filtros');
         form.addEventListener('submit', function(e) {

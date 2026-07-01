@@ -19,7 +19,7 @@
 
         // Load comboboxes
         const username = getCookie('usuario') || window.usuario;
-        populateCombo('/api/usuario/lojas?username=' + encodeURIComponent(username), 'filtro-loja', 'Selecione uma loja...');
+        populateCombo('/api/usuario/lojas?username=' + encodeURIComponent(username), 'filtro-loja', 'Selecione...');
 
         const form = document.getElementById('form-filtros');
         form.addEventListener('submit', function(e) {

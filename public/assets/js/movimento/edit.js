@@ -126,7 +126,7 @@ document.addEventListener('DOMContentLoaded', function() {
         })
     ]).then(([lojasData, record]) => {
         const items = Array.isArray(lojasData.results) ? lojasData.results : [];
-        EstoqueDOM.setSelectOptions(lojaSelect, items, 'Selecione uma loja...', item => item.nome, item => item.nome);
+        EstoqueDOM.setSelectOptions(lojaSelect, items, 'Selecione...', item => item.nome, item => item.nome);
 
         dataInput.value = record.data || '';
         lojaSelect.value = record.lojaNome || '';

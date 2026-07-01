@@ -26,8 +26,7 @@ router.get("/", async (req, res) => {
        LEFT JOIN categorias c ON c.id = p.id_categoria
        LEFT JOIN fornecedores f ON f.id = p.id_fornecedor
        ${where}
-       ORDER BY p.codigo
-       LIMIT 500`,
+       ORDER BY p.codigo`,
       params
     );
 
@@ -45,7 +44,7 @@ router.get("/", async (req, res) => {
       }))
     });
   } catch (error) {
-    res.status(500).send(error.toString());
+    res.status(500).json({ success: false, errors: { reason: error.toString() } });
   }
 });
 
@@ -80,7 +79,7 @@ router.get("/:id", async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).send(error.toString());
+    res.status(500).json({ success: false, errors: { reason: error.toString() } });
   }
 });
 

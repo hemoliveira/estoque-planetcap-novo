@@ -20,7 +20,6 @@ function mapCategoria(row) {
 router.get("/", async (req, res) => {
   try {
     const { id, q } = req.query;
-    const limit = parseLimit(req.query.limit);
 
     if (id) {
       const rows = await sql`SELECT id, nome FROM categorias WHERE id = ${id} LIMIT 1`;
@@ -34,18 +33,16 @@ router.get("/", async (req, res) => {
           FROM categorias
           WHERE nome ILIKE ${"%" + filtro + "%"}
           ORDER BY nome
-          LIMIT ${limit}
         `
       : await sql`
           SELECT id, nome
           FROM categorias
           ORDER BY nome
-          LIMIT ${limit}
         `;
 
     res.json({ total: rows.length, results: rows.map(mapCategoria) });
   } catch (error) {
-    res.status(500).send(error.toString());
+    res.status(500).json({ success: false, errors: { reason: error.toString() } });
   }
 });
 

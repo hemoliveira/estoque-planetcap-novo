@@ -111,7 +111,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(res => res.json())
         .then(data => {
             const items = Array.isArray(data.results) ? data.results : [];
-            EstoqueDOM.setSelectOptions(lojaSelect, items, 'Selecione uma loja...', item => item.nome, item => item.nome);
+            EstoqueDOM.setSelectOptions(lojaSelect, items, 'Selecione...', item => item.nome, item => item.nome);
         })
         .catch(() => {});
 

@@ -43,6 +43,7 @@ document.addEventListener('DOMContentLoaded', function() {
         codigoInput.className = 'form-control produto-codigo';
         codigoInput.placeholder = 'Código do produto';
         codigoInput.autocomplete = 'off';
+        codigoInput.required = true;
         codigoInput.value = codigo || '';
         codigoGroup.appendChild(codigoLabel);
         codigoGroup.appendChild(codigoInput);
@@ -59,6 +60,7 @@ document.addEventListener('DOMContentLoaded', function() {
         qtdInput.placeholder = 'Quantidade';
         qtdInput.min = '1';
         qtdInput.autocomplete = 'off';
+        qtdInput.required = true;
         qtdInput.value = quantidade != null ? quantidade : '';
         qtdGroup.appendChild(qtdLabel);
         qtdGroup.appendChild(qtdInput);

@@ -183,7 +183,6 @@ const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
            qtde_bones_bordados, qtde_bones_lisos
     FROM movimentacoes
     WHERE data >= ${dataIStr}::date AND data <= ${dataFStr}::date
-    LIMIT 1000
   `;
 
   const financeiro = {};
@@ -241,7 +240,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
       rows = await sql(
         `SELECT id, data::text AS data, NULL AS id_loja, NULL AS id_loja_origem, NULL AS id_loja_destino, itens
          FROM previsoes WHERE data >= $1::date AND data <= $2::date
-         ORDER BY data DESC LIMIT 200`,
+         ORDER BY data DESC`,
         [dataIStr, dataFStr]
       );
     } else if (tabelaSql === "transferencias") {
@@ -257,7 +256,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
       rows = await sql(
         `SELECT id, data::text AS data, NULL AS id_loja, id_loja_origem, id_loja_destino, itens
          FROM transferencias WHERE data >= $1::date AND data <= $2::date ${extra}
-         ORDER BY data DESC LIMIT 200`,
+         ORDER BY data DESC`,
         params
       );
     } else {
@@ -273,7 +272,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
       rows = await sql(
         `SELECT id, data::text AS data, id_loja, NULL AS id_loja_origem, NULL AS id_loja_destino, itens
          FROM ${tabelaSql} WHERE data >= $1::date AND data <= $2::date ${extra}
-         ORDER BY data DESC LIMIT 200`,
+         ORDER BY data DESC`,
         params
       );
     }
@@ -295,7 +294,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
 
     res.json({ total: list.length, results: list });
   } catch (error) {
-    res.status(500).send(error.toString());
+    res.status(500).json({ success: false, errors: { reason: error.toString() } });
   }
 };
 

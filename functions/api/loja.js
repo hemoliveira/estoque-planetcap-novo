@@ -14,7 +14,7 @@ router.get("/", async (req, res) => {
     }));
     res.json({ total: list.length, results: list });
   } catch (error) {
-    res.status(500).send(error.toString());
+    res.status(500).json({ success: false, errors: { reason: error.toString() } });
   }
 });
 

@@ -28,8 +28,7 @@ async function countFirestore(collection) {
   let lastSnap = null;
   while (true) {
     let q = db.collection(collection)
-      .orderBy(admin.firestore.FieldPath.documentId())
-      .limit(500);
+      .orderBy(admin.firestore.FieldPath.documentId());
     if (lastSnap) q = q.startAfter(lastSnap);
     const snap = await q.get();
     if (snap.empty) break;
