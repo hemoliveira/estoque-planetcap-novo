@@ -66,6 +66,39 @@ function vi(val)     { return parseInt(val) || 0; }
 function vdate(val)  { return val ? String(val).split("T")[0] : null; }
 function vjson(val)  { return JSON.stringify(val || []); }
 
+function toBigIntId(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const s = String(val).trim();
+  if (/^-?\d+$/.test(s)) {
+    return BigInt(s);
+  }
+  let hash = 0xcbf29ce484222325n;
+  const prime = 0x00000100000001b3n;
+  for (let i = 0; i < s.length; i++) {
+    const code = BigInt(s.charCodeAt(i));
+    hash = hash ^ code;
+    hash = (hash * prime) & 0xffffffffffffffffn;
+  }
+  if (hash >= 0x8000000000000000n) {
+    hash = hash - 0x10000000000000000n;
+  }
+  return hash;
+}
+
+function toInt32Id(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const s = String(val).trim();
+  if (/^-?\d+$/.test(s)) {
+    return parseInt(s, 10);
+  }
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    hash ^= s.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash;
+}
+
 async function inserir(tabela, docs, mapper, opcoes = {}) {
   const { conflito = "DO NOTHING", label } = opcoes;
   const nome = label || tabela;
@@ -100,7 +133,7 @@ async function migrarCategoria() {
     const d = doc.data();
     await sql`
       INSERT INTO categoria (id, nome)
-      VALUES (${doc.id}, ${v(d.nome)})
+      VALUES (${toInt32Id(doc.id)}, ${v(d.nome)})
       ON CONFLICT (id) DO NOTHING
     `;
   });
@@ -112,7 +145,7 @@ async function migrarFornecedor() {
     const d = doc.data();
     await sql`
       INSERT INTO fornecedor (id, nome, ordem)
-      VALUES (${doc.id}, ${v(d.nome)}, ${vi(d.ordem)})
+      VALUES (${toBigIntId(doc.id)}, ${v(d.nome)}, ${vi(d.ordem)})
       ON CONFLICT (id) DO NOTHING
     `;
   });
@@ -124,7 +157,7 @@ async function migrarLoja() {
     const d = doc.data();
     await sql`
       INSERT INTO loja (id, nome, ordem, email)
-      VALUES (${doc.id}, ${v(d.nome)}, ${vi(d.ordem)}, ${v(d.email) || ""})
+      VALUES (${toBigIntId(doc.id)}, ${v(d.nome)}, ${vi(d.ordem)}, ${v(d.email) || ""})
       ON CONFLICT (id) DO NOTHING
     `;
   });
@@ -134,11 +167,13 @@ async function migrarUsuario() {
   const docs = await readAll("usuario");
   await inserir("usuario", docs, async doc => {
     const d = doc.data();
-    const lojas = Array.isArray(d.lojas) ? d.lojas : [];
+    const lojas = (Array.isArray(d.lojas) ? d.lojas : [])
+      .map(l => toBigIntId(l))
+      .filter(l => l !== null);
     await sql`
       INSERT INTO usuario (id, username, password, perfil, lojas)
       VALUES (
-        ${doc.id},
+        ${toBigIntId(doc.id)},
         ${v(d.username)},
         ${v(d.password)},
         ${v(d.perfil)},
@@ -168,8 +203,9 @@ async function migrarUsuarioAcesso() {
     // Firestore armazena em UTC (Firebase Functions = UTC) → converte para SP
     const dataVal = d.data ? utcParaSp(d.data) : null;
     await sql`
-      INSERT INTO usuario_acesso (username, data_hora, ip)
-      VALUES (${v(d.username)}, ${dataVal}::timestamp, ${v(d.ip)})
+      INSERT INTO usuario_acesso (id, username, data_hora, ip)
+      VALUES (${toBigIntId(doc.id)}, ${v(d.username)}, ${dataVal}::timestamp, ${v(d.ip)})
+      ON CONFLICT (id) DO NOTHING
     `;
   }, { label: "usuario_acesso" });
 }
@@ -186,13 +222,13 @@ async function migrarProduto() {
         data_atualizacao
       )
       VALUES (
-        ${doc.id},
+        ${toBigIntId(doc.id)},
         ${v(d.codigo)},
         ${v(d.descricao)},
         ${vf(d.valorCusto)},
         ${vf(d.valorVenda)},
-        ${v(d.idCategoria) || null},
-        ${v(d.idFornecedor) || null},
+        ${toInt32Id(d.idCategoria) || null},
+        ${toBigIntId(d.idFornecedor) || null},
         ${vdate(d.dataAtualizacao)}
       )
       ON CONFLICT (id) DO NOTHING
@@ -207,7 +243,7 @@ async function migrarEstoque() {
     if (!d.idLoja || !d.idProduto) return;
     await sql`
       INSERT INTO estoque (id_loja, id_produto, quantidade)
-      VALUES (${d.idLoja}, ${d.idProduto}, ${vi(d.quantidade)})
+      VALUES (${toBigIntId(d.idLoja)}, ${toBigIntId(d.idProduto)}, ${vi(d.quantidade)})
       ON CONFLICT (id_loja, id_produto) DO NOTHING
     `;
   });
@@ -228,7 +264,7 @@ async function migrarMovimento() {
         despesas, observacoes, itens
       )
       VALUES (
-        ${doc.id}, ${v(d.idLoja)}, ${vdate(d.data)},
+        ${toBigIntId(doc.id)}, ${toBigIntId(d.idLoja)}, ${vdate(d.data)},
         ${v(d.usuario)}, ${vdate(d.dataAtualizacao)},
         ${vf(d.movimentoTotal)}, ${vf(d.planos)}, ${vf(d.criacoes)},
         ${vf(d.acessorios)}, ${vf(d.costuras)}, ${vf(d.modaPraia)},
@@ -251,14 +287,17 @@ async function migrarTroca() {
   // Carrega IDs válidos de produtos para evitar FK violations
   // (produtos deletados no Firestore ainda podem ser referenciados em trocas antigas)
   const prodRows = await sql`SELECT id FROM produto`;
-  const prodIds  = new Set(prodRows.map(r => r.id));
+  const prodIds  = new Set(prodRows.map(r => r.id.toString()));
 
   let nullados = 0;
   await inserir("troca", docs, async doc => {
     const d = doc.data();
 
-    const idEntrada = prodIds.has(d.idProdutoEntrada) ? d.idProdutoEntrada : null;
-    const idSaida   = prodIds.has(d.idProdutoSaida)   ? d.idProdutoSaida   : null;
+    const bidEntrada = toBigIntId(d.idProdutoEntrada);
+    const bidSaida   = toBigIntId(d.idProdutoSaida);
+
+    const idEntrada = (bidEntrada && prodIds.has(bidEntrada.toString())) ? bidEntrada : null;
+    const idSaida   = (bidSaida   && prodIds.has(bidSaida.toString()))   ? bidSaida   : null;
     if (!idEntrada || !idSaida) nullados++;
 
     await sql`
@@ -269,7 +308,7 @@ async function migrarTroca() {
         data_atualizacao, usuario
       )
       VALUES (
-        ${doc.id}, ${v(d.idLoja)}, ${vdate(d.data)},
+        ${toBigIntId(doc.id)}, ${toBigIntId(d.idLoja)}, ${vdate(d.data)},
         ${idEntrada},
         ${v(d.codigoEntrada)},
         ${vi(d.quantidadeEntrada)},
@@ -293,13 +332,13 @@ async function migrarColecaoComItens(colecaoFirestore, tabelaSql) {
   await inserir(tabelaSql, docs, async doc => {
     const d = doc.data();
 
-    if (tabelaSql === "transferencias") {
+    if (tabelaSql === "transferencia") {
       await sql`
-        INSERT INTO transferencias (
+        INSERT INTO transferencia (
           id, id_loja_origem, id_loja_destino, data, usuario, itens
         )
         VALUES (
-          ${doc.id}, ${v(d.idLojaOrigem)}, ${v(d.idLojaDestino)},
+          ${toBigIntId(doc.id)}, ${toBigIntId(d.idLojaOrigem)}, ${toBigIntId(d.idLojaDestino)},
           ${vdate(d.data)}, ${v(d.usuario)},
           ${vjson(d.itens)}::jsonb
         )
@@ -311,7 +350,7 @@ async function migrarColecaoComItens(colecaoFirestore, tabelaSql) {
         `INSERT INTO ${tabelaSql} (id, id_loja, data, usuario, itens)
          VALUES ($1, $2, $3, $4, $5::jsonb)
          ON CONFLICT (id) DO NOTHING`,
-        [doc.id, v(d.idLoja), vdate(d.data), v(d.usuario), vjson(d.itens)]
+        [toBigIntId(doc.id), toBigIntId(d.idLoja), vdate(d.data), v(d.usuario), vjson(d.itens)]
       );
     }
   }, { label: `${tabelaSql} (← ${colecaoFirestore})` });
