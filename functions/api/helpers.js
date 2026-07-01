@@ -63,9 +63,9 @@ function getMapeamentosRelatorios() {
   cacheMapeamentosPromise = (async () => {
     try {
       const [cats, forns, lojas] = await Promise.all([
-        sql`SELECT id, nome FROM categorias`,
-        sql`SELECT id, nome, ordem FROM fornecedores`,
-        sql`SELECT id, nome, ordem, email FROM lojas ORDER BY ordem, nome`
+        sql`SELECT id, nome FROM categoria`,
+        sql`SELECT id, nome, ordem FROM fornecedor`,
+        sql`SELECT id, nome, ordem, email FROM loja ORDER BY ordem, nome`
       ]);
 
       const catMap = {};
@@ -115,10 +115,10 @@ async function applyStockDeltas(updates) {
 
   await Promise.all(items.map(({ idLoja, idProduto, delta }) =>
     sql`
-      INSERT INTO estoques (id_loja, id_produto, quantidade)
+      INSERT INTO estoque (id_loja, id_produto, quantidade)
       VALUES (${idLoja}, ${idProduto}, GREATEST(0, ${delta}))
       ON CONFLICT (id_loja, id_produto) DO UPDATE
-      SET quantidade = GREATEST(0, estoques.quantidade + ${delta})
+      SET quantidade = GREATEST(0, estoque.quantidade + ${delta})
     `
   ));
 }
@@ -139,7 +139,7 @@ async function applyStockAbsoluteValues(updates) {
 
   await Promise.all(items.map(({ idLoja, idProduto, quantidade }) =>
     sql`
-      INSERT INTO estoques (id_loja, id_produto, quantidade)
+      INSERT INTO estoque (id_loja, id_produto, quantidade)
       VALUES (${idLoja}, ${idProduto}, ${quantidade})
       ON CONFLICT (id_loja, id_produto) DO UPDATE
       SET quantidade = EXCLUDED.quantidade
@@ -152,7 +152,7 @@ async function buscarEstoquesPorProdutos(produtoIds) {
   const ids = [...new Set(produtoIds.filter(Boolean))];
   return sql`
     SELECT id_loja AS "idLoja", id_produto AS "idProduto", quantidade
-    FROM estoques WHERE id_produto = ANY(${ids})
+    FROM estoque WHERE id_produto = ANY(${ids})
   `;
 }
 
@@ -165,8 +165,8 @@ async function buscarProdutosPorIds(produtoIds) {
            valor_venda    AS "valorVenda",
            id_categoria   AS "idCategoria",
            id_fornecedor  AS "idFornecedor",
-           ativo, data_atualizacao AS "dataAtualizacao"
-    FROM produtos WHERE id = ANY(${ids})
+           data_atualizacao AS "dataAtualizacao"
+    FROM produto WHERE id = ANY(${ids})
   `;
 }
 
@@ -181,7 +181,7 @@ const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
            visa_credito, visa_debito, master_credito, master_debito,
            amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
            qtde_bones_bordados, qtde_bones_lisos
-    FROM movimentacoes
+    FROM movimento
     WHERE data >= ${dataIStr}::date AND data <= ${dataFStr}::date
   `;
 
@@ -213,6 +213,9 @@ const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
 // ── Lista genérica de coleções transacionais ──────────────────────────────────
 
 const handleCollectionList = async (tabelaSql, req, res) => {
+  if (tabelaSql === "previsoes") {
+    return res.json({ total: 0, results: [] });
+  }
   try {
     const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
@@ -220,7 +223,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
 
     let userLojas = null;
     if (username) {
-      const uRows = await sql`SELECT perfil, lojas FROM usuarios WHERE username = ${username} LIMIT 1`;
+      const uRows = await sql`SELECT perfil, lojas FROM usuario WHERE username = ${username} LIMIT 1`;
       if (uRows.length > 0) {
         const u = uRows[0];
         if (u.perfil !== "ADMINISTRADOR") {
@@ -236,14 +239,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
     const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
     let rows;
 
-    if (tabelaSql === "previsoes") {
-      rows = await sql(
-        `SELECT id, data::text AS data, NULL AS id_loja, NULL AS id_loja_origem, NULL AS id_loja_destino, itens
-         FROM previsoes WHERE data >= $1::date AND data <= $2::date
-         ORDER BY data DESC`,
-        [dataIStr, dataFStr]
-      );
-    } else if (tabelaSql === "transferencias") {
+    if (tabelaSql === "transferencias") {
       const params = [dataIStr, dataFStr];
       let extra = "";
       if (lojaIdFiltro) {
@@ -255,11 +251,17 @@ const handleCollectionList = async (tabelaSql, req, res) => {
       }
       rows = await sql(
         `SELECT id, data::text AS data, NULL AS id_loja, id_loja_origem, id_loja_destino, itens
-         FROM transferencias WHERE data >= $1::date AND data <= $2::date ${extra}
+         FROM transferencia WHERE data >= $1::date AND data <= $2::date ${extra}
          ORDER BY data DESC`,
         params
       );
     } else {
+      const tableMap = {
+        danificados: "danificado",
+        entradas: "entrada",
+        contagens: "contagem"
+      };
+      const singularTable = tableMap[tabelaSql] || tabelaSql;
       const params = [dataIStr, dataFStr];
       let extra = "";
       if (lojaIdFiltro) {
@@ -271,7 +273,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
       }
       rows = await sql(
         `SELECT id, data::text AS data, id_loja, NULL AS id_loja_origem, NULL AS id_loja_destino, itens
-         FROM ${tabelaSql} WHERE data >= $1::date AND data <= $2::date ${extra}
+         FROM ${singularTable} WHERE data >= $1::date AND data <= $2::date ${extra}
          ORDER BY data DESC`,
         params
       );

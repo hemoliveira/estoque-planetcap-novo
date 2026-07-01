@@ -20,11 +20,11 @@ router.get("/", async (req, res) => {
     const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
 
     const rows = await sql(
-      `SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda, p.ativo,
+      `SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda,
               c.nome AS categoria, f.nome AS fornecedor
-       FROM produtos p
-       LEFT JOIN categorias c ON c.id = p.id_categoria
-       LEFT JOIN fornecedores f ON f.id = p.id_fornecedor
+       FROM produto p
+       LEFT JOIN categoria c ON c.id = p.id_categoria
+       LEFT JOIN fornecedor f ON f.id = p.id_fornecedor
        ${where}
        ORDER BY p.codigo`,
       params
@@ -40,7 +40,7 @@ router.get("/", async (req, res) => {
         valorVenda: parseFloat(Number(r.valor_venda).toFixed(2)) || 0,
         categoria:  r.categoria || "",
         fornecedor: r.fornecedor || "",
-        ativo:      r.ativo ? "Sim" : "Não"
+        ativo:      "Sim"
       }))
     });
   } catch (error) {
@@ -52,12 +52,12 @@ router.get("/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const rows = await sql`
-      SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda, p.ativo,
+      SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda,
              p.id_categoria, p.id_fornecedor,
              c.nome AS categoria, f.nome AS fornecedor
-      FROM produtos p
-      LEFT JOIN categorias c ON c.id = p.id_categoria
-      LEFT JOIN fornecedores f ON f.id = p.id_fornecedor
+      FROM produto p
+      LEFT JOIN categoria c ON c.id = p.id_categoria
+      LEFT JOIN fornecedor f ON f.id = p.id_fornecedor
       WHERE p.id = ${id}
       LIMIT 1
     `;
@@ -75,7 +75,7 @@ router.get("/:id", async (req, res) => {
         valorVenda: parseFloat(Number(r.valor_venda).toFixed(2)) || 0,
         categoria:  r.categoria || "",
         fornecedor: r.fornecedor || "",
-        ativo:      r.ativo ? "Sim" : "Não"
+        ativo:      "Sim"
       }
     });
   } catch (error) {
@@ -99,16 +99,14 @@ router.post("/novo", async (req, res) => {
     const hoje  = new Date().toISOString().split("T")[0];
 
     const rows = await sql`
-      INSERT INTO produtos (id, codigo, descricao, valor_custo, valor_venda, id_categoria, id_fornecedor, ativo, data_atualizacao)
+      INSERT INTO produto (codigo, descricao, valor_custo, valor_venda, id_categoria, id_fornecedor, data_atualizacao)
       VALUES (
-        gen_random_uuid()::text,
         ${codigo.toUpperCase().trim()},
         ${descricao},
         ${isNaN(custo) ? 0 : custo},
         ${isNaN(venda) ? 0 : venda},
         ${idCategoria},
         ${idFornecedor},
-        ${ativo === "Sim"},
         ${hoje}
       )
       ON CONFLICT (codigo) DO NOTHING
@@ -133,7 +131,7 @@ router.post("/editar", async (req, res) => {
   try {
     const { catMap, fornMap } = await getMapeamentosRelatorios();
 
-    const dup = await sql`SELECT id FROM produtos WHERE codigo = ${codigo.toUpperCase().trim()} AND id != ${id} LIMIT 1`;
+    const dup = await sql`SELECT id FROM produto WHERE codigo = ${codigo.toUpperCase().trim()} AND id != ${id} LIMIT 1`;
     if (dup.length > 0) {
       return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
     }
@@ -145,14 +143,13 @@ router.post("/editar", async (req, res) => {
     const hoje  = new Date().toISOString().split("T")[0];
 
     const rows = await sql`
-      UPDATE produtos SET
+      UPDATE produto SET
         codigo           = ${codigo.toUpperCase().trim()},
         descricao        = ${descricao},
         valor_custo      = ${isNaN(custo) ? 0 : custo},
         valor_venda      = ${isNaN(venda) ? 0 : venda},
         id_categoria     = ${idCategoria},
         id_fornecedor    = ${idFornecedor},
-        ativo            = ${ativo === "Sim"},
         data_atualizacao = ${hoje}
       WHERE id = ${id}
       RETURNING id
@@ -171,7 +168,7 @@ router.post("/deletar", async (req, res) => {
   const { id } = req.body;
   if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
   try {
-    await sql`DELETE FROM produtos WHERE id = ${id}`;
+    await sql`DELETE FROM produto WHERE id = ${id}`;
     res.json({ success: true });
   } catch (error) {
     if (error.message.includes("foreign key") || error.message.includes("violates")) {
@@ -186,8 +183,8 @@ router.get("/buscar/:codigo", async (req, res) => {
     const codigo = req.params.codigo.toUpperCase().trim();
     const rows = await sql`
       SELECT id, codigo, descricao, valor_custo, valor_venda,
-             id_categoria, id_fornecedor, ativo, data_atualizacao
-      FROM produtos
+             id_categoria, id_fornecedor, data_atualizacao
+      FROM produto
       WHERE codigo = ${codigo}
       LIMIT 1
     `;
@@ -205,7 +202,7 @@ router.get("/buscar/:codigo", async (req, res) => {
         valorVenda:      parseFloat(r.valor_venda) || 0,
         idCategoria:     r.id_categoria || "",
         idFornecedor:    r.id_fornecedor || "",
-        ativo:           r.ativo,
+        ativo:           true,
         dataAtualizacao: r.data_atualizacao || ""
       }
     });

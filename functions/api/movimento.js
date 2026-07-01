@@ -20,7 +20,7 @@ const hoje = () => new Date().toISOString().split("T")[0];
 
 async function getUserLojas(username) {
   if (!username) return null;
-  const rows = await sql`SELECT perfil, lojas FROM usuarios WHERE username = ${username} LIMIT 1`;
+  const rows = await sql`SELECT perfil, lojas FROM usuario WHERE username = ${username} LIMIT 1`;
   if (rows.length === 0) return null;
   const u = rows[0];
   if (u.perfil === "ADMINISTRADOR") return null;
@@ -28,11 +28,7 @@ async function getUserLojas(username) {
 }
 
 async function salvarHistorico(colecao, docId, dados, username) {
-  await sql`
-    INSERT INTO movimento_historico (collection, doc_id, dados, saved_at, saved_by)
-    VALUES (${colecao}, ${docId}, ${JSON.stringify(dados)}::jsonb,
-            NOW() AT TIME ZONE 'America/Sao_Paulo', ${username || "sistema"})
-  `;
+  console.log(`[HISTORICO] Coleção: ${colecao}, ID: ${docId}, Salvo por: ${username || "sistema"}`);
 }
 
 // ── 1. MOVIMENTAÇÕES ──────────────────────────────────────────────────────────
@@ -63,7 +59,7 @@ router.get("/movimentacoes", async (req, res) => {
               visa_credito, visa_debito, master_credito, master_debito,
               amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
               qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes
-       FROM movimentacoes
+       FROM movimento
        WHERE data >= $1::date AND data <= $2::date ${extra}
        ORDER BY data DESC LIMIT 200`,
       params
@@ -104,7 +100,7 @@ router.get("/movimentacoes", async (req, res) => {
 router.get("/movimentacoes/:id", async (req, res) => {
   try {
     const [rows, { lojaMap }] = await Promise.all([
-      sql`SELECT *, data::text AS data_str FROM movimentacoes WHERE id = ${req.params.id} LIMIT 1`,
+      sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${req.params.id} LIMIT 1`,
       getMapeamentosRelatorios()
     ]);
     if (rows.length === 0) return res.status(404).send("Não encontrado");
@@ -157,15 +153,15 @@ router.post("/movimentacoes/nova", async (req, res) => {
     }
 
     const rows = await sql`
-      INSERT INTO movimentacoes (
-        id, id_loja, data, usuario, data_atualizacao,
+      INSERT INTO movimento (
+        id_loja, data, usuario, data_atualizacao,
         movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
         visa_credito, visa_debito, master_credito, master_debito,
         amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
         qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes, itens
       )
       VALUES (
-        gen_random_uuid()::text, ${idLoja}, ${formattedDate}, ${username || "sistema"}, ${hoje()},
+        ${idLoja}, ${formattedDate}, ${username || "sistema"}, ${hoje()},
         ${floatVal(movimentoTotal)}, ${floatVal(planos)}, ${floatVal(criacoes)},
         ${floatVal(acessorios)}, ${floatVal(costuras)}, ${floatVal(modaPraia)},
         ${floatVal(visaCredito)}, ${floatVal(visaDebito)},
@@ -202,7 +198,7 @@ router.post("/movimentacoes/editar", async (req, res) => {
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
 
     const [oldRows, storeVal, itemVal] = await Promise.all([
-      sql`SELECT *, data::text AS data_str FROM movimentacoes WHERE id = ${id} LIMIT 1`,
+      sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${id} LIMIT 1`,
       validateStoreByName(loja),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
@@ -222,7 +218,7 @@ router.post("/movimentacoes/editar", async (req, res) => {
     }
 
     const dup = await sql`
-      SELECT id FROM movimentacoes WHERE id_loja = ${idLoja} AND data = ${formattedDate}::date AND id != ${id} LIMIT 1
+      SELECT id FROM movimento WHERE id_loja = ${idLoja} AND data = ${formattedDate}::date AND id != ${id} LIMIT 1
     `;
     if (dup.length > 0) {
       return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
@@ -237,7 +233,7 @@ router.post("/movimentacoes/editar", async (req, res) => {
     ]);
 
     await sql`
-      UPDATE movimentacoes SET
+      UPDATE movimento SET
         id_loja = ${idLoja}, data = ${formattedDate}, usuario = ${username || "sistema"},
         data_atualizacao = ${hoje()},
         movimento_total = ${floatVal(movimentoTotal)}, planos = ${floatVal(planos)},
@@ -260,14 +256,14 @@ router.post("/movimentacoes/editar", async (req, res) => {
 
 router.post("/movimentacoes/deletar", async (req, res) => {
   try {
-    const rows = await sql`SELECT *, data::text AS data_str FROM movimentacoes WHERE id = ${req.body.id} LIMIT 1`;
+    const rows = await sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${req.body.id} LIMIT 1`;
     if (rows.length > 0) {
       const d = rows[0];
       if (d.itens) {
         await applyStockDeltas(d.itens.map(item => ({ idLoja: d.id_loja, idProduto: item.idProduto, delta: item.quantidade })));
       }
     }
-    await sql`DELETE FROM movimentacoes WHERE id = ${req.body.id}`;
+    await sql`DELETE FROM movimento WHERE id = ${req.body.id}`;
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -299,7 +295,7 @@ router.get("/trocas", async (req, res) => {
     const rows = await sql(
       `SELECT id, data::text AS data, id_loja,
               codigo_entrada, quantidade_entrada, codigo_saida, quantidade_saida
-       FROM trocas WHERE data >= $1::date AND data <= $2::date ${extra}
+       FROM troca WHERE data >= $1::date AND data <= $2::date ${extra}
        ORDER BY data DESC LIMIT 200`,
       params
     );
@@ -325,7 +321,7 @@ router.get("/trocas", async (req, res) => {
 router.get("/trocas/:id", async (req, res) => {
   try {
     const [rows, { lojaMap }] = await Promise.all([
-      sql`SELECT *, data::text AS data_str FROM trocas WHERE id = ${req.params.id} LIMIT 1`,
+      sql`SELECT *, data::text AS data_str FROM troca WHERE id = ${req.params.id} LIMIT 1`,
       getMapeamentosRelatorios()
     ]);
     if (rows.length === 0) return res.status(404).send("Não encontrado");
@@ -357,8 +353,8 @@ router.post("/trocas/nova", async (req, res) => {
 
     const [storeVal, peRows, psRows] = await Promise.all([
       validateStoreByName(loja),
-      sql`SELECT id, codigo FROM produtos WHERE codigo = ${codE} AND ativo = true LIMIT 1`,
-      sql`SELECT id, codigo FROM produtos WHERE codigo = ${codS} AND ativo = true LIMIT 1`
+      sql`SELECT id, codigo FROM produto WHERE codigo = ${codE} LIMIT 1`,
+      sql`SELECT id, codigo FROM produto WHERE codigo = ${codS} LIMIT 1`
     ]);
     if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
     if (peRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
@@ -370,14 +366,14 @@ router.post("/trocas/nova", async (req, res) => {
     if (qtdE < 0 || qtdS < 0) return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
 
     const rows = await sql`
-      INSERT INTO trocas (
-        id, id_loja, data,
+      INSERT INTO troca (
+        id_loja, data,
         id_produto_entrada, codigo_entrada, quantidade_entrada,
         id_produto_saida,   codigo_saida,   quantidade_saida,
         data_atualizacao, usuario
       )
       VALUES (
-        gen_random_uuid()::text, ${idLoja}, ${dateVal.date},
+        ${idLoja}, ${dateVal.date},
         ${peRows[0].id}, ${codE}, ${qtdE},
         ${psRows[0].id}, ${codS}, ${qtdS},
         ${hoje()}, ${username || "sistema"}
@@ -406,10 +402,10 @@ router.post("/trocas/editar", async (req, res) => {
     const codS = String(codigoDestino).toUpperCase().trim();
 
     const [oldRows, storeVal, peRows, psRows] = await Promise.all([
-      sql`SELECT * FROM trocas WHERE id = ${id} LIMIT 1`,
+      sql`SELECT * FROM troca WHERE id = ${id} LIMIT 1`,
       validateStoreByName(loja),
-      sql`SELECT id FROM produtos WHERE codigo = ${codE} AND ativo = true LIMIT 1`,
-      sql`SELECT id FROM produtos WHERE codigo = ${codS} AND ativo = true LIMIT 1`
+      sql`SELECT id FROM produto WHERE codigo = ${codE} LIMIT 1`,
+      sql`SELECT id FROM produto WHERE codigo = ${codS} LIMIT 1`
     ]);
     if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Troca não encontrada" } });
     if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
@@ -433,7 +429,7 @@ router.post("/trocas/editar", async (req, res) => {
     ]);
 
     await sql`
-      UPDATE trocas SET
+      UPDATE troca SET
         id_loja = ${idLoja}, data = ${dateVal.date},
         id_produto_entrada = ${peRows[0].id}, codigo_entrada = ${codE}, quantidade_entrada = ${qtdE},
         id_produto_saida   = ${psRows[0].id}, codigo_saida   = ${codS}, quantidade_saida   = ${qtdS},
@@ -448,7 +444,7 @@ router.post("/trocas/editar", async (req, res) => {
 
 router.post("/trocas/deletar", async (req, res) => {
   try {
-    const rows = await sql`SELECT * FROM trocas WHERE id = ${req.body.id} LIMIT 1`;
+    const rows = await sql`SELECT * FROM troca WHERE id = ${req.body.id} LIMIT 1`;
     if (rows.length > 0) {
       const d = rows[0];
       await applyStockDeltas([
@@ -456,7 +452,7 @@ router.post("/trocas/deletar", async (req, res) => {
         { idLoja: d.id_loja, idProduto: d.id_produto_entrada, delta: -d.quantidade_entrada }
       ]);
     }
-    await sql`DELETE FROM trocas WHERE id = ${req.body.id}`;
+    await sql`DELETE FROM troca WHERE id = ${req.body.id}`;
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -467,8 +463,15 @@ router.post("/trocas/deletar", async (req, res) => {
 // helpers de CRUD para coleções com itens JSONB
 
 async function getOne(tabela, id, lojaMap) {
+  const tableMap = {
+    danificados: "danificado",
+    entradas: "entrada",
+    transferencias: "transferencia",
+    contagens: "contagem"
+  };
+  const singularTable = tableMap[tabela] || tabela;
   const col = tabela === "transferencias" ? "id_loja_origem" : "id_loja";
-  const rows = await sql(`SELECT *, data::text AS data_str FROM ${tabela} WHERE id = $1 LIMIT 1`, [id]);
+  const rows = await sql(`SELECT *, data::text AS data_str FROM ${singularTable} WHERE id = $1 LIMIT 1`, [id]);
   if (rows.length === 0) return null;
   const r = rows[0];
   const extra = tabela === "transferencias"
@@ -479,18 +482,32 @@ async function getOne(tabela, id, lojaMap) {
 }
 
 async function checkDup(tabela, campo, idLoja, data, excludeId = null) {
-  const extra = excludeId ? ` AND id != '${excludeId.replace(/'/g, "''")}'` : "";
-  const rows = await sql(`SELECT id FROM ${tabela} WHERE ${campo} = $1 AND data = $2::date${extra} LIMIT 1`, [idLoja, data]);
+  const tableMap = {
+    danificados: "danificado",
+    entradas: "entrada",
+    transferencias: "transferencia",
+    contagens: "contagem"
+  };
+  const singularTable = tableMap[tabela] || tabela;
+  const extra = excludeId ? ` AND id != ${Number(excludeId)}` : "";
+  const rows = await sql(`SELECT id FROM ${singularTable} WHERE ${campo} = $1 AND data = $2::date${extra} LIMIT 1`, [idLoja, data]);
   return rows.length > 0;
 }
 
 async function crudNova(tabela, idLoja, data, username, itens, extra = {}) {
-  const campos  = ["id", "id_loja", "data", "usuario", "itens"];
-  const valores = ["gen_random_uuid()::text", `'${idLoja}'`, `'${data}'::date`, `'${(username||"sistema").replace(/'/g,"''")}'`, `$1::jsonb`];
+  const tableMap = {
+    danificados: "danificado",
+    entradas: "entrada",
+    transferencias: "transferencia",
+    contagens: "contagem"
+  };
+  const singularTable = tableMap[tabela] || tabela;
+  const campos  = ["id_loja", "data", "usuario", "itens"];
+  const valores = [`'${idLoja}'`, `'${data}'::date`, `'${(username||"sistema").replace(/'/g,"''")}'`, `$1::jsonb`];
   Object.keys(extra).forEach((k, i) => { campos.push(k); valores.push(`$${i+2}`); });
   const params = [JSON.stringify(itens), ...Object.values(extra)];
   const rows = await sql(
-    `INSERT INTO ${tabela} (${campos.join(",")}) VALUES (${valores.join(",")}) ON CONFLICT (id_loja, data) DO NOTHING RETURNING id`,
+    `INSERT INTO ${singularTable} (${campos.join(",")}) VALUES (${valores.join(",")}) ON CONFLICT (id_loja, data) DO NOTHING RETURNING id`,
     params
   );
   return rows[0]?.id || null;
@@ -525,7 +542,7 @@ router.post("/danificados/editar", async (req, res) => {
     const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const [oldRows, storeVal, itemVal] = await Promise.all([
-      sql(`SELECT * FROM danificados WHERE id = $1 LIMIT 1`, [id]),
+      sql(`SELECT * FROM danificado WHERE id = $1 LIMIT 1`, [id]),
       validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Registro não encontrado" } });
@@ -541,17 +558,17 @@ router.post("/danificados/editar", async (req, res) => {
         ...itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: -i.quantidade }))
       ])
     ]);
-    await sql(`UPDATE danificados SET id_loja=$1,data=$2::date,usuario=$3,itens=$4::jsonb WHERE id=$5`,
+    await sql(`UPDATE danificado SET id_loja=$1,data=$2::date,usuario=$3,itens=$4::jsonb WHERE id=$5`,
       [idLoja, dateVal.date, username||"sistema", JSON.stringify(itens), id]);
     res.json({ success: true });
   } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 router.post("/danificados/deletar", async (req, res) => {
   try {
-    const rows = await sql(`SELECT * FROM danificados WHERE id = $1 LIMIT 1`, [req.body.id]);
+    const rows = await sql(`SELECT * FROM danificado WHERE id = $1 LIMIT 1`, [req.body.id]);
     if (rows.length > 0 && rows[0].itens)
       await applyStockDeltas(rows[0].itens.map(i => ({ idLoja: rows[0].id_loja, idProduto: i.idProduto, delta: i.quantidade })));
-    await sql`DELETE FROM danificados WHERE id = ${req.body.id}`;
+    await sql`DELETE FROM danificado WHERE id = ${req.body.id}`;
     res.json({ success: true });
   } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
@@ -585,7 +602,7 @@ router.post("/entradas/editar", async (req, res) => {
     const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const [oldRows, storeVal, itemVal] = await Promise.all([
-      sql(`SELECT * FROM entradas WHERE id = $1 LIMIT 1`, [id]),
+      sql(`SELECT * FROM entrada WHERE id = $1 LIMIT 1`, [id]),
       validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Entrada não encontrada" } });
@@ -601,17 +618,17 @@ router.post("/entradas/editar", async (req, res) => {
         ...itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: i.quantidade }))
       ])
     ]);
-    await sql(`UPDATE entradas SET id_loja=$1,data=$2::date,usuario=$3,itens=$4::jsonb WHERE id=$5`,
+    await sql(`UPDATE entrada SET id_loja=$1,data=$2::date,usuario=$3,itens=$4::jsonb WHERE id=$5`,
       [idLoja, dateVal.date, username||"sistema", JSON.stringify(itens), id]);
     res.json({ success: true });
   } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 router.post("/entradas/deletar", async (req, res) => {
   try {
-    const rows = await sql(`SELECT * FROM entradas WHERE id = $1 LIMIT 1`, [req.body.id]);
+    const rows = await sql(`SELECT * FROM entrada WHERE id = $1 LIMIT 1`, [req.body.id]);
     if (rows.length > 0 && rows[0].itens)
       await applyStockDeltas(rows[0].itens.map(i => ({ idLoja: rows[0].id_loja, idProduto: i.idProduto, delta: -i.quantidade })));
-    await sql`DELETE FROM entradas WHERE id = ${req.body.id}`;
+    await sql`DELETE FROM entrada WHERE id = ${req.body.id}`;
     res.json({ success: true });
   } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
@@ -638,13 +655,13 @@ router.post("/transferencias/nova", async (req, res) => {
     if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
     const idLojaOrigem = storeOrigVal.id; const idLojaDestino = storeDestVal.id; const itens = itemVal.items;
     const dup = await sql(
-      `SELECT id FROM transferencias WHERE id_loja_origem=$1 AND id_loja_destino=$2 AND data=$3::date LIMIT 1`,
+      `SELECT id FROM transferencia WHERE id_loja_origem=$1 AND id_loja_destino=$2 AND data=$3::date LIMIT 1`,
       [idLojaOrigem, idLojaDestino, dateVal.date]
     );
     if (dup.length > 0) return res.json({ success: false, errors: { reason: "Já existe uma Transferência para esta loja com esta data!" } });
     const rows = await sql(
-      `INSERT INTO transferencias (id,id_loja_origem,id_loja_destino,data,usuario,data_atualizacao,itens)
-       VALUES (gen_random_uuid()::text,$1,$2,$3::date,$4,$5,$6::jsonb) RETURNING id`,
+      `INSERT INTO transferencia (id_loja_origem,id_loja_destino,data,usuario,data_atualizacao,itens)
+       VALUES ($1,$2,$3::date,$4,$5,$6::jsonb) RETURNING id`,
       [idLojaOrigem, idLojaDestino, dateVal.date, username||"sistema", hoje(), JSON.stringify(itens)]
     );
     await applyStockDeltas(itens.flatMap(i => ([
@@ -660,7 +677,7 @@ router.post("/transferencias/editar", async (req, res) => {
     const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const [oldRows, storeOrigVal, storeDestVal, itemVal] = await Promise.all([
-      sql(`SELECT * FROM transferencias WHERE id=$1 LIMIT 1`, [id]),
+      sql(`SELECT * FROM transferencia WHERE id=$1 LIMIT 1`, [id]),
       validateStoreByName(lojaOrigem), validateStoreByName(lojaDestino),
       validateProductsAndQuantities(codigo, quantidade)
     ]);
@@ -670,7 +687,7 @@ router.post("/transferencias/editar", async (req, res) => {
     if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
     const old = oldRows[0]; const idLojaOrigem = storeOrigVal.id; const idLojaDestino = storeDestVal.id; const itens = itemVal.items;
     const dup = await sql(
-      `SELECT id FROM transferencias WHERE id_loja_origem=$1 AND id_loja_destino=$2 AND data=$3::date AND id!=$4 LIMIT 1`,
+      `SELECT id FROM transferencia WHERE id_loja_origem=$1 AND id_loja_destino=$2 AND data=$3::date AND id!=$4 LIMIT 1`,
       [idLojaOrigem, idLojaDestino, dateVal.date, id]
     );
     if (dup.length > 0) return res.json({ success: false, errors: { reason: "Já existe uma Transferência para esta loja com esta data!" } });
@@ -688,7 +705,7 @@ router.post("/transferencias/editar", async (req, res) => {
       ])
     ]);
     await sql(
-      `UPDATE transferencias SET id_loja_origem=$1,id_loja_destino=$2,data=$3::date,usuario=$4,data_atualizacao=$5,itens=$6::jsonb WHERE id=$7`,
+      `UPDATE transferencia SET id_loja_origem=$1,id_loja_destino=$2,data=$3::date,usuario=$4,data_atualizacao=$5,itens=$6::jsonb WHERE id=$7`,
       [idLojaOrigem, idLojaDestino, dateVal.date, username||"sistema", hoje(), JSON.stringify(itens), id]
     );
     res.json({ success: true });
@@ -696,7 +713,7 @@ router.post("/transferencias/editar", async (req, res) => {
 });
 router.post("/transferencias/deletar", async (req, res) => {
   try {
-    const rows = await sql(`SELECT * FROM transferencias WHERE id=$1 LIMIT 1`, [req.body.id]);
+    const rows = await sql(`SELECT * FROM transferencia WHERE id=$1 LIMIT 1`, [req.body.id]);
     if (rows.length > 0 && rows[0].itens) {
       const d = rows[0];
       await applyStockDeltas(d.itens.flatMap(i => ([
@@ -704,7 +721,7 @@ router.post("/transferencias/deletar", async (req, res) => {
         { idLoja: d.id_loja_destino, idProduto: i.idProduto, delta: -i.quantidade }
       ])));
     }
-    await sql`DELETE FROM transferencias WHERE id = ${req.body.id}`;
+    await sql`DELETE FROM transferencia WHERE id = ${req.body.id}`;
     res.json({ success: true });
   } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
@@ -738,7 +755,7 @@ router.post("/contagens/editar", async (req, res) => {
     const dateVal = validateAndFormatDate(data);
     if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
     const [oldRows, storeVal, itemVal] = await Promise.all([
-      sql(`SELECT * FROM contagens WHERE id=$1 LIMIT 1`, [id]),
+      sql`SELECT * FROM contagem WHERE id=$1 LIMIT 1`,
       validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)
     ]);
     if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Contagem não encontrada" } });
@@ -751,68 +768,23 @@ router.post("/contagens/editar", async (req, res) => {
       salvarHistorico("contagens", id, old, username),
       applyStockAbsoluteValues(itens.map(i => ({ idLoja, idProduto: i.idProduto, quantidade: i.quantidade })))
     ]);
-    await sql(`UPDATE contagens SET id_loja=$1,data=$2::date,usuario=$3,itens=$4::jsonb WHERE id=$5`,
+    await sql(`UPDATE contagem SET id_loja=$1,data=$2::date,usuario=$3,itens=$4::jsonb WHERE id=$5`,
       [idLoja, dateVal.date, username||"sistema", JSON.stringify(itens), id]);
     res.json({ success: true });
   } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 router.post("/contagens/deletar", async (req, res) => {
   try {
-    await sql`DELETE FROM contagens WHERE id = ${req.body.id}`;
+    await sql`DELETE FROM contagem WHERE id = ${req.body.id}`;
     res.json({ success: true });
   } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 // PREVISÕES
-router.get("/previsoes",     (req, res) => handleCollectionList("previsoes", req, res));
-router.get("/previsoes/:id", async (req, res) => {
-  try {
-    const rows = await sql(`SELECT *, data::text AS data_str FROM previsoes WHERE id=$1 LIMIT 1`, [req.params.id]);
-    if (rows.length === 0) return res.status(404).send("Não encontrado");
-    const r = rows[0];
-    res.json({ id: r.id, data: r.data_str, usuario: r.usuario || "", itens: r.itens || [] });
-  } catch (e) { res.status(500).send(e.toString()); }
-});
-router.post("/previsoes/nova", async (req, res) => {
-  try {
-    const { data, codigo, quantidade, username } = req.body;
-    const dateVal = validateAndFormatDate(data);
-    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
-    const itemVal = await validateProductsAndQuantities(codigo, quantidade);
-    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
-    const rows = await sql(
-      `INSERT INTO previsoes (id,id_loja,data,usuario,itens)
-       VALUES (gen_random_uuid()::text,NULL,$1::date,$2,$3::jsonb) ON CONFLICT (data) DO NOTHING RETURNING id`,
-      [dateVal.date, username||"sistema", JSON.stringify(itemVal.items)]
-    );
-    if (!rows[0]) return res.json({ success: false, errors: { reason: "Já existe uma Previsão com esta data!" } });
-    res.json({ success: true, id: rows[0].id });
-  } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
-});
-router.post("/previsoes/editar", async (req, res) => {
-  try {
-    const { id, data, codigo, quantidade, username } = req.body;
-    const dateVal = validateAndFormatDate(data);
-    if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
-    const [oldRows, itemVal] = await Promise.all([
-      sql(`SELECT * FROM previsoes WHERE id=$1 LIMIT 1`, [id]),
-      validateProductsAndQuantities(codigo, quantidade)
-    ]);
-    if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Previsão não encontrada" } });
-    if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
-    const dup = await sql(`SELECT id FROM previsoes WHERE data=$1::date AND id!=$2 LIMIT 1`, [dateVal.date, id]);
-    if (dup.length > 0) return res.json({ success: false, errors: { reason: "Já existe uma Previsão com esta data!" } });
-    await salvarHistorico("previsoes", id, oldRows[0], username);
-    await sql(`UPDATE previsoes SET data=$1::date,usuario=$2,itens=$3::jsonb WHERE id=$4`,
-      [dateVal.date, username||"sistema", JSON.stringify(itemVal.items), id]);
-    res.json({ success: true });
-  } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
-});
-router.post("/previsoes/deletar", async (req, res) => {
-  try {
-    await sql`DELETE FROM previsoes WHERE id = ${req.body.id}`;
-    res.json({ success: true });
-  } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
-});
+router.get("/previsoes",     (req, res) => res.json({ total: 0, results: [] }));
+router.get("/previsoes/:id", (req, res) => res.status(404).send("Não encontrado"));
+router.post("/previsoes/nova", (req, res) => res.json({ success: false, errors: { reason: "Previsões desativadas." } }));
+router.post("/previsoes/editar", (req, res) => res.json({ success: false, errors: { reason: "Previsões desativadas." } }));
+router.post("/previsoes/deletar", (req, res) => res.json({ success: true }));
 
 module.exports = router;

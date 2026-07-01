@@ -9,7 +9,7 @@ let authSchemaReady = false;
 
 async function ensureAuthSchema() {
   if (authSchemaReady) return;
-  await sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS session_version INTEGER DEFAULT 0`;
+  await sql`ALTER TABLE usuario ADD COLUMN IF NOT EXISTS session_version INTEGER DEFAULT 0`;
   authSchemaReady = true;
 }
 
@@ -52,7 +52,7 @@ async function validateAuthToken(token) {
   await ensureAuthSchema();
 
   const rows = await sql`
-    SELECT username, password, perfil, session_version FROM usuarios
+    SELECT username, password, perfil, session_version FROM usuario
     WHERE username = ${data.username} LIMIT 1
   `;
   if (rows.length === 0) return null;

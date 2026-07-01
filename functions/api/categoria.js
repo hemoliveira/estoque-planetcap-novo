@@ -22,7 +22,7 @@ router.get("/", async (req, res) => {
     const { id, q } = req.query;
 
     if (id) {
-      const rows = await sql`SELECT id, nome FROM categorias WHERE id = ${id} LIMIT 1`;
+      const rows = await sql`SELECT id, nome FROM categoria WHERE id = ${id} LIMIT 1`;
       return res.json({ total: rows.length, results: rows.map(mapCategoria) });
     }
 
@@ -30,13 +30,13 @@ router.get("/", async (req, res) => {
     const rows = filtro
       ? await sql`
           SELECT id, nome
-          FROM categorias
+          FROM categoria
           WHERE nome ILIKE ${"%" + filtro + "%"}
           ORDER BY nome
         `
       : await sql`
           SELECT id, nome
-          FROM categorias
+          FROM categoria
           ORDER BY nome
         `;
 
@@ -51,8 +51,8 @@ router.post("/nova", async (req, res) => {
   if (!nome) return res.json({ success: false, errors: { reason: "Nome é obrigatório" } });
   try {
     const rows = await sql`
-      INSERT INTO categorias (id, nome)
-      VALUES (gen_random_uuid()::text, ${nome})
+      INSERT INTO categoria (nome)
+      VALUES (${nome})
       ON CONFLICT (nome) DO NOTHING
       RETURNING id
     `;
@@ -72,7 +72,7 @@ router.post("/editar", async (req, res) => {
   if (!id || !nome) return res.json({ success: false, errors: { reason: "ID e Nome são obrigatórios" } });
   try {
     const rows = await sql`
-      UPDATE categorias SET nome = ${nome}
+      UPDATE categoria SET nome = ${nome}
       WHERE id = ${id}
       RETURNING id
     `;
@@ -93,7 +93,7 @@ router.post("/deletar", async (req, res) => {
   const { id } = req.body;
   if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
   try {
-    await sql`DELETE FROM categorias WHERE id = ${id}`;
+    await sql`DELETE FROM categoria WHERE id = ${id}`;
     invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {

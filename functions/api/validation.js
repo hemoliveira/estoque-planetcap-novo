@@ -79,8 +79,8 @@ async function validateProductsAndQuantities(codes, quantities) {
   try {
     const uniqueCods = [...new Set(cleanCods)];
     const rows = await sql`
-      SELECT id, codigo, descricao FROM produtos
-      WHERE codigo = ANY(${uniqueCods}) AND ativo = true
+      SELECT id, codigo, descricao FROM produto
+      WHERE codigo = ANY(${uniqueCods})
     `;
 
     const prodMap = {};

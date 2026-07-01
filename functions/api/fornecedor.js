@@ -28,7 +28,7 @@ router.get("/", async (req, res) => {
     const { id, q } = req.query;
 
     if (id) {
-      const rows = await sql`SELECT id, nome, ordem FROM fornecedores WHERE id = ${id} LIMIT 1`;
+      const rows = await sql`SELECT id, nome, ordem FROM fornecedor WHERE id = ${id} LIMIT 1`;
       return res.json({ total: rows.length, results: rows.map(mapFornecedor) });
     }
 
@@ -36,13 +36,13 @@ router.get("/", async (req, res) => {
     const rows = filtro
       ? await sql`
           SELECT id, nome, ordem
-          FROM fornecedores
+          FROM fornecedor
           WHERE nome ILIKE ${"%" + filtro + "%"}
           ORDER BY ordem, nome
         `
       : await sql`
           SELECT id, nome, ordem
-          FROM fornecedores
+          FROM fornecedor
           ORDER BY ordem, nome
         `;
 
@@ -59,8 +59,8 @@ router.post("/novo", async (req, res) => {
   try {
     const ordemInt = parseOrdem(ordemRaw);
     const rows = await sql`
-      INSERT INTO fornecedores (id, nome, ordem)
-      VALUES (gen_random_uuid()::text, ${nome}, ${ordemInt})
+      INSERT INTO fornecedor (nome, ordem)
+      VALUES (${nome}, ${ordemInt})
       ON CONFLICT (nome) DO NOTHING
       RETURNING id
     `;
@@ -82,7 +82,7 @@ router.post("/editar", async (req, res) => {
   try {
     const ordemInt = parseOrdem(ordemRaw);
     const rows = await sql`
-      UPDATE fornecedores SET nome = ${nome}, ordem = ${ordemInt}
+      UPDATE fornecedor SET nome = ${nome}, ordem = ${ordemInt}
       WHERE id = ${id}
       RETURNING id
     `;
@@ -103,7 +103,7 @@ router.post("/deletar", async (req, res) => {
   const { id } = req.body;
   if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
   try {
-    await sql`DELETE FROM fornecedores WHERE id = ${id}`;
+    await sql`DELETE FROM fornecedor WHERE id = ${id}`;
     invalidateMapeamentosRelatorios();
     res.json({ success: true });
   } catch (error) {

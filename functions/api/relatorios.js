@@ -16,7 +16,7 @@ const {
 
 async function resolveUserLojas(username, lojasList) {
   if (!username) return { lojasPermitidas: lojasList, isRestricted: false };
-  const rows = await sql`SELECT perfil, lojas FROM usuarios WHERE username = ${username} LIMIT 1`;
+  const rows = await sql`SELECT perfil, lojas FROM usuario WHERE username = ${username} LIMIT 1`;
   if (rows.length === 0) return { lojasPermitidas: [], isRestricted: true };
   const { perfil, lojas } = rows[0];
   if (perfil === "ADMINISTRADOR") return { lojasPermitidas: lojasList, isRestricted: false };
@@ -64,8 +64,15 @@ const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
       params.push(lojasPermitidas.map(l => l.id)); extra = `AND id_loja = ANY($${params.length})`;
     }
 
+    const tableMap = {
+      movimentacoes: "movimento",
+      entradas: "entrada",
+      danificados: "danificado",
+      contagens: "contagem"
+    };
+    const singularTable = tableMap[tabelaSql] || tabelaSql;
     const rows = await sql(
-      `SELECT id_loja, itens FROM ${tabelaSql} WHERE data >= $1::date AND data <= $2::date ${extra}`,
+      `SELECT id_loja, itens FROM ${singularTable} WHERE data >= $1::date AND data <= $2::date ${extra}`,
       params
     );
 
@@ -147,10 +154,9 @@ router.post("/estoque-geral", async (req, res) => {
     let pp = 1;
     if (catId)  { pCond.push(`id_categoria = $${pp++}`);  pParams.push(catId); }
     if (fornId) { pCond.push(`id_fornecedor = $${pp++}`); pParams.push(fornId); }
-    pCond.push(`ativo = $${pp++}`); pParams.push(ativo ? ativo === "Sim" : true);
     const prodRows = await sql(
       `SELECT id, codigo, descricao, valor_custo, valor_venda, id_categoria, id_fornecedor
-       FROM produtos WHERE ${pCond.join(" AND ")}`,
+       FROM produto WHERE ${pCond.length ? pCond.join(" AND ") : "1=1"}`,
       pParams
     );
 
@@ -185,7 +191,7 @@ router.post("/estoque-geral", async (req, res) => {
       let mExtra = "";
       if (lojaIdVal) { mParams.push(lojaIdVal); mExtra = `AND id_loja = $${mParams.length}`; }
       else if (isRestricted) { mParams.push(lojasPermitidas.map(l => l.id)); mExtra = `AND id_loja = ANY($${mParams.length})`; }
-      promises.push(sql(`SELECT id_loja, itens FROM movimentacoes WHERE data >= $1::date AND data <= $2::date ${mExtra}`, mParams));
+      promises.push(sql(`SELECT id_loja, itens FROM movimento WHERE data >= $1::date AND data <= $2::date ${mExtra}`, mParams));
     }
 
     const [estoqueDocs, movsRows] = await Promise.all(promises);
@@ -265,7 +271,7 @@ router.post("/transferencias", async (req, res) => {
     const extra = conds.length ? "AND " + conds.join(" AND ") : "";
     const rows  = await sql(
       `SELECT id_loja_origem, id_loja_destino, data::text AS data, itens
-       FROM transferencias WHERE data >= $1::date AND data <= $2::date ${extra}
+       FROM transferencia WHERE data >= $1::date AND data <= $2::date ${extra}
        ORDER BY data ASC`,
       params
     );
@@ -360,7 +366,7 @@ router.post("/resumo-mensal-loja", async (req, res) => {
       SELECT data::text AS data,
              movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
              qtde_bones_bordados, qtde_bones_lisos, deposito_dinheiro, deposito_cheque, observacoes
-      FROM movimentacoes
+      FROM movimento
       WHERE id_loja = ${idLoja} AND data >= ${dataIStr}::date AND data <= ${dataFStr}::date
       ORDER BY data
     `;
@@ -430,7 +436,7 @@ router.post("/cartoes-loja", async (req, res) => {
     const rows = await sql`
       SELECT data::text AS data,
              visa_credito, visa_debito, master_credito, master_debito, amex_credito, hipercard_credito
-      FROM movimentacoes
+      FROM movimento
       WHERE id_loja = ${idLoja} AND data >= ${dataIStr}::date AND data <= ${dataFStr}::date
       ORDER BY data
     `;

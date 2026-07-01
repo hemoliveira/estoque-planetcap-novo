@@ -12,13 +12,13 @@ let accessLogIndexReady = false;
 
 async function ensureAuthSchema() {
   if (authSchemaReady) return;
-  await sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS session_version INTEGER DEFAULT 0`;
+  await sql`ALTER TABLE usuario ADD COLUMN IF NOT EXISTS session_version INTEGER DEFAULT 0`;
   authSchemaReady = true;
 }
 
 async function ensureAccessLogIndex() {
   if (accessLogIndexReady) return;
-  await sql`CREATE INDEX IF NOT EXISTS idx_usuario_acessos_data_desc ON usuario_acessos (data DESC) INCLUDE (id, username, ip)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_usuario_acesso_data_desc ON usuario_acesso (data_hora DESC) INCLUDE (id, username, ip)`;
   accessLogIndexReady = true;
 }
 function base64UrlEncode(value) {
@@ -62,7 +62,7 @@ async function validateAuthToken(token) {
   await ensureAuthSchema();
 
   const rows = await sql`
-    SELECT username, password, perfil, session_version FROM usuarios
+    SELECT username, password, perfil, session_version FROM usuario
     WHERE username = ${data.username} LIMIT 1
   `;
   if (rows.length === 0) return null;
@@ -170,7 +170,7 @@ router.post("/login", async (req, res) => {
     await ensureAuthSchema();
 
     const rows = await sql`
-      SELECT id, username, password, perfil, session_version FROM usuarios
+      SELECT id, username, password, perfil, session_version FROM usuario
       WHERE username = ${username} LIMIT 1
     `;
     if (rows.length === 0) {
@@ -187,7 +187,7 @@ router.post("/login", async (req, res) => {
       senhaValida = password === storedPassword;
       if (senhaValida) {
         const hash = await bcrypt.hash(storedPassword, SALT_ROUNDS);
-        await sql`UPDATE usuarios SET password = ${hash} WHERE id = ${user.id}`;
+        await sql`UPDATE usuario SET password = ${hash} WHERE id = ${user.id}`;
         user.password = hash;
       }
     }
@@ -199,7 +199,7 @@ router.post("/login", async (req, res) => {
     try {
       const ip = getClientIp(req);
       await sql`
-        INSERT INTO usuario_acessos (username, data, ip)
+        INSERT INTO usuario_acesso (username, data_hora, ip)
         VALUES (${user.username}, NOW() AT TIME ZONE 'America/Sao_Paulo', ${ip})
       `;
     } catch (e) {
@@ -223,7 +223,7 @@ router.post("/logout", async (req, res) => {
     }
 
     await sql`
-      UPDATE usuarios
+      UPDATE usuario
       SET session_version = COALESCE(session_version, 0) + 1
       WHERE username = ${username}
     `;
@@ -251,7 +251,7 @@ router.post("/session/validate", async (req, res) => {
 router.get("/usuarios", async (req, res) => {
   try {
     const rows = await sql`
-      SELECT id, username, perfil, lojas FROM usuarios ORDER BY username
+      SELECT id, username, perfil, lojas FROM usuario ORDER BY username
     `;
     res.json({
       total: rows.length,
@@ -270,8 +270,8 @@ router.post("/usuarios/novo", async (req, res) => {
     const arrayLojas = splitLojas(lojas);
 
     const rows = await sql`
-      INSERT INTO usuarios (id, username, password, perfil, lojas)
-      VALUES (gen_random_uuid()::text, ${username}, ${hash}, ${perfil || null}, ${arrayLojas})
+      INSERT INTO usuario (username, password, perfil, lojas)
+      VALUES (${username}, ${hash}, ${perfil || null}, ${arrayLojas})
       ON CONFLICT (username) DO NOTHING
       RETURNING id
     `;
@@ -293,7 +293,7 @@ router.post("/usuarios/editar", async (req, res) => {
     if (password && password.trim() !== "") {
       const hash = isBcryptHash(password) ? password : await bcrypt.hash(password, SALT_ROUNDS);
       const rows = await sql`
-        UPDATE usuarios
+        UPDATE usuario
         SET username = ${username}, password = ${hash}, perfil = ${perfil || null}, lojas = ${arrayLojas}
         WHERE id = ${id}
         RETURNING id
@@ -301,7 +301,7 @@ router.post("/usuarios/editar", async (req, res) => {
       if (rows.length === 0) return res.json({ success: false, errors: { reason: "Usuário não encontrado!" } });
     } else {
       const rows = await sql`
-        UPDATE usuarios
+        UPDATE usuario
         SET username = ${username}, perfil = ${perfil || null}, lojas = ${arrayLojas}
         WHERE id = ${id}
         RETURNING id
@@ -322,7 +322,7 @@ router.post("/usuarios/deletar", async (req, res) => {
   const { id } = req.body;
   if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
   try {
-    await sql`DELETE FROM usuarios WHERE id = ${id}`;
+    await sql`DELETE FROM usuario WHERE id = ${id}`;
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -336,7 +336,7 @@ router.get("/usuario/lojas", async (req, res) => {
   if (!username) return res.json({ total: 0, results: [] });
   try {
     const [rows, { lojasList }] = await Promise.all([
-      sql`SELECT perfil, lojas FROM usuarios WHERE username = ${username} LIMIT 1`,
+      sql`SELECT perfil, lojas FROM usuario WHERE username = ${username} LIMIT 1`,
       getMapeamentosRelatorios()
     ]);
     if (rows.length === 0) return res.json({ total: 0, results: [] });
@@ -363,7 +363,7 @@ router.post("/usuarios/alterar-senha", async (req, res) => {
     return res.json({ success: false, errors: { reason: "Todos os campos são obrigatórios." } });
   }
   try {
-    const rows = await sql`SELECT id, password FROM usuarios WHERE username = ${username} LIMIT 1`;
+    const rows = await sql`SELECT id, password FROM usuario WHERE username = ${username} LIMIT 1`;
     if (rows.length === 0) {
       return res.json({ success: false, errors: { reason: "Usuário não encontrado." } });
     }
@@ -379,7 +379,7 @@ router.post("/usuarios/alterar-senha", async (req, res) => {
     }
 
     const hash = await bcrypt.hash(newPassword, SALT_ROUNDS);
-    await sql`UPDATE usuarios SET password = ${hash} WHERE id = ${id}`;
+    await sql`UPDATE usuario SET password = ${hash} WHERE id = ${id}`;
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, errors: { reason: error.toString() } });
@@ -395,11 +395,11 @@ router.get("/usuarios/acessos", async (req, res) => {
     await ensureAccessLogIndex();
 
     const rows = await sql`
-      SELECT id, username, data
-      FROM usuario_acessos
-      WHERE data >= ${dataIStr + " 00:00:00"}::timestamp
-        AND data <= ${dataFStr + " 23:59:59"}::timestamp
-      ORDER BY data DESC
+      SELECT id, username, data_hora AS data
+      FROM usuario_acesso
+      WHERE data_hora >= ${dataIStr + " 00:00:00"}::timestamp
+        AND data_hora <= ${dataFStr + " 23:59:59"}::timestamp
+      ORDER BY data_hora DESC
       LIMIT 300
     `;
 
