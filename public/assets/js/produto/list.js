@@ -33,23 +33,8 @@ document.addEventListener('DOMContentLoaded', function() {
         carregarProdutos();
     });
 
-    [filtroCodigoInput, filtroDescricaoInput].forEach(input => {
-        input.addEventListener('input', function() {
-            clearTimeout(filterTimer);
-            filterTimer = setTimeout(carregarProdutos, 180);
-        });
-    });
-
-    [filtroCategoriaSelect, filtroFornecedorSelect].forEach(select => {
-        select.addEventListener('change', carregarProdutos);
-    });
-
     btnLimpar.addEventListener('click', function() {
-        filtroCodigoInput.value = '';
-        filtroDescricaoInput.value = '';
-        filtroCategoriaSelect.value = '';
-        filtroFornecedorSelect.value = '';
-        carregarProdutos();
+        document.location.href = '/index.html';
     });
 
     btnAdicionar.addEventListener('click', function() {

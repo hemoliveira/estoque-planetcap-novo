@@ -1,10 +1,10 @@
-﻿(function() {
+(function() {
     let activeReportController = null;
     // Initial setup when DOM is ready
     function init() {
         // Set default dates
-        document.getElementById('filtro-di').value = formatDateForApi(defaultStartDate30());
-        document.getElementById('filtro-df').value = formatDateForApi(defaultEndDate30());
+        document.getElementById('filtro-di').value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
+        document.getElementById('filtro-df').value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
         // Load comboboxes
         const username = getCookie('usuario') || window.usuario;
@@ -45,7 +45,7 @@
         const loja = document.getElementById('filtro-loja').value;
         const fornecedorId = document.getElementById('filtro-fornecedor').value;
         const categoriaId = document.getElementById('filtro-categoria').value;
-        const codigo = document.getElementById('filtro-codigo').value;
+        const codigo = null;
         const username = getCookie('usuario') || window.usuario;
 
         if (!di || !df) {

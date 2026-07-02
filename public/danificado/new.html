@@ -15,17 +15,20 @@
             border-top: 1px solid var(--card-border);
             padding-top: 20px;
         }
+
         .produtos-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 16px;
         }
+
         .produtos-titulo {
             font-size: 15px;
             font-weight: 600;
             color: var(--text-main);
         }
+
         .produto-row {
             display: grid;
             grid-template-columns: 1.5fr 1fr auto;
@@ -37,6 +40,7 @@
             border: 1px solid var(--card-border);
             border-radius: 8px;
         }
+
         .btn-remover-prod {
             background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
             color: white;
@@ -51,6 +55,7 @@
             justify-content: center;
             transition: all 0.2s ease;
         }
+
         .btn-remover-prod:hover {
             transform: translateY(-1px);
             box-shadow: 0 4px 12px rgba(220, 38, 38, 0.2);
@@ -60,19 +65,11 @@
 
 <body>
     <div class="dashboard-container" style="max-width: 700px; padding: 40px 20px;">
-        <!-- Voltar ao Painel -->
-        <div style="margin-bottom: 24px;">
-            <a href="list.html" class="menu-link" style="width: fit-content; padding: 8px 16px;">
-                <span class="menu-link-icon">←</span>
-                <span>Voltar à Lista</span>
-            </a>
-        </div>
-
         <div class="dashboard-card">
             <div class="card-header">
                 <div class="card-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 5v14M5 12h14"/>
+                        <path d="M12 5v14M5 12h14" />
                     </svg>
                 </div>
                 <h1 class="card-title">Cadastro de Produtos Danificados</h1>

@@ -1,4 +1,4 @@
-﻿document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function() {
     const tbody = document.getElementById('usuarios-tbody');
     const filtroForm = document.getElementById('filtro-form');
     const filtroNomeInput = document.getElementById('filtro-nome');
@@ -17,14 +17,8 @@
         carregarUsuarios();
     });
 
-    filtroNomeInput.addEventListener('input', function() {
-        clearTimeout(filterTimer);
-        filterTimer = setTimeout(carregarUsuarios, 180);
-    });
-
     btnLimpar.addEventListener('click', function() {
-        filtroNomeInput.value = '';
-        carregarUsuarios();
+        document.location.href = '/index.html';
     });
 
     btnAdicionar.addEventListener('click', function() {

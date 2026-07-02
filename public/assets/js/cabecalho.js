@@ -1,4 +1,4 @@
-﻿function getCookie(name) {
+function getCookie(name) {
     const prefix = `${name}=`;
     const cookie = document.cookie.split('; ').find(item => item.startsWith(prefix));
     if (!cookie) return null;
@@ -229,8 +229,18 @@ function defaultStartDate30() {
     return defaultDateRange30().dataInicial;
 }
 
+function defaultStartDateFirstDayOfPreviousMonth() {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth() - 1, 1);
+}
+
 function defaultEndDate30() {
     return defaultDateRange30().dataFinal;
+}
+
+function defaultEndDateLastDayOfMonth() {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth() + 1, 0);
 }
 
 function defaultStartDate365() {

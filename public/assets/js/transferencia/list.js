@@ -13,8 +13,8 @@ document.addEventListener('DOMContentLoaded', function() {
     let selectedRow = null;
     let activeController = null;
 
-    filtroDiInput.value = formatDateForApi(defaultStartDate30());
-    filtroDfInput.value = formatDateForApi(defaultEndDate30());
+    filtroDiInput.value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
+    filtroDfInput.value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
     const username = getCookie('usuario') || window.usuario;
     fetch('/api/usuario/lojas?username=' + encodeURIComponent(username))
@@ -32,10 +32,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     btnLimpar.addEventListener('click', function() {
-        filtroDiInput.value = formatDateForApi(defaultStartDate30());
-        filtroDfInput.value = formatDateForApi(defaultEndDate30());
-        filtroLojaSelect.value = '';
-        carregarTransferencias();
+        document.location.href = '/index.html';
     });
 
     btnAdicionar.addEventListener('click', function() {

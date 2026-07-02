@@ -7,5 +7,9 @@
     "bcrypt": "^5.1.1",
     "dotenv": "^16.4.5",
     "firebase-admin": "^13.10.0"
+  },
+  "overrides": {
+    "tar": "^7.5.19",
+    "uuid": "^11.1.1"
   }
 }

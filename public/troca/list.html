@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
@@ -13,14 +13,6 @@
 
 <body>
     <div class="dashboard-container">
-        <!-- Voltar ao Painel -->
-        <div style="margin-bottom: 24px;">
-            <a href="/index.html" class="menu-link" style="width: fit-content; padding: 8px 16px;">
-                <span class="menu-link-icon">←</span>
-                <span>Voltar ao Painel</span>
-            </a>
-        </div>
-
         <!-- Filtros -->
         <div class="dashboard-card" style="margin-bottom: 24px;">
             <div class="card-header">
@@ -44,12 +36,11 @@
                     <div class="form-group" style="flex: 1.5; min-width: 200px; margin-bottom: 0;">
                         <label for="filtro-loja" class="form-label">Loja</label>
                         <select id="filtro-loja" name="LOJA" class="form-control">
-                            <option value="">Selecione uma loja...</option>
                         </select>
                     </div>
-                    <div style="display: flex; gap: 10px; margin-bottom: 0; height: 40px;">
-                        <button type="submit" class="btn-submit" style="margin-top: 0; height: 40px; padding: 0 24px; width: auto; white-space: nowrap;">Buscar</button>
-                        <button type="button" id="btn-limpar" class="menu-link" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main);">Limpar</button>
+                    <div style="display: flex; gap: 10px; margin-bottom: 0;">
+                        <button type="submit" class="btn-submit">Buscar</button>
+                        <button type="button" id="btn-limpar" class="menu-link">Cancelar</button>
                     </div>
                 </form>
             </div>

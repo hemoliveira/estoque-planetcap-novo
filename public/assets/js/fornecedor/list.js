@@ -17,14 +17,8 @@ document.addEventListener('DOMContentLoaded', function() {
         carregarFornecedores();
     });
 
-    filtroNomeInput.addEventListener('input', function() {
-        clearTimeout(filterTimer);
-        filterTimer = setTimeout(carregarFornecedores, 180);
-    });
-
     btnLimpar.addEventListener('click', function() {
-        filtroNomeInput.value = '';
-        carregarFornecedores();
+        document.location.href = '/index.html';
     });
 
     btnAdicionar.addEventListener('click', function() {

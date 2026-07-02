@@ -1,13 +1,13 @@
 :root {
-    --bg-color: #f8fafc;
-    --card-bg: rgba(255, 255, 255, 0.7);
-    --card-border: rgba(37, 99, 235, 0.08);
-    --card-hover-border: rgba(37, 99, 235, 0.2);
-    --text-main: #1e293b;
-    --text-muted: #64748b;
-    --accent-primary: #2563eb;
-    --accent-secondary: #0ea5e9;
-    --accent-glow: rgba(37, 99, 235, 0.08);
+    --bg-color: #e2e8f0;
+    --card-bg: #ffffff;
+    --card-border: #cbd5e1;
+    --card-hover-border: #94a3b8;
+    --text-main: #0f172a;
+    --text-muted: #334155;
+    --accent-primary: #1d4ed8;
+    --accent-secondary: #0369a1;
+    --accent-glow: rgba(29, 78, 216, 0.15);
 }
 
 body {
@@ -28,14 +28,14 @@ body {
 #cabecalho {
     background: rgba(255, 255, 255, 0.5) !important;
     border-bottom: 1px solid var(--card-border) !important;
-    padding: 15px 30px !important;
+    padding: 8px 20px !important;
     font-family: 'Plus Jakarta Sans', sans-serif !important;
-    font-size: 13px !important;
+    font-size: 12.5px !important;
     color: var(--text-muted) !important;
     display: flex !important;
     justify-content: flex-end !important;
     align-items: center !important;
-    gap: 15px !important;
+    gap: 12px !important;
 }
 
 #cabecalho b {
@@ -46,7 +46,7 @@ body {
 #cabecalho a {
     color: var(--text-muted) !important;
     text-decoration: none !important;
-    padding: 6px 12px !important;
+    padding: 4px 10px !important;
     border-radius: 6px !important;
     background: rgba(255, 255, 255, 0.8) !important;
     border: 1px solid var(--card-border) !important;
@@ -65,7 +65,7 @@ body {
     max-width: 1200px;
     width: 100%;
     margin: 0 auto;
-    padding: 50px 30px;
+    padding: 24px 20px;
     box-sizing: border-box;
 }
 
@@ -74,18 +74,18 @@ body {
     max-width: 400px;
     padding: 20px;
     box-sizing: border-box;
-    margin: auto;
+    margin: 12vh auto auto auto;
 }
 
 .header-title-section {
-    margin-bottom: 50px;
+    margin-bottom: 24px;
     text-align: center;
 }
 
 .header-title-section h1 {
-    font-size: 36px;
+    font-size: 28px;
     font-weight: 700;
-    margin: 0 0 10px 0;
+    margin: 0 0 4px 0;
     background: linear-gradient(135deg, var(--text-main) 30%, var(--accent-primary) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -94,22 +94,22 @@ body {
 
 .header-title-section p {
     color: var(--text-muted);
-    font-size: 16px;
+    font-size: 14.5px;
     margin: 0;
 }
 
 .dashboard-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 25px;
+    gap: 16px;
     align-items: start;
 }
 
 .dashboard-card {
     background: var(--card-bg);
     border: 1px solid var(--card-border);
-    border-radius: 16px;
-    padding: 24px;
+    border-radius: 12px;
+    padding: 16px;
     backdrop-filter: blur(12px);
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.04), 0 4px 6px -2px rgba(0, 0, 0, 0.01);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -117,7 +117,7 @@ body {
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
 }
 
 .dashboard-card::before {
@@ -139,25 +139,30 @@ body {
 .card-header {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     border-bottom: 1px solid var(--card-border);
-    padding-bottom: 14px;
+    padding-bottom: 6px;
 }
 
 .card-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
     background: rgba(37, 99, 235, 0.08);
     color: var(--accent-primary);
 }
 
+.card-icon svg {
+    width: 14px !important;
+    height: 14px !important;
+}
+
 .card-title {
-    font-size: 18px;
-    font-weight: 600;
+    font-size: 14.5px;
+    font-weight: 700;
     color: var(--text-main);
     margin: 0;
 }
@@ -171,12 +176,12 @@ body {
 .menu-link {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     color: var(--text-muted);
     text-decoration: none;
-    padding: 10px 14px;
-    border-radius: 8px;
-    font-size: 13.5px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13px;
     font-weight: 500;
     background: rgba(255, 255, 255, 0.3);
     border: 1px solid rgba(37, 99, 235, 0.02);
@@ -187,8 +192,8 @@ body {
     color: var(--text-main);
     background: #ffffff;
     border-color: rgba(37, 99, 235, 0.15);
-    transform: translateX(4px);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02);
+    transform: translateY(-1px) !important;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2) !important;
 }
 
 .menu-link-icon {
@@ -224,24 +229,24 @@ body {
 .form-group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-bottom: 18px;
+    gap: 4px;
+    margin-bottom: 12px;
 }
 
 .form-label {
-    font-size: 13px;
+    font-size: 12.5px;
     color: var(--text-muted);
     font-weight: 600;
 }
 
 .form-control {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    height: 40px;
-    padding: 0 14px;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    height: 32px;
+    padding: 0 10px;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13.5px;
     color: var(--text-main);
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.02);
     transition: all 0.2s ease;
@@ -259,10 +264,11 @@ body {
     background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
     color: #ffffff;
     border: none;
-    border-radius: 8px;
-    height: 40px;
+    border-radius: 6px;
+    height: 28px !important;
+    padding: 0 16px !important;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13px !important;
     font-weight: 700;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -270,7 +276,7 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    margin-top: 10px;
+    margin-top: 0 !important;
     outline: none;
 }
 
@@ -317,7 +323,7 @@ body {
     width: 100%;
     overflow-x: auto;
     border-radius: 8px;
-    border: 1px solid rgba(37, 99, 235, 0.08);
+    border: 1px solid #cbd5e1;
     background: #ffffff;
 }
 
@@ -329,16 +335,16 @@ body {
 }
 
 .modern-table th {
-    background-color: #f8fafc;
+    background-color: #f1f5f9;
     color: var(--text-main);
     font-weight: 600;
-    padding: 12px 16px;
-    border-bottom: 2px solid rgba(37, 99, 235, 0.08);
+    padding: 5px 10px;
+    border-bottom: 2px solid #cbd5e1;
 }
 
 .modern-table td {
-    padding: 12px 16px;
-    border-bottom: 1px solid rgba(37, 99, 235, 0.04);
+    padding: 5px 10px;
+    border-bottom: 1px solid #e2e8f0;
     color: var(--text-main);
 }
 
@@ -357,15 +363,15 @@ body {
 .no-data-msg {
     text-align: center;
     color: var(--text-muted);
-    padding: 24px;
-    font-size: 14px;
+    padding: 16px;
+    font-size: 13.5px;
 }
 
 /* Form layout grid */
 .form-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 16px;
+    gap: 10px;
     align-items: flex-end;
 }
 
@@ -393,3 +399,124 @@ body {
         justify-content: flex-end;
     }
 }
+
+/* Layout for filter forms in list.html and reports */
+#filtro-form.form-grid,
+#form-filtros .form-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important;
+    gap: 8px 16px !important;
+    align-items: flex-end !important;
+}
+
+/* Compact Cancelar/Limpar buttons in all lists and reports */
+#btn-limpar,
+#filtro-form .menu-link,
+#form-filtros .menu-link,
+#form-filtros a.menu-link {
+    height: 28px !important;
+    padding: 0 16px !important;
+    font-size: 12.5px !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 1px solid var(--card-border) !important;
+    background: rgba(255, 255, 255, 0.4) !important;
+    color: var(--text-main) !important;
+}
+
+/* Ensure buttons in filter forms have auto width and no wrapping */
+#filtro-form button,
+#filtro-form a,
+#form-filtros button,
+#form-filtros a {
+    width: auto !important;
+    white-space: nowrap !important;
+}
+
+/* Stack labels above fields in filter panels */
+#filtro-form .form-group,
+#form-filtros .form-group {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 4px !important;
+    margin-bottom: 0 !important;
+}
+
+#filtro-form .form-label,
+#form-filtros .form-label {
+    width: auto !important;
+    min-width: 0 !important;
+    text-align: left !important;
+    margin: 0 0 2px 0 !important;
+}
+
+#filtro-form .form-control,
+#form-filtros .form-control {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+#filtro-form > div:not(.form-group) {
+    grid-column: 1 / -1 !important;
+    margin-left: 0 !important;
+}
+
+/* Compact layout for Movimento new/edit forms */
+#movimento-form h3 {
+    margin-top: 12px !important;
+    margin-bottom: 6px !important;
+    font-size: 13.5px !important;
+}
+
+#movimento-form .form-grid {
+    margin-bottom: 12px !important;
+    gap: 8px 12px !important;
+}
+
+#movimento-form .form-group {
+    margin-bottom: 0 !important;
+}
+
+#movimento-form textarea.form-control {
+    height: 48px !important;
+    padding: 6px 10px !important;
+}
+
+#movimento-form .form-group:has(textarea) {
+    margin-bottom: 10px !important;
+}
+
+#movimento-form #produtos-container {
+    gap: 8px !important;
+    margin-bottom: 12px !important;
+}
+
+#movimento-form h3 #btn-add-produto {
+    height: 24px !important;
+    font-size: 11px !important;
+    padding: 0 10px !important;
+}
+
+#movimento-form > div[style*="display: flex"] {
+    margin-top: 12px !important;
+}
+
+#movimento-form #btn-cancelar {
+    height: 28px !important;
+    padding: 0 16px !important;
+    font-size: 12.5px !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    margin-top: 0 !important;
+}
+
+#movimento-form #submit-btn {
+    width: auto !important;
+}
+

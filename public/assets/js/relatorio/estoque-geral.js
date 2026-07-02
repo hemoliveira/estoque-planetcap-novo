@@ -13,6 +13,7 @@
             e.preventDefault();
             gerarRelatorio();
         });
+
     }
 
     function populateCombo(url, elementId, defaultOptionText) {

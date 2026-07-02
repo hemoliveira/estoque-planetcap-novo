@@ -1,10 +1,10 @@
-﻿(function() {
+(function() {
     let activeReportController = null;
     // Initial setup when DOM is ready
     function init() {
         // Set default dates
-        document.getElementById('filtro-di').value = formatDateForApi(defaultStartDate30());
-        document.getElementById('filtro-df').value = formatDateForApi(defaultEndDate30());
+        document.getElementById('filtro-di').value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
+        document.getElementById('filtro-df').value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
         // Load comboboxes
         const username = getCookie('usuario') || window.usuario;
