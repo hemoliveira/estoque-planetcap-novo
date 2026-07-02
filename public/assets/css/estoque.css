@@ -83,7 +83,7 @@ body {
 }
 
 .header-title-section h1 {
-    font-size: 28px;
+    font-size: 22px;
     font-weight: 700;
     margin: 0 0 4px 0;
     background: linear-gradient(135deg, var(--text-main) 30%, var(--accent-primary) 100%);
@@ -330,7 +330,7 @@ body {
 .modern-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 13.5px;
+    font-size: 12px;
     text-align: left;
 }
 
@@ -338,14 +338,22 @@ body {
     background-color: #f1f5f9;
     color: var(--text-main);
     font-weight: 600;
-    padding: 5px 10px;
+    padding: 3px 8px;
     border-bottom: 2px solid #cbd5e1;
 }
 
+.modern-table th:not(:last-child) {
+    border-right: 1px solid #cbd5e1;
+}
+
 .modern-table td {
-    padding: 5px 10px;
+    padding: 3px 8px;
     border-bottom: 1px solid #e2e8f0;
     color: var(--text-main);
+}
+
+.modern-table td:not(:last-child) {
+    border-right: 1px solid #e2e8f0;
 }
 
 .modern-table tbody tr {
@@ -353,7 +361,7 @@ body {
 }
 
 .modern-table tbody tr:hover {
-    background-color: rgba(37, 99, 235, 0.02);
+    background-color: #f1f5f9;
 }
 
 .modern-table tbody tr:last-child td {
@@ -519,4 +527,4 @@ body {
 #movimento-form #submit-btn {
     width: auto !important;
 }
-
+

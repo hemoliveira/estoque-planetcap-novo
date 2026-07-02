@@ -58,7 +58,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const tdUsuario = document.createElement('td');
         const tdData = document.createElement('td');
 
-        tdUsuario.style.fontWeight = '600';
         tdUsuario.textContent = item.username || '';
         tdData.textContent = formatarData(item.data);
 

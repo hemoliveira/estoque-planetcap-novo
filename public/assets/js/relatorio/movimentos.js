@@ -48,11 +48,6 @@
         const codigo = document.getElementById('filtro-codigo').value;
         const username = getCookie('usuario') || window.usuario;
 
-        if (!di || !df) {
-            alert('Preencha as datas inicial e final.');
-            return;
-        }
-
         const payload = {
             username: username,
             dataInicial: di,
@@ -67,7 +62,6 @@
         const tabelaResultados = document.getElementById('tabela-resultados');
         if (activeReportController) activeReportController.abort();
         activeReportController = new AbortController();
-
 
         containerResultados.style.display = 'block';
         EstoqueDOM.renderStatusMessage(tabelaResultados, 'Carregando relatório...');
@@ -88,15 +82,15 @@
             let html = '<table class="modern-table">';
             html += '<thead>';
             html += '<tr>';
-            html += '<th>Código</th>';
-            html += '<th>Descrição</th>';
-            html += '<th style="text-align: right; width: 100px;">Custo</th>';
-            html += '<th style="text-align: right; width: 100px;">Venda</th>';
+            html += '<th style="text-align: center;">Código</th>';
+            html += '<th style="text-align: center;">Descrição</th>';
+            html += '<th style="text-align: center;">Custo</th>';
+            html += '<th style="text-align: center;">Venda</th>';
 
             data.lojas.forEach(l => {
-                html += `<th style="text-align: right;">${l.nome}</th>`;
+                html += `<th style="text-align: center;">${l.nome}</th>`;
             });
-            html += '<th style="text-align: right; font-weight: bold;">Total</th>';
+            html += '<th style="text-align: center; font-weight: bold;">Total</th>';
             html += '</tr>';
             html += '</thead>';
             html += '<tbody>';
@@ -114,18 +108,18 @@
                 }
 
                 html += '<tr>';
-                html += `<td>${rec.codigo}</td>`;
+                html += `<td style="text-align: center;">${rec.codigo}</td>`;
                 html += `<td>${rec.descricao}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.valorCusto)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.valorVenda)}</td>`;
+                html += `<td style="text-align: center;">${formatDecimal(rec.valorCusto)}</td>`;
+                html += `<td style="text-align: center;">${formatDecimal(rec.valorVenda)}</td>`;
 
                 data.lojas.forEach(l => {
                     const qtd = rec.lojas[l.nome] || 0;
-                    html += `<td style="text-align: right;">${formatInt(qtd)}</td>`;
+                    html += `<td style="text-align: center;">${formatInt(qtd)}</td>`;
                     totalGeralLojas[l.nome] += qtd;
                 });
 
-                html += `<td style="text-align: right; font-weight: bold;">${formatInt(rec.total)}</td>`;
+                html += `<td style="text-align: center; font-weight: bold;">${formatInt(rec.total)}</td>`;
                 totalGeralTotal += rec.total;
                 html += '</tr>';
             });
@@ -135,9 +129,9 @@
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
             html += '<td colspan="4">TOTAL</td>';
             data.lojas.forEach(l => {
-                html += `<td style="text-align: right;">${formatInt(totalGeralLojas[l.nome])}</td>`;
+                html += `<td style="text-align: center;">${formatInt(totalGeralLojas[l.nome])}</td>`;
             });
-            html += `<td style="text-align: right;">${formatInt(totalGeralTotal)}</td>`;
+            html += `<td style="text-align: center;">${formatInt(totalGeralTotal)}</td>`;
             html += '</tr>';
             html += '</tfoot>';
             html += '</table>';
