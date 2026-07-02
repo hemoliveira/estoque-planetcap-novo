@@ -115,7 +115,7 @@
 
                 html += '<tr style="text-align: center;">';
                 html += `<td>${rec.codigo}</td>`;
-                html += `<td style="text-align: left;">${rec.descricao}</td>`;
+                html += `<td style="text-align: left;" nowrap>${rec.descricao}</td>`;
                 html += `<td style="text-align: center;">${formatDecimal(rec.valorCusto)}</td>`;
                 html += `<td style="text-align: center;">${formatDecimal(rec.valorVenda)}</td>`;
 

@@ -96,7 +96,7 @@
             });
             html += '<th>Total</th>';
             if (isAdmin) {
-                html += '<th>Vendas Período</th>';
+                html += '<th>Vendas</th>';
             }
             html += '</tr>';
 
@@ -117,7 +117,7 @@
 
                 html += '<tr style="text-align: center;">';
                 html += `<td>${rec.codigo}</td>`;
-                html += `<td style="text-align: left;">${rec.descricao}</td>`;
+                html += `<td style="text-align: left;" nowrap>${rec.descricao}</td>`;
                 if (isAdmin) {
                     html += `<td style="text-align: right;">${formatDecimal(rec.valorCusto)}</td>`;
                 }
