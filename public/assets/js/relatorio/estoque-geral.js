@@ -82,20 +82,20 @@
 
             let html = '<table class="modern-table">';
             html += '<thead>';
-            html += '<tr>';
+            html += '<tr style="text-align: center; font-weight: bold;">';
             html += '<th>Código</th>';
             html += '<th>Descrição</th>';
             if (isAdmin) {
-                html += '<th style="text-align: right; width: 100px;">Custo</th>';
+                html += '<th>Custo</th>';
             }
-            html += '<th style="text-align: right; width: 100px;">Venda</th>';
+            html += '<th>Venda</th>';
 
             data.lojas.forEach(l => {
-                html += `<th style="text-align: right;">${l.nome}</th>`;
+                html += `<th>${l.nome}</th>`;
             });
-            html += '<th style="text-align: right; font-weight: bold;">Total</th>';
+            html += '<th>Total</th>';
             if (isAdmin) {
-                html += '<th style="text-align: right; width: 120px;">Vendas Período</th>';
+                html += '<th>Vendas Período</th>';
             }
             html += '</tr>';
             html += '</thead>';
@@ -115,9 +115,9 @@
                     currentForn = rec.fornecedor;
                 }
 
-                html += '<tr>';
+                html += '<tr style="text-align: center;">';
                 html += `<td>${rec.codigo}</td>`;
-                html += `<td>${rec.descricao}</td>`;
+                html += `<td style="text-align: left;">${rec.descricao}</td>`;
                 if (isAdmin) {
                     html += `<td style="text-align: right;">${formatDecimal(rec.valorCusto)}</td>`;
                 }
@@ -125,17 +125,17 @@
 
                 data.lojas.forEach(l => {
                     const qtd = rec.lojas[l.nome] || 0;
-                    html += `<td style="text-align: right;">${formatInt(qtd)}</td>`;
+                    html += `<td>${formatInt(qtd)}</td>`;
                     totalGeralLojas[l.nome] += qtd;
                 });
 
-                html += `<td style="text-align: right; font-weight: bold;">${formatInt(rec.total)}</td>`;
+                html += `<td style="font-weight: bold;">${formatInt(rec.total)}</td>`;
                 totalGeralTotal += rec.total;
                 totalGeralCusto += (rec.valorCusto * rec.total);
                 totalGeralVenda += (rec.valorVenda * rec.total);
 
                 if (isAdmin) {
-                    html += `<td style="text-align: right;">${formatInt(rec.vendasPeriodo || 0)}</td>`;
+                    html += `<td>${formatInt(rec.vendasPeriodo || 0)}</td>`;
                 }
                 html += '</tr>';
             });
@@ -147,9 +147,9 @@
             html += `<td colspan="${isAdmin ? 3 : 2}">TOTAL</td>`;
             html += '<td>&nbsp;</td>';
             data.lojas.forEach(l => {
-                html += `<td style="text-align: right;">${formatInt(totalGeralLojas[l.nome])}</td>`;
+                html += `<td style="text-align: center;">${formatInt(totalGeralLojas[l.nome])}</td>`;
             });
-            html += `<td style="text-align: right;">${formatInt(totalGeralTotal)}</td>`;
+            html += `<td style="text-align: center;">${formatInt(totalGeralTotal)}</td>`;
             if (isAdmin) {
                 html += '<td>&nbsp;</td>';
             }
@@ -162,7 +162,7 @@
                 data.lojas.forEach(() => {
                     html += '<td>&nbsp;</td>';
                 });
-                html += `<td colspan="2" style="text-align: right;">${formatDecimal(totalGeralCusto)}</td>`;
+                html += `<td colspan="2" style="text-align: center;">${formatDecimal(totalGeralCusto)}</td>`;
                 html += '</tr>';
 
                 // Venda Total row
@@ -171,7 +171,7 @@
                 data.lojas.forEach(() => {
                     html += '<td>&nbsp;</td>';
                 });
-                html += `<td colspan="2" style="text-align: right;">${formatDecimal(totalGeralVenda)}</td>`;
+                html += `<td colspan="2" style="text-align: center;">${formatDecimal(totalGeralVenda)}</td>`;
                 html += '</tr>';
             }
 

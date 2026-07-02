@@ -28,8 +28,6 @@
                 <div id="success-message" class="error-message" role="alert" aria-live="assertive" style="display: none; background-color: #d1fae5; border-color: #a7f3d0; color: #065f46;"></div>
 
                 <form id="movimento-form">
-                    <!-- Informações Básicas -->
-                    <h3 style="margin-top: 10px; margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary);">Informações Gerais</h3>
                     <div class="form-grid" style="margin-bottom: 24px;">
                         <div class="form-group">
                             <label for="mov-data" class="form-label">Data Movimento</label>
@@ -41,9 +39,6 @@
                             </select>
                         </div>
                     </div>
-
-                    <!-- Faturamento -->
-                    <h3 style="margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary);">Valores Faturamento (R$)</h3>
                     <div class="form-grid" style="margin-bottom: 24px;">
                         <div class="form-group">
                             <label for="mov-total" class="form-label">Movimento TOTAL</label>
@@ -70,9 +65,6 @@
                             <input type="text" id="mov-modaPraia" name="modaPraia" class="form-control" placeholder="0,00">
                         </div>
                     </div>
-
-                    <!-- Meios de Pagamento -->
-                    <h3 style="margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary);">Meios de Pagamento - Cartões (R$)</h3>
                     <div class="form-grid" style="margin-bottom: 24px;">
                         <div class="form-group">
                             <label for="mov-visaCredito" class="form-label">VISA Crédito</label>
@@ -99,9 +91,6 @@
                             <input type="text" id="mov-hipercardCredito" name="hipercardCredito" class="form-control" placeholder="0,00">
                         </div>
                     </div>
-
-                    <!-- Depósitos -->
-                    <h3 style="margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary);">Depósitos e Produtos (R$ / Unidades)</h3>
                     <div class="form-grid" style="margin-bottom: 24px;">
                         <div class="form-group">
                             <label for="mov-depositoDinheiro" class="form-label">Dinheiro p/Depósito</label>
@@ -136,7 +125,7 @@
                         <span>Baixa de Produtos Vendidos</span>
                         <button type="button" id="btn-add-produto" class="btn-submit" style="margin-top: 0; height: 32px; padding: 0 12px; width: auto; font-size: 12px; font-weight: 600;">+ Adicionar Produto</button>
                     </h3>
-                    <div id="produtos-container" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px;">
+                    <div id="produtos-container">
                         <!-- dynamic products added here -->
                     </div>
 

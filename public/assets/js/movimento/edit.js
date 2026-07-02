@@ -100,7 +100,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const btnRemover = document.createElement('button');
         btnRemover.type = 'button';
         btnRemover.textContent = 'Remover';
-        btnRemover.style.cssText = 'background:linear-gradient(135deg, #dc2626 0%, #ef4444 100%);color:white;border:none;border-radius:8px;height:40px;padding:0 16px;font-weight:bold;cursor:pointer;';
+        btnRemover.className = 'btn-submit';
+        btnRemover.style.cssText = 'margin-top: 0; height: 36px; padding: 0 16px; width: auto; font-size: 13.5px; background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);';
         btnRemover.addEventListener('click', function() {
             row.remove();
         });

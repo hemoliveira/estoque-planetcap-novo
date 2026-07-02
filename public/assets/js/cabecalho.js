@@ -177,14 +177,10 @@ function renderHeader() {
     userStrong.textContent = usuario || '';
     headerDiv.appendChild(userStrong);
 
-    headerDiv.appendChild(document.createTextNode(', '));
-
     const passwordLink = document.createElement('a');
     passwordLink.href = '/senha.html';
     passwordLink.textContent = 'Alterar Senha';
     headerDiv.appendChild(passwordLink);
-
-    headerDiv.appendChild(document.createTextNode(', '));
 
     const logoutLink = document.createElement('a');
     logoutLink.href = '#';
