@@ -32,7 +32,7 @@ function clearSession() {
 }
 
 function redirectToLogin() {
-    window.location.href = '/login.html';
+    window.location.href = '/auth/login.html';
 }
 
 function clearSessionAndRedirect() {
@@ -178,7 +178,7 @@ function renderHeader() {
     headerDiv.appendChild(userStrong);
 
     const passwordLink = document.createElement('a');
-    passwordLink.href = '/senha.html';
+    passwordLink.href = '/auth/senha.html';
     passwordLink.textContent = 'Alterar Senha';
     headerDiv.appendChild(passwordLink);
 
