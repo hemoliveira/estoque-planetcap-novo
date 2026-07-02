@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function criarLinhaProduto() {
         const row = document.createElement('div');
-        row.className = 'produto-row';
+        row.className = 'produto-linha';
 
         const codigoGroup = document.createElement('div');
         codigoGroup.className = 'form-group';
@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function coletarItens() {
         const codigos = [];
         const quantidades = [];
-        produtosContainer.querySelectorAll('.produto-row').forEach(row => {
+        produtosContainer.querySelectorAll('.produto-linha').forEach(row => {
             const codigo = row.querySelector('.produto-codigo').value.trim();
             const quantidade = row.querySelector('.produto-quantidade').value;
             if (codigo) {

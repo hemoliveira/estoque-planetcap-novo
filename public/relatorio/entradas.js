@@ -17,6 +17,8 @@
             e.preventDefault();
             gerarRelatorio();
         });
+
+        gerarRelatorio();
     }
 
     function populateCombo(url, elementId, defaultOptionText) {
@@ -85,21 +87,19 @@
                 return;
             }
 
-            let html = '<table class="modern-table">';
-            html += '<thead>';
+            let html = '<table class="modern-table" style="text-align: center;">';
+            html += '<tbody>';
             html += '<tr>';
             html += '<th>Código</th>';
             html += '<th>Descrição</th>';
-            html += '<th style="text-align: right; width: 100px;">Custo</th>';
-            html += '<th style="text-align: right; width: 100px;">Venda</th>';
+            html += '<th style="width: 100px;">Custo</th>';
+            html += '<th style="width: 100px;">Venda</th>';
 
             data.lojas.forEach(l => {
-                html += `<th style="text-align: right;">${l.nome}</th>`;
+                html += `<th style="width: 100px;">${l.nome}</th>`;
             });
-            html += '<th style="text-align: right; font-weight: bold;">Total</th>';
+            html += '<th style="width: 100px; font-weight: bold;">Total</th>';
             html += '</tr>';
-            html += '</thead>';
-            html += '<tbody>';
 
             const totalGeralLojas = {};
             data.lojas.forEach(l => { totalGeralLojas[l.nome] = 0; });
@@ -109,37 +109,35 @@
             data.results.forEach(rec => {
                 if (rec.fornecedor !== currentForn) {
                     const colsCount = 5 + data.lojas.length;
-                    html += `<tr style="font-weight: bold; background-color: rgba(37, 99, 235, 0.05);"><td colspan="${colsCount}">${rec.fornecedor}</td></tr>`;
+                    html += `<tr style="text-align: left; font-weight: bold; background-color: rgba(37, 99, 235, 0.05);"><td colspan="${colsCount}">${rec.fornecedor}</td></tr>`;
                     currentForn = rec.fornecedor;
                 }
 
                 html += '<tr>';
                 html += `<td>${rec.codigo}</td>`;
-                html += `<td>${rec.descricao}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.valorCusto)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.valorVenda)}</td>`;
+                html += `<td style="text-align: left;" nowrap>${rec.descricao}</td>`;
+                html += `<td>${formatDecimal(rec.valorCusto)}</td>`;
+                html += `<td>${formatDecimal(rec.valorVenda)}</td>`;
 
                 data.lojas.forEach(l => {
                     const qtd = rec.lojas[l.nome] || 0;
-                    html += `<td style="text-align: right;">${formatInt(qtd)}</td>`;
+                    html += `<td>${formatInt(qtd)}</td>`;
                     totalGeralLojas[l.nome] += qtd;
                 });
 
-                html += `<td style="text-align: right; font-weight: bold;">${formatInt(rec.total)}</td>`;
+                html += `<td style="font-weight: bold;">${formatInt(rec.total)}</td>`;
                 totalGeralTotal += rec.total;
                 html += '</tr>';
             });
 
-            html += '</tbody>';
-            html += '<tfoot>';
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
-            html += '<td colspan="4">TOTAL</td>';
+            html += '<td colspan="4" style="text-align: left;">TOTAL</td>';
             data.lojas.forEach(l => {
-                html += `<td style="text-align: right;">${formatInt(totalGeralLojas[l.nome])}</td>`;
+                html += `<td>${formatInt(totalGeralLojas[l.nome])}</td>`;
             });
-            html += `<td style="text-align: right;">${formatInt(totalGeralTotal)}</td>`;
+            html += `<td>${formatInt(totalGeralTotal)}</td>`;
             html += '</tr>';
-            html += '</tfoot>';
+            html += '</tbody>';
             html += '</table>';
 
             EstoqueDOM.renderHtml(tabelaResultados, html);

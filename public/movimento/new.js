@@ -56,7 +56,6 @@ document.addEventListener('DOMContentLoaded', function() {
     function criarLinhaProduto() {
         const row = document.createElement('div');
         row.className = 'produto-linha';
-        row.style.cssText = 'display:grid;grid-template-columns:1.5fr 1fr auto;gap:12px;align-items:flex-end;margin-bottom:12px;padding:12px;background:rgba(255,255,255,0.4);border:1px solid var(--card-border);border-radius:8px;';
 
         const codigoGroup = document.createElement('div');
         codigoGroup.className = 'form-group';
@@ -90,7 +89,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const btnRemover = document.createElement('button');
         btnRemover.type = 'button';
         btnRemover.textContent = 'Remover';
-        btnRemover.style.cssText = 'background:linear-gradient(135deg, #dc2626 0%, #ef4444 100%);color:white;border:none;border-radius:8px;height:40px;padding:0 16px;font-weight:bold;cursor:pointer;';
+        btnRemover.className = 'btn-remover-prod';
         btnRemover.addEventListener('click', function() {
             row.remove();
         });

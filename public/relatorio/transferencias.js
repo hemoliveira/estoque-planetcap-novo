@@ -92,7 +92,7 @@
             }
 
             let html = '<table class="modern-table">';
-            html += '<thead>';
+            html += '<tbody>';
             html += '<tr>';
             html += '<th>Data</th>';
             html += '<th>Origem</th>';
@@ -103,8 +103,6 @@
             html += '<th style="text-align: right; width: 100px;">Custo</th>';
             html += '<th style="text-align: right; width: 100px;">Venda</th>';
             html += '</tr>';
-            html += '</thead>';
-            html += '<tbody>';
 
             let totalQtd = 0;
 
@@ -123,14 +121,12 @@
                 totalQtd += (rec.quantidade || 0);
             });
 
-            html += '</tbody>';
-            html += '<tfoot>';
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
             html += '<td colspan="5">TOTAL</td>';
             html += `<td style="text-align: right;">${formatInt(totalQtd)}</td>`;
             html += '<td colspan="2">&nbsp;</td>';
             html += '</tr>';
-            html += '</tfoot>';
+            html += '</tbody>';
             html += '</table>';
 
             EstoqueDOM.renderHtml(tabelaResultados, html);

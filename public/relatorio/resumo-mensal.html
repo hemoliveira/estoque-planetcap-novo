@@ -19,7 +19,7 @@
 <body>
     <div class="dashboard-container">
         <div class="header-title-section">
-            <h1>Resumo Mensal</h1>
+            <h1>Relatório de Resumo Mensal</h1>
         </div>
         <div class="dashboard-card section-card">
             <div class="card-header">
@@ -47,9 +47,13 @@
                 </form>
             </div>
         </div>
-        <div id="container-resultados" class="results-panel" style="display: none;">
-            <div class="table-container" id="tabela-resultados">
+        <div id="container-resultados" class="results-panel results-full-bleed" style="display: none;">
+            <h3 id="periodo-titulo" class="periodo-titulo"></h3>
+            <div class="table-container" id="tabela-resultados" style="text-align: center;">
                 <!-- Dynamic Table -->
+            </div>
+            <div id="totais-gerais" class="totais-gerais" style="text-align: center;">
+                <!-- Totalizadores -->
             </div>
         </div>
     </div>

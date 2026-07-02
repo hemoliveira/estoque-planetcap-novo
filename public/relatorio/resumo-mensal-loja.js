@@ -17,15 +17,30 @@
         document.getElementById('filtro-di').value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
         document.getElementById('filtro-df').value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
-        // Load comboboxes
-        const username = getCookie('usuario') || window.usuario;
-        populateCombo('/api/usuario/lojas?username=' + encodeURIComponent(username), 'filtro-loja', 'Selecione...');
+        carregarLojas();
 
         const form = document.getElementById('form-filtros');
         form.addEventListener('submit', function(e) {
             e.preventDefault();
             gerarRelatorio();
         });
+    }
+
+    function carregarLojas() {
+        const username = getCookie('usuario') || window.usuario;
+        if (!username) {
+            window.addEventListener('estoque:session-ready', () => carregarLojas(), { once: true });
+            return;
+        }
+
+        populateCombo('/api/usuario/lojas?username=' + encodeURIComponent(username), 'filtro-loja', 'Selecione...')
+            .then(() => {
+                const lojaSelect = document.getElementById('filtro-loja');
+                if (lojaSelect.options.length > 1) {
+                    lojaSelect.selectedIndex = 1;
+                    gerarRelatorio();
+                }
+            });
     }
 
     function populateCombo(url, elementId, defaultOptionText) {
@@ -69,11 +84,15 @@
         const containerResultados = document.getElementById('container-resultados');
         const tabelaResultados = document.getElementById('tabela-resultados');
         const tituloResultados = document.getElementById('titulo-resultados');
+        const totaisGeraisEl = document.getElementById('totais-gerais');
+        const periodoTituloEl = document.getElementById('periodo-titulo');
         if (activeReportController) activeReportController.abort();
         activeReportController = new AbortController();
 
 
         containerResultados.style.display = 'block';
+        periodoTituloEl.textContent = `Resumo Mensal de ${di.split('-').reverse().join('/')} até ${df.split('-').reverse().join('/')}`;
+        EstoqueDOM.renderHtml(totaisGeraisEl, '');
         EstoqueDOM.renderStatusMessage(tabelaResultados, 'Carregando relatório...');
 
         fetch('/api/relatorios/resumo-mensal-loja', {
@@ -89,26 +108,21 @@
                 return;
             }
 
-            tituloResultados.textContent = `Resumo Mensal - ${data.lojaNome || ''}`;
+            periodoTituloEl.textContent = `Resumo Mensal de ${di.split('-').reverse().join('/')} até ${df.split('-').reverse().join('/')} - ${data.lojaNome || ''}`;
 
             let html = '<table class="modern-table" style="text-align: center;">';
-            html += '<thead>';
+            html += '<tbody>';
             html += '<tr>';
             html += '<th style="text-align: center;">Data</th>';
-            html += '<th style="text-align: right;">Mov. Total</th>';
-            html += '<th style="text-align: right;">B.Bordado</th>';
-            html += '<th style="text-align: right;">B.Liso</th>';
-            html += '<th style="text-align: right;">Planos</th>';
-            html += '<th style="text-align: right;">Criações</th>';
-            html += '<th style="text-align: right;">Acessórios</th>';
-            html += '<th style="text-align: right;">Costuras</th>';
-            html += '<th style="text-align: right;">Moda Praia</th>';
-            html += '<th style="text-align: right;">Dep. Dinheiro</th>';
-            html += '<th style="text-align: right;">Dep. Cheque</th>';
-            html += '<th style="text-align: left;">Observações</th>';
+            html += '<th style="text-align: center;">Mov. Total</th>';
+            html += '<th style="text-align: center;">B.Bordado</th>';
+            html += '<th style="text-align: center;">B.Liso</th>';
+            html += '<th style="text-align: center;">Planos</th>';
+            html += '<th style="text-align: center;">Criações</th>';
+            html += '<th style="text-align: center;">Acessórios</th>';
+            html += '<th style="text-align: center;">Costuras</th>';
+            html += '<th style="text-align: center;">Moda Praia</th>';
             html += '</tr>';
-            html += '</thead>';
-            html += '<tbody>';
 
             let totMov = 0, totBB = 0, totBL = 0, totPl = 0, totCr = 0, totAc = 0, totCo = 0, totMp = 0, totDepD = 0, totDepC = 0;
 
@@ -117,16 +131,13 @@
                 html += '<tr>';
                 html += `<td>${formattedDate}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(rec.movimentoTotal)}</td>`;
-                html += `<td style="text-align: right;">${formatInt(rec.qtdeBonesBordados)}</td>`;
-                html += `<td style="text-align: right;">${formatInt(rec.qtdeBonesLisos)}</td>`;
+                html += `<td style="text-align: center;">${formatInt(rec.qtdeBonesBordados)}</td>`;
+                html += `<td style="text-align: center;">${formatInt(rec.qtdeBonesLisos)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(rec.planos)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(rec.criacoes)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(rec.acessorios)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(rec.costuras)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(rec.modaPraia)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.depositoDinheiro)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.depositoCheque)}</td>`;
-                html += `<td style="text-align: left;">${rec.observacoes || ''}</td>`;
                 html += '</tr>';
 
                 totMov += (rec.movimentoTotal || 0);
@@ -137,30 +148,42 @@
                 totAc += (rec.acessorios || 0);
                 totCo += (rec.costuras || 0);
                 totMp += (rec.modaPraia || 0);
-                totDepD += (rec.depositoDinheiro || 0);
-                totDepC += (rec.depositoCheque || 0);
             });
 
-            html += '</tbody>';
-            html += '<tfoot>';
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
             html += '<td>TOTAL</td>';
             html += `<td style="text-align: right;">${formatDecimal(totMov)}</td>`;
-            html += `<td style="text-align: right;">${formatInt(totBB)}</td>`;
-            html += `<td style="text-align: right;">${formatInt(totBL)}</td>`;
+            html += `<td style="text-align: center;">${formatInt(totBB)}</td>`;
+            html += `<td style="text-align: center;">${formatInt(totBL)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totPl)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totCr)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totAc)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totCo)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totMp)}</td>`;
-            html += `<td style="text-align: right;">${formatDecimal(totDepD)}</td>`;
-            html += `<td style="text-align: right;">${formatDecimal(totDepC)}</td>`;
-            html += '<td>&nbsp;</td>';
             html += '</tr>';
-            html += '</tfoot>';
+            html += '</tbody>';
             html += '</table>';
 
             EstoqueDOM.renderHtml(tabelaResultados, html);
+
+            const totaisItens = [
+                ['TOTAL MOVIMENTO', formatDecimal(totMov)],
+                ['TOTAL BB', formatInt(totBB)],
+                ['TOTAL BL', formatInt(totBL)],
+                ['TOTAL PLANOS', formatDecimal(totPl)],
+                ['TOTAL CRIACOES', formatDecimal(totCr)],
+                ['TOTAL ACESSORIOS', formatDecimal(totAc)],
+                ['TOTAL COSTURAS', formatDecimal(totCo)],
+                ['TOTAL MODA PRAIA', formatDecimal(totMp)],
+            ];
+            let totaisHtml = '';
+            totaisItens.forEach(([label, valor]) => {
+                totaisHtml += '<div class="totais-gerais-item">';
+                totaisHtml += `<span class="totais-gerais-label">${label}</span>`;
+                totaisHtml += `<span class="totais-gerais-value">${valor}</span>`;
+                totaisHtml += '</div>';
+            });
+            EstoqueDOM.renderHtml(totaisGeraisEl, totaisHtml);
         })
         .catch(err => {
             if (err.name === 'AbortError') return;

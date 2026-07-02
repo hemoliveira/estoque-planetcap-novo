@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,20 +15,17 @@
 
     <link rel="stylesheet" type="text/css" href="/estoque.css" />
 </head>
+
 <body>
     <div class="dashboard-container">
         <div class="header-title-section">
             <h1>Relatório de Cartões</h1>
-            <p>Consulte as movimentações de cartões agrupadas por data e loja</p>
         </div>
-
-
-
         <div class="dashboard-card section-card">
             <div class="card-header">
                 <div class="card-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
                     </svg>
                 </div>
                 <h2 class="card-title">Filtros</h2>
@@ -49,18 +47,7 @@
                 </form>
             </div>
         </div>
-
-        <div class="dashboard-card results-panel" style="display: none;" id="container-resultados">
-            <div class="card-header">
-                <div class="card-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect width="18" height="18" x="3" y="3" rx="2"/>
-                        <path d="M3 9h18"/>
-                        <path d="M9 21V9"/>
-                    </svg>
-                </div>
-                <h2 class="card-title" id="titulo-resultados">Resultados</h2>
-            </div>
+        <div id="container-resultados" class="results-panel results-full-bleed" style="display: none;">
             <div class="card-body">
                 <div class="table-container" id="tabela-resultados">
                     <!-- Dynamic Table -->
@@ -69,4 +56,5 @@
         </div>
     </div>
 </body>
+
 </html>

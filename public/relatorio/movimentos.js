@@ -17,6 +17,8 @@
             e.preventDefault();
             gerarRelatorio();
         });
+
+        gerarRelatorio();
     }
 
     function populateCombo(url, elementId, defaultOptionText) {
@@ -80,7 +82,7 @@
             }
 
             let html = '<table class="modern-table">';
-            html += '<thead>';
+            html += '<tbody>';
             html += '<tr>';
             html += '<th style="text-align: center;">Código</th>';
             html += '<th style="text-align: center;">Descrição</th>';
@@ -92,8 +94,6 @@
             });
             html += '<th style="text-align: center; font-weight: bold;">Total</th>';
             html += '</tr>';
-            html += '</thead>';
-            html += '<tbody>';
 
             const totalGeralLojas = {};
             data.lojas.forEach(l => { totalGeralLojas[l.nome] = 0; });
@@ -124,8 +124,6 @@
                 html += '</tr>';
             });
 
-            html += '</tbody>';
-            html += '<tfoot>';
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
             html += '<td colspan="4">TOTAL</td>';
             data.lojas.forEach(l => {
@@ -133,7 +131,7 @@
             });
             html += `<td style="text-align: center;">${formatInt(totalGeralTotal)}</td>`;
             html += '</tr>';
-            html += '</tfoot>';
+            html += '</tbody>';
             html += '</table>';
 
             EstoqueDOM.renderHtml(tabelaResultados, html);

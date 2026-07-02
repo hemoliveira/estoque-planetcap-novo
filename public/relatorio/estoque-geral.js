@@ -14,6 +14,7 @@
             gerarRelatorio();
         });
 
+        gerarRelatorio();
     }
 
     function populateCombo(url, elementId, defaultOptionText) {
@@ -81,7 +82,7 @@
             }
 
             let html = '<table class="modern-table">';
-            html += '<thead>';
+            html += '<tbody>';
             html += '<tr style="text-align: center; font-weight: bold;">';
             html += '<th>Código</th>';
             html += '<th>Descrição</th>';
@@ -98,14 +99,13 @@
                 html += '<th>Vendas Período</th>';
             }
             html += '</tr>';
-            html += '</thead>';
-            html += '<tbody>';
 
             const totalGeralLojas = {};
             data.lojas.forEach(l => { totalGeralLojas[l.nome] = 0; });
             let totalGeralTotal = 0;
             let totalGeralCusto = 0;
             let totalGeralVenda = 0;
+            let totalGeralVendasPeriodo = 0;
 
             let currentForn = '';
             data.results.forEach(rec => {
@@ -136,12 +136,11 @@
 
                 if (isAdmin) {
                     html += `<td>${formatInt(rec.vendasPeriodo || 0)}</td>`;
+                    totalGeralVendasPeriodo += (rec.vendasPeriodo || 0);
                 }
                 html += '</tr>';
             });
 
-            html += '</tbody>';
-            html += '<tfoot>';
             // Total row
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
             html += `<td colspan="${isAdmin ? 3 : 2}">TOTAL</td>`;
@@ -151,7 +150,7 @@
             });
             html += `<td style="text-align: center;">${formatInt(totalGeralTotal)}</td>`;
             if (isAdmin) {
-                html += '<td>&nbsp;</td>';
+                html += `<td style="text-align: center;">${formatInt(totalGeralVendasPeriodo)}</td>`;
             }
             html += '</tr>';
 
@@ -175,7 +174,7 @@
                 html += '</tr>';
             }
 
-            html += '</tfoot>';
+            html += '</tbody>';
             html += '</table>';
 
             EstoqueDOM.renderHtml(tabelaResultados, html);

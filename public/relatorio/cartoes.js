@@ -22,6 +22,8 @@
             e.preventDefault();
             gerarRelatorio();
         });
+
+        gerarRelatorio();
     }
 
     function gerarRelatorio() {
@@ -62,30 +64,30 @@
                 return;
             }
 
-            let html = '<table class="modern-table">';
-            html += '<thead>';
+            let html = '<table class="modern-table" style="text-align: center;">';
+            html += '<tbody>';
 
             // Top header row
             html += '<tr>';
-            html += '<th rowspan="2" style="vertical-align: middle; border-bottom: 2px solid rgba(37, 99, 235, 0.08);">Data</th>';
+            html += '<th rowspan="2" style="vertical-align: middle;">Data</th>';
             data.lojas.forEach(l => {
-                html += `<th colspan="6" style="text-align: center; border-bottom: 1px solid rgba(37, 99, 235, 0.08);">${l.nome}</th>`;
+                html += `<th colspan="6" style="text-align: center;">${l.nome}</th>`;
             });
+            html += '<th rowspan="2" style="vertical-align: middle;" nowrap>Total</th>';
             html += '</tr>';
 
             // Sub header row
             html += '<tr>';
-            data.lojas.forEach(() => {
-                html += '<th style="text-align: right; font-size: 11px;">Visa Cr</th>';
-                html += '<th style="text-align: right; font-size: 11px;">Visa Db</th>';
-                html += '<th style="text-align: right; font-size: 11px;">Mast Cr</th>';
-                html += '<th style="text-align: right; font-size: 11px;">Mast Db</th>';
-                html += '<th style="text-align: right; font-size: 11px;">Amex</th>';
-                html += '<th style="text-align: right; font-size: 11px;">Hiper</th>';
+            data.lojas.forEach((l, idx) => {
+                const isLast = idx === data.lojas.length - 1;
+                html += '<th style="text-align: right; font-size: 11px;" nowrap>Visa Cred</th>';
+                html += '<th style="text-align: right; font-size: 11px;" nowrap>Visa Deb</th>';
+                html += '<th style="text-align: right; font-size: 11px;" nowrap>Master Cred</th>';
+                html += '<th style="text-align: right; font-size: 11px;" nowrap>Master Deb</th>';
+                html += '<th style="text-align: right; font-size: 11px;" nowrap>Amex</th>';
+                html += `<th style="text-align: right; font-size: 11px;${isLast ? ' border-right: 1px solid var(--card-border);' : ''}" nowrap>Hiper</th>`;
             });
             html += '</tr>';
-            html += '</thead>';
-            html += '<tbody>';
 
             const totaisLojas = {};
             data.lojas.forEach(l => {
@@ -94,10 +96,14 @@
                 };
             });
 
+            let totalGeral = 0;
+
             data.results.forEach(rec => {
                 const formattedDate = rec.data ? rec.data.split('-').reverse().join('/') : '';
                 html += '<tr>';
                 html += `<td>${formattedDate}</td>`;
+
+                let totalLinha = 0;
 
                 data.lojas.forEach(l => {
                     const ljInfo = rec.lojas[l.nome] || {};
@@ -114,12 +120,17 @@
                     totaisLojas[l.nome].masterDebito += (ljInfo.masterDebito || 0);
                     totaisLojas[l.nome].amexCredito += (ljInfo.amexCredito || 0);
                     totaisLojas[l.nome].hipercardCredito += (ljInfo.hipercardCredito || 0);
+
+                    totalLinha += (ljInfo.visaCredito || 0) + (ljInfo.visaDebito || 0)
+                        + (ljInfo.masterCredito || 0) + (ljInfo.masterDebito || 0)
+                        + (ljInfo.amexCredito || 0) + (ljInfo.hipercardCredito || 0);
                 });
+
+                html += `<td style="text-align: right; font-weight: bold;">${formatDecimal(totalLinha)}</td>`;
+                totalGeral += totalLinha;
                 html += '</tr>';
             });
 
-            html += '</tbody>';
-            html += '<tfoot>';
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
             html += '<td>TOTAL</td>';
             data.lojas.forEach(l => {
@@ -131,8 +142,9 @@
                 html += `<td style="text-align: right;">${formatDecimal(tot.amexCredito)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(tot.hipercardCredito)}</td>`;
             });
+            html += `<td style="text-align: right;">${formatDecimal(totalGeral)}</td>`;
             html += '</tr>';
-            html += '</tfoot>';
+            html += '</tbody>';
             html += '</table>';
 
             EstoqueDOM.renderHtml(tabelaResultados, html);

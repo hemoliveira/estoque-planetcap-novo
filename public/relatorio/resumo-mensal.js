@@ -22,6 +22,8 @@
             e.preventDefault();
             gerarRelatorio();
         });
+
+        gerarRelatorio();
     }
 
     function gerarRelatorio() {
@@ -42,11 +44,15 @@
 
         const containerResultados = document.getElementById('container-resultados');
         const tabelaResultados = document.getElementById('tabela-resultados');
+        const totaisGeraisEl = document.getElementById('totais-gerais');
+        const periodoTituloEl = document.getElementById('periodo-titulo');
         if (activeReportController) activeReportController.abort();
         activeReportController = new AbortController();
 
 
         containerResultados.style.display = 'block';
+        periodoTituloEl.textContent = `Resumo Mensal de ${di.split('-').reverse().join('/')} até ${df.split('-').reverse().join('/')}`;
+        EstoqueDOM.renderHtml(totaisGeraisEl, '');
         EstoqueDOM.renderStatusMessage(tabelaResultados, 'Carregando relatório...');
 
         fetch('/api/relatorios/resumo-mensal', {
@@ -63,7 +69,7 @@
             }
 
             let html = '<table class="modern-table" style="text-align: center;">';
-            html += '<thead>';
+            html += '<tbody>';
 
             // Top header row
             html += '<tr>';
@@ -76,18 +82,16 @@
             // Sub header row
             html += '<tr>';
             data.lojas.forEach(() => {
-                html += '<th style="text-align: right; font-size: 11px;">Mov. Total</th>';
-                html += '<th style="text-align: right; font-size: 11px;">BB</th>';
-                html += '<th style="text-align: right; font-size: 11px;">BL</th>';
-                html += '<th style="text-align: right; font-size: 11px;">PL</th>';
-                html += '<th style="text-align: right; font-size: 11px;">CRIA</th>';
-                html += '<th style="text-align: right; font-size: 11px;">ACESS</th>';
-                html += '<th style="text-align: right; font-size: 11px;">COSTU</th>';
-                html += '<th style="text-align: right; font-size: 11px;">MODA PRAIA</th>';
+                html += '<th style="font-size: 11px;">Mov. Total</th>';
+                html += '<th style="font-size: 11px;">BB</th>';
+                html += '<th style="font-size: 11px;">BL</th>';
+                html += '<th style="font-size: 11px;">PL</th>';
+                html += '<th style="font-size: 11px;">CRIA</th>';
+                html += '<th style="font-size: 11px;">ACESS</th>';
+                html += '<th style="font-size: 11px;">COSTU</th>';
+                html += '<th style="font-size: 11px;">MODA PRAIA</th>';
             });
             html += '</tr>';
-            html += '</thead>';
-            html += '<tbody>';
 
             const totaisLojas = {};
             data.lojas.forEach(l => {
@@ -104,8 +108,8 @@
                 data.lojas.forEach(l => {
                     const ljInfo = rec.lojas[l.nome] || {};
                     html += `<td style="text-align: right;">${ljInfo.movimentoTotal ? formatDecimal(ljInfo.movimentoTotal) : '-'}</td>`;
-                    html += `<td style="text-align: right;">${ljInfo.qtdeBonesBordados ? formatInt(ljInfo.qtdeBonesBordados) : '-'}</td>`;
-                    html += `<td style="text-align: right;">${ljInfo.qtdeBonesLisos ? formatInt(ljInfo.qtdeBonesLisos) : '-'}</td>`;
+                    html += `<td>${ljInfo.qtdeBonesBordados ? formatInt(ljInfo.qtdeBonesBordados) : '-'}</td>`;
+                    html += `<td>${ljInfo.qtdeBonesLisos ? formatInt(ljInfo.qtdeBonesLisos) : '-'}</td>`;
                     html += `<td style="text-align: right;">${ljInfo.planos ? formatDecimal(ljInfo.planos) : '-'}</td>`;
                     html += `<td style="text-align: right;">${ljInfo.criacoes ? formatDecimal(ljInfo.criacoes) : '-'}</td>`;
                     html += `<td style="text-align: right;">${ljInfo.acessorios ? formatDecimal(ljInfo.acessorios) : '-'}</td>`;
@@ -124,8 +128,10 @@
                 html += '</tr>';
             });
 
-            html += '</tbody>';
-            html += '<tfoot>';
+            const totaisGerais = {
+                movimentoTotal: 0, bb: 0, bl: 0, plans: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0
+            };
+
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
             html += '<td>TOTAL</td>';
             data.lojas.forEach(l => {
@@ -138,12 +144,40 @@
                 html += `<td style="text-align: right;">${formatDecimal(tot.acessorios)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(tot.costuras)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(tot.modaPraia)}</td>`;
+
+                totaisGerais.movimentoTotal += tot.movimentoTotal;
+                totaisGerais.bb += tot.bb;
+                totaisGerais.bl += tot.bl;
+                totaisGerais.plans += tot.plans;
+                totaisGerais.criacoes += tot.criacoes;
+                totaisGerais.acessorios += tot.acessorios;
+                totaisGerais.costuras += tot.costuras;
+                totaisGerais.modaPraia += tot.modaPraia;
             });
             html += '</tr>';
-            html += '</tfoot>';
+            html += '</tbody>';
             html += '</table>';
 
             EstoqueDOM.renderHtml(tabelaResultados, html);
+
+            const totaisItens = [
+                ['TOTAL MOVIMENTO', formatDecimal(totaisGerais.movimentoTotal)],
+                ['TOTAL BB', formatInt(totaisGerais.bb)],
+                ['TOTAL BL', formatInt(totaisGerais.bl)],
+                ['TOTAL PLANOS', formatDecimal(totaisGerais.plans)],
+                ['TOTAL CRIACOES', formatDecimal(totaisGerais.criacoes)],
+                ['TOTAL ACESSORIOS', formatDecimal(totaisGerais.acessorios)],
+                ['TOTAL COSTURAS', formatDecimal(totaisGerais.costuras)],
+                ['TOTAL MODA PRAIA', formatDecimal(totaisGerais.modaPraia)]
+            ];
+            let totaisHtml = '';
+            totaisItens.forEach(([label, valor]) => {
+                totaisHtml += '<div class="totais-gerais-item">';
+                totaisHtml += `<span class="totais-gerais-label">${label}</span>`;
+                totaisHtml += `<span class="totais-gerais-value">${valor}</span>`;
+                totaisHtml += '</div>';
+            });
+            EstoqueDOM.renderHtml(totaisGeraisEl, totaisHtml);
         })
         .catch(err => {
             if (err.name === 'AbortError') return;

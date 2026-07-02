@@ -45,6 +45,10 @@
                     loja => loja.id,
                     loja => loja.nome
                 );
+                if (select.options.length > 1) {
+                    select.selectedIndex = 1;
+                    gerarRelatorio();
+                }
             })
             .catch(err => {
             if (err.name === 'AbortError') return;
@@ -91,26 +95,21 @@
         .then(data => {
             if (!data.results || data.results.length === 0) {
                 EstoqueDOM.renderStatusMessage(tabelaResultados, 'Nenhum resultado encontrado.');
-                tituloResultados.textContent = 'Resultados';
                 return;
             }
 
-            tituloResultados.textContent = 'Relatório de Cartões - ' + (data.lojaNome || '');
-
             let html = '<table class="modern-table">';
-            html += '<thead>';
-            html += '<tr>';
-            html += '<th>Data</th>';
-            html += '<th style="text-align: right;">Visa Cred</th>';
-            html += '<th style="text-align: right;">Visa Deb</th>';
-            html += '<th style="text-align: right;">Master Cred</th>';
-            html += '<th style="text-align: right;">Master Deb</th>';
-            html += '<th style="text-align: right;">Amex</th>';
-            html += '<th style="text-align: right;">Hipercard</th>';
-            html += '<th style="text-align: right; font-weight: bold;">Total</th>';
-            html += '</tr>';
-            html += '</thead>';
             html += '<tbody>';
+            html += '<tr style="text-align: center;">';
+            html += '<th>Data</th>';
+            html += '<th>Visa Cred</th>';
+            html += '<th>Visa Deb</th>';
+            html += '<th>Master Cred</th>';
+            html += '<th>Master Deb</th>';
+            html += '<th>Amex</th>';
+            html += '<th>Hipercard</th>';
+            html += '<th style="font-weight: bold;">Total</th>';
+            html += '</tr>';
 
             let totVC = 0, totVD = 0, totMC = 0, totMD = 0, totAX = 0, totHC = 0, totT = 0;
 
@@ -136,8 +135,6 @@
                 totT += rec.total || 0;
             });
 
-            html += '</tbody>';
-            html += '<tfoot>';
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
             html += '<td>TOTAL</td>';
             html += `<td style="text-align: right;">${formatDecimal(totVC)}</td>`;
@@ -148,7 +145,7 @@
             html += `<td style="text-align: right;">${formatDecimal(totHC)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totT)}</td>`;
             html += '</tr>';
-            html += '</tfoot>';
+            html += '</tbody>';
             html += '</table>';
 
             EstoqueDOM.renderHtml(tabelaResultados, html);
