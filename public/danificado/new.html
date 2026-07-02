@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
@@ -9,62 +9,10 @@
     <script defer type="text/javascript" src="./new.js"></script>
 
     <link rel="stylesheet" type="text/css" href="/estoque.css" />
-    <style>
-        .produtos-secao {
-            margin-top: 24px;
-            border-top: 1px solid var(--card-border);
-            padding-top: 20px;
-        }
-
-        .produtos-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 16px;
-        }
-
-        .produtos-titulo {
-            font-size: 15px;
-            font-weight: 600;
-            color: var(--text-main);
-        }
-
-        .produto-row {
-            display: grid;
-            grid-template-columns: 1.5fr 1fr auto;
-            gap: 12px;
-            align-items: flex-end;
-            margin-bottom: 12px;
-            padding: 12px;
-            background: rgba(255, 255, 255, 0.4);
-            border: 1px solid var(--card-border);
-            border-radius: 8px;
-        }
-
-        .btn-remover-prod {
-            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            height: 40px;
-            padding: 0 16px;
-            font-weight: bold;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-        }
-
-        .btn-remover-prod:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.2);
-        }
-    </style>
 </head>
 
 <body>
-    <div class="dashboard-container" style="max-width: 700px; padding: 40px 20px;">
+    <div class="dashboard-container container-lg dashboard-form-container">
         <div class="dashboard-card">
             <div class="card-header">
                 <div class="card-icon">
@@ -78,7 +26,7 @@
                 <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
 
                 <form id="danificado-form">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div class="two-column-grid">
                         <div class="form-group">
                             <label for="danificado-data" class="form-label">Data</label>
                             <input type="date" id="danificado-data" name="data" class="form-control" required>
@@ -94,16 +42,16 @@
                     <div class="produtos-secao">
                         <div class="produtos-header">
                             <span class="produtos-titulo">Itens / Produtos</span>
-                            <button type="button" id="btn-add-produto" class="btn-submit" style="margin-top: 0; width: auto; height: 36px; padding: 0 16px; font-size: 13px;">Adicionar Produto</button>
+                            <button type="button" id="btn-add-produto" class="btn-submit btn-add-row">Adicionar Produto</button>
                         </div>
                         <div id="produtos-container">
                             <!-- Product rows go here -->
                         </div>
                     </div>
 
-                    <div style="display: flex; gap: 10px; margin-top: 24px;">
-                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;">Salvar</button>
-                        <button type="button" id="btn-cancelar" class="menu-link" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    <div class="form-actions form-actions-lg">
+                        <button type="submit" id="submit-btn" class="btn-submit btn-inline">Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link btn-cancel">Cancelar</button>
                     </div>
                 </form>
             </div>

@@ -12,7 +12,7 @@
 </head>
 
 <body>
-    <div class="login-container" style="margin-top: 50px; max-width: 550px;">
+    <div class="login-container container-sm container-top-md">
         <div class="dashboard-card">
             <div class="card-header">
                 <div class="card-icon">
@@ -24,7 +24,7 @@
             </div>
             <div class="card-body">
                 <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
-                <div id="success-message" class="error-message" role="alert" aria-live="assertive" style="display: none; background-color: #d1fae5; border-color: #a7f3d0; color: #065f46;"></div>
+                <div id="success-message" class="error-message success-message" role="alert" aria-live="assertive" style="display: none;"></div>
 
                 <form id="produto-form">
                     <div class="form-group">
@@ -35,7 +35,7 @@
                         <label for="produto-descricao" class="form-label">Descrição</label>
                         <input type="text" id="produto-descricao" name="descricao" class="form-control" placeholder="Descrição do produto" required autocomplete="off">
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div class="two-column-grid">
                         <div class="form-group">
                             <label for="produto-valor-custo" class="form-label">Valor Custo</label>
                             <input type="text" id="produto-valor-custo" name="valorCusto" class="form-control" placeholder="0,00" required autocomplete="off">
@@ -57,9 +57,9 @@
                             <option value="">Selecione...</option>
                         </select>
                     </div>
-                    <div style="display: flex; gap: 10px; margin-top: 20px;">
-                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;">Salvar</button>
-                        <button type="button" id="btn-cancelar" class="menu-link" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    <div class="form-actions form-actions-md">
+                        <button type="submit" id="submit-btn" class="btn-submit btn-inline">Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link btn-cancel">Cancelar</button>
                     </div>
                 </form>
             </div>

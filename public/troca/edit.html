@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
@@ -12,7 +12,7 @@
 </head>
 
 <body>
-    <div class="login-container" style="max-width: 600px; margin-top: 50px; margin-bottom: 50px;">
+    <div class="login-container container-md container-top-md container-bottom-md">
         <div class="dashboard-card">
             <div class="card-header">
                 <div class="card-icon">
@@ -25,10 +25,10 @@
             </div>
             <div class="card-body">
                 <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
-                <div id="success-message" class="error-message" role="alert" aria-live="assertive" style="display: none; background-color: #d1fae5; border-color: #a7f3d0; color: #065f46;"></div>
+                <div id="success-message" class="error-message success-message" role="alert" aria-live="assertive" style="display: none;"></div>
 
                 <form id="troca-form">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div class="two-column-grid">
                         <div class="form-group">
                             <label for="troca-data" class="form-label">Data</label>
                             <input type="date" id="troca-data" name="data" class="form-control" required disabled>
@@ -41,7 +41,7 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px;">
+                    <div class="two-column-grid two-column-grid-spaced">
                         <div class="form-group">
                             <label for="troca-codigo-origem" class="form-label">Código Entrou</label>
                             <input type="text" id="troca-codigo-origem" name="codigoOrigem" class="form-control" placeholder="Código do produto que entrou" required disabled autocomplete="off">
@@ -52,7 +52,7 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px;">
+                    <div class="two-column-grid two-column-grid-spaced">
                         <div class="form-group">
                             <label for="troca-codigo-destino" class="form-label">Código Saiu</label>
                             <input type="text" id="troca-codigo-destino" name="codigoDestino" class="form-control" placeholder="Código do produto que saiu" required disabled autocomplete="off">
@@ -63,9 +63,9 @@
                         </div>
                     </div>
 
-                    <div style="display: flex; gap: 10px; margin-top: 20px;">
-                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;" disabled>Salvar</button>
-                        <button type="button" id="btn-cancelar" class="btn-submit" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    <div class="form-actions form-actions-md">
+                        <button type="submit" id="submit-btn" class="btn-submit btn-inline" disabled>Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link btn-cancel">Cancelar</button>
                     </div>
                 </form>
             </div>

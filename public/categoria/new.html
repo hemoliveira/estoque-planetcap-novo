@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
@@ -11,7 +11,7 @@
 </head>
 
 <body>
-    <div class="login-container" style="margin-top: 80px;">
+    <div class="login-container container-top-lg">
         <div class="dashboard-card">
             <div class="card-header">
                 <div class="card-icon">
@@ -23,16 +23,16 @@
             </div>
             <div class="card-body">
                 <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
-                <div id="success-message" class="error-message" role="alert" aria-live="assertive" style="display: none; background-color: #d1fae5; border-color: #a7f3d0; color: #065f46;"></div>
+                <div id="success-message" class="error-message success-message" role="alert" aria-live="assertive" style="display: none;"></div>
 
                 <form id="categoria-form">
                     <div class="form-group">
                         <label for="categoria-nome" class="form-label">Nome</label>
                         <input type="text" id="categoria-nome" name="nome" class="form-control" placeholder="Nome da categoria" required autocomplete="off">
                     </div>
-                    <div style="display: flex; gap: 10px; margin-top: 10px;">
-                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;">Salvar</button>
-                        <button type="button" id="btn-cancelar" class="btn-submit" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    <div class="form-actions form-actions-sm">
+                        <button type="submit" id="submit-btn" class="btn-submit btn-inline">Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link btn-cancel">Cancelar</button>
                     </div>
                 </form>
             </div>

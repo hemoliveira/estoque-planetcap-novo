@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
@@ -12,7 +12,7 @@
 </head>
 
 <body>
-    <div class="dashboard-container" style="max-width: 800px; padding: 40px 20px;">
+    <div class="dashboard-container container-xl dashboard-form-container">
         <div class="dashboard-card">
             <div class="card-header">
                 <div class="card-icon">
@@ -24,10 +24,10 @@
             </div>
             <div class="card-body">
                 <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
-                <div id="success-message" class="error-message" role="alert" aria-live="assertive" style="display: none; background-color: #d1fae5; border-color: #a7f3d0; color: #065f46;"></div>
+                <div id="success-message" class="error-message success-message" role="alert" aria-live="assertive" style="display: none;"></div>
 
                 <form id="movimento-form">
-                    <div class="form-grid" style="margin-bottom: 24px;">
+                    <div class="form-grid form-grid-spaced">
                         <div class="form-group">
                             <label for="mov-data" class="form-label">Data Movimento</label>
                             <input type="date" id="mov-data" name="data" class="form-control" required>
@@ -38,7 +38,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="form-grid" style="margin-bottom: 24px;">
+                    <div class="form-grid form-grid-spaced">
                         <div class="form-group">
                             <label for="mov-total" class="form-label">Movimento TOTAL</label>
                             <input type="text" id="mov-total" name="movimentoTotal" class="form-control" placeholder="0,00">
@@ -64,7 +64,7 @@
                             <input type="text" id="mov-modaPraia" name="modaPraia" class="form-control" placeholder="0,00">
                         </div>
                     </div>
-                    <div class="form-grid" style="margin-bottom: 24px;">
+                    <div class="form-grid form-grid-spaced">
                         <div class="form-group">
                             <label for="mov-visaCredito" class="form-label">VISA Crédito</label>
                             <input type="text" id="mov-visaCredito" name="visaCredito" class="form-control" placeholder="0,00">
@@ -90,7 +90,7 @@
                             <input type="text" id="mov-hipercardCredito" name="hipercardCredito" class="form-control" placeholder="0,00">
                         </div>
                     </div>
-                    <div class="form-grid" style="margin-bottom: 24px;">
+                    <div class="form-grid form-grid-spaced">
                         <div class="form-group">
                             <label for="mov-depositoDinheiro" class="form-label">Dinheiro p/Depósito</label>
                             <input type="text" id="mov-depositoDinheiro" name="depositoDinheiro" class="form-control" placeholder="0,00">
@@ -110,28 +110,28 @@
                     </div>
 
                     <!-- Textareas -->
-                    <div class="form-group" style="margin-bottom: 18px;">
+                    <div class="form-group form-group-spaced">
                         <label for="mov-despesas" class="form-label">Despesas</label>
-                        <textarea id="mov-despesas" name="despesas" class="form-control" style="height: 80px; padding: 10px; resize: vertical;" placeholder="Descrição de despesas..."></textarea>
+                        <textarea id="mov-despesas" name="despesas" class="form-control textarea-compact" placeholder="Descrição de despesas..."></textarea>
                     </div>
-                    <div class="form-group" style="margin-bottom: 24px;">
+                    <div class="form-group form-group-spaced">
                         <label for="mov-observacoes" class="form-label">Observações</label>
-                        <textarea id="mov-observacoes" name="observacoes" class="form-control" style="height: 80px; padding: 10px; resize: vertical;" placeholder="Observações adicionais..."></textarea>
+                        <textarea id="mov-observacoes" name="observacoes" class="form-control textarea-compact" placeholder="Observações adicionais..."></textarea>
                     </div>
 
                     <!-- Produtos Consumidos -->
-                    <h3 style="margin-bottom: 15px; font-size: 15px; font-weight: 600; color: var(--accent-primary); display: flex; justify-content: space-between; align-items: center;">
+                    <h3 class="movimento-produtos-title">
                         <span>Baixa de Produtos Vendidos</span>
-                        <button type="button" id="btn-add-produto" class="btn-submit" style="margin-top: 0; height: 32px; padding: 0 12px; width: auto; font-size: 12px; font-weight: 600;">+ Adicionar Produto</button>
+                        <button type="button" id="btn-add-produto" class="btn-submit btn-small-strong">+ Adicionar Produto</button>
                     </h3>
-                    <div id="produtos-container" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px;">
+                    <div id="produtos-container" class="stacked-products form-grid-spaced">
                         <!-- dynamic products added here -->
                     </div>
 
                     <!-- Botões -->
-                    <div style="display: flex; gap: 10px; margin-top: 20px;">
-                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;">Salvar</button>
-                        <button type="button" id="btn-cancelar" class="menu-link" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    <div class="form-actions form-actions-md">
+                        <button type="submit" id="submit-btn" class="btn-submit btn-inline">Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link btn-cancel">Cancelar</button>
                     </div>
                 </form>
             </div>

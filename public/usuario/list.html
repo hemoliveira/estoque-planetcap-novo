@@ -14,7 +14,7 @@
 <body>
     <div class="dashboard-container">
         <!-- Filtros -->
-        <div class="dashboard-card" style="margin-bottom: 24px;">
+        <div class="dashboard-card section-card">
             <div class="card-header">
                 <div class="card-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -29,7 +29,7 @@
                         <label for="filtro-nome" class="form-label">Nome</label>
                         <input type="text" id="filtro-nome" name="nome" class="form-control" placeholder="Buscar por nome...">
                     </div>
-                    <div style="display: flex; gap: 10px; margin-bottom: 18px;">
+                    <div class="flex-gap-10">
                         <button type="submit" class="btn-submit">Buscar</button>
                         <button type="button" id="btn-limpar" class="menu-link">Cancelar</button>
                     </div>
@@ -39,8 +39,8 @@
 
         <!-- Listagem de Usuários -->
         <div class="dashboard-card">
-            <div class="card-header card-header-actions" style="display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="card-header card-header-actions" >
+                <div class="card-header-title">
                     <div class="card-icon">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -52,18 +52,18 @@
                     <h2 class="card-title">Usuários</h2>
                 </div>
                 <div class="action-btn-group">
-                    <button id="btn-adicionar" class="btn-submit" style="margin-top: 0; height: 36px; padding: 0 16px; width: auto; font-size: 13.5px;">Adicionar</button>
-                    <button id="btn-editar" class="btn-submit" style="margin-top: 0; height: 36px; padding: 0 16px; width: auto; font-size: 13.5px; background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);" disabled>Editar</button>
-                    <button id="btn-remover" class="btn-submit" style="margin-top: 0; height: 36px; padding: 0 16px; width: auto; font-size: 13.5px; background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);" disabled>Remover</button>
+                    <button id="btn-adicionar" class="btn-submit btn-list">Adicionar</button>
+                    <button id="btn-editar" class="btn-submit btn-list btn-edit" disabled>Editar</button>
+                    <button id="btn-remover" class="btn-submit btn-list btn-danger" disabled>Remover</button>
                 </div>
             </div>
             <div class="card-body">
                 <div class="table-container">
-                    <table class="modern-table">
+                    <table class="modern-table table-center">
                         <thead>
                             <tr>
-                                <th>Nome</th>
-                                <th>Perfil</th>
+                                <th class="w-50">Nome</th>
+                                <th class="w-50">Perfil</th>
                             </tr>
                         </thead>
                         <tbody id="usuarios-tbody">

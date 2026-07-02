@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
@@ -12,7 +12,7 @@
 </head>
 
 <body>
-    <div class="dashboard-container" style="max-width: 700px; margin-top: 40px;">
+    <div class="dashboard-container container-lg container-top-sm">
         <div class="dashboard-card">
             <div class="card-header">
                 <div class="card-icon">
@@ -25,15 +25,15 @@
             </div>
             <div class="card-body">
                 <div id="error-message" class="error-message" role="alert" aria-live="assertive" style="display: none;"></div>
-                <div id="success-message" class="error-message" role="alert" aria-live="assertive" style="display: none; background-color: #d1fae5; border-color: #a7f3d0; color: #065f46;"></div>
+                <div id="success-message" class="error-message success-message" role="alert" aria-live="assertive" style="display: none;"></div>
 
                 <form id="contagem-form">
-                    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 24px;">
-                        <div class="form-group" style="margin-bottom: 0;">
+                    <div class="form-grid form-grid-count">
+                        <div class="form-group form-group-flush">
                             <label for="contagem-data" class="form-label">Data</label>
                             <input type="date" id="contagem-data" name="data" class="form-control" required disabled>
                         </div>
-                        <div class="form-group" style="margin-bottom: 0;">
+                        <div class="form-group form-group-flush">
                             <label for="contagem-loja" class="form-label">Loja</label>
                             <select id="contagem-loja" name="loja" class="form-control" required disabled>
                                 <option value="">Carregando...</option>
@@ -41,10 +41,10 @@
                         </div>
                     </div>
 
-                    <div style="border-top: 1px solid var(--card-border); padding-top: 20px; margin-top: 20px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <h3 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--text-main);">Produtos</h3>
-                            <button type="button" id="btn-adicionar-produto" class="btn-submit" style="margin-top: 0; height: 32px; padding: 0 12px; width: auto; font-size: 12.5px; background: transparent; border: 1px dashed var(--accent-primary); color: var(--accent-primary);" disabled>+ Adicionar Produto</button>
+                    <div class="section-divider">
+                        <div class="section-heading-row">
+                            <h3 class="section-heading">Produtos</h3>
+                            <button type="button" id="btn-adicionar-produto" class="btn-submit btn-small-medium btn-dashed" disabled>+ Adicionar Produto</button>
                         </div>
 
                         <div id="produtos-container">
@@ -52,9 +52,9 @@
                         </div>
                     </div>
 
-                    <div style="display: flex; gap: 10px; margin-top: 24px; border-top: 1px solid var(--card-border); padding-top: 20px;">
-                        <button type="submit" id="submit-btn" class="btn-submit" style="margin-top: 0;" disabled>Salvar</button>
-                        <button type="button" id="btn-cancelar" class="menu-link" style="border: 1px solid var(--card-border); padding: 0 20px; height: 40px; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(255,255,255,0.4); color: var(--text-main); font-weight: 700; width: 100%; text-align: center;">Cancelar</button>
+                    <div class="form-actions form-actions-lg form-actions-bordered">
+                        <button type="submit" id="submit-btn" class="btn-submit btn-inline" disabled>Salvar</button>
+                        <button type="button" id="btn-cancelar" class="menu-link btn-cancel">Cancelar</button>
                     </div>
                 </form>
             </div>
