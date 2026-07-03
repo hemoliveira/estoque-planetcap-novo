@@ -7,6 +7,7 @@
         "dev": "node server.js",
         "start": "vercel dev",
         "deploy": "vercel --prod",
+        "backup": "powershell -File scripts/backup-db.ps1",
         "build": "echo 'Sem etapa de build necessaria'"
     },
     "dependencies": {
