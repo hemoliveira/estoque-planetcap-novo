@@ -267,24 +267,21 @@ router.post("/movimentacoes/editar", async (req, res) => {
             ])
         ]);
 
-        const itensUpdate = (async () => {
-            await sql`DELETE FROM movimento_produto WHERE id_movimento = ${numericId}`;
-            if (itens.length > 0) {
-                const valueStrings = [];
-                const params = [];
-                let paramIndex = 1;
-                for (const item of itens) {
-                    valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-                    params.push(numericId, item.idProduto, item.quantidade);
-                    paramIndex += 3;
-                }
-                await sql(`INSERT INTO movimento_produto (id_movimento, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
+        // DELETE + INSERT dos itens filhos e UPDATE do registro pai em 1 único
+        // round-trip atômico (tudo aplica ou nada aplica).
+        const statements = [sql`DELETE FROM movimento_produto WHERE id_movimento = ${numericId}`];
+        if (itens.length > 0) {
+            const valueStrings = [];
+            const params = [];
+            let paramIndex = 1;
+            for (const item of itens) {
+                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+                params.push(numericId, item.idProduto, item.quantidade);
+                paramIndex += 3;
             }
-        })();
-
-        // Independente dos itens filhos: roda em paralelo em vez de esperar
-        // o DELETE+INSERT acima terminar.
-        const registroUpdate = sql`
+            statements.push(sql(`INSERT INTO movimento_produto (id_movimento, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params));
+        }
+        statements.push(sql`
       UPDATE movimento SET
         id_loja = ${idLoja}, data = ${formattedDate}, usuario = ${username || "sistema"},
         data_atualizacao = ${hoje()},
@@ -298,9 +295,8 @@ router.post("/movimentacoes/editar", async (req, res) => {
         qtde_bones_bordados = ${qtdBordados}, qtde_bones_lisos = ${qtdLisos},
         despesas = ${despesas || ""}, observacoes = ${observacoes || ""}
       WHERE id = ${numericId}
-    `;
-
-        await Promise.all([itensUpdate, registroUpdate]);
+    `);
+        await sql.transaction(statements);
         res.json({ success: true });
     } catch (error) {
         res.json({ success: false, errors: { reason: error.toString() } });

@@ -80,27 +80,23 @@ router.post("/danificados/editar", async (req, res) => {
             ])
         ]);
 
-        const itensUpdate = (async () => {
-            await sql(`DELETE FROM danificado_produto WHERE id_danificado = $1`, [id]);
-            if (itens.length > 0) {
-                const valueStrings = [];
-                const params = [];
-                let paramIndex = 1;
-                for (const item of itens) {
-                    valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-                    params.push(id, item.idProduto, item.quantidade);
-                    paramIndex += 3;
-                }
-                await sql(`INSERT INTO danificado_produto (id_danificado, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
+        // DELETE + INSERT dos itens filhos e UPDATE do registro pai em 1 único
+        // round-trip atômico (tudo aplica ou nada aplica).
+        const statements = [sql(`DELETE FROM danificado_produto WHERE id_danificado = $1`, [id])];
+        if (itens.length > 0) {
+            const valueStrings = [];
+            const params = [];
+            let paramIndex = 1;
+            for (const item of itens) {
+                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+                params.push(id, item.idProduto, item.quantidade);
+                paramIndex += 3;
             }
-        })();
-
-        // Independente dos itens filhos: roda em paralelo em vez de esperar
-        // o DELETE+INSERT acima terminar.
-        const registroUpdate = sql(`UPDATE danificado SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
-            [idLoja, dateVal.date, username || "sistema", id]);
-
-        await Promise.all([itensUpdate, registroUpdate]);
+            statements.push(sql(`INSERT INTO danificado_produto (id_danificado, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params));
+        }
+        statements.push(sql(`UPDATE danificado SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
+            [idLoja, dateVal.date, username || "sistema", id]));
+        await sql.transaction(statements);
         res.json({ success: true });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
