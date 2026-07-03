@@ -32,12 +32,25 @@ router.post("/contagens/nova", async (req, res) => {
         const { data, loja, codigo, quantidade, username } = req.body;
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
-        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)]);
+        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true })]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const { id: idLoja } = storeVal; const itens = itemVal.items;
         const id = await crudNova("contagens", idLoja, dateVal.date, username, itens);
         if (!id) return res.json({ success: false, errors: { reason: "Já existe uma Contagem para esta loja com esta data!" } });
+
+        if (itens.length > 0) {
+            const valueStrings = [];
+            const params = [];
+            let paramIndex = 1;
+            for (const item of itens) {
+                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+                params.push(id, item.idProduto, item.quantidade);
+                paramIndex += 3;
+            }
+            await sql(`INSERT INTO contagem_produto (id_contagem, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
+        }
+
         await applyStockAbsoluteValues(itens.map(i => ({ idLoja, idProduto: i.idProduto, quantidade: i.quantidade })));
         res.json({ success: true, id });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
@@ -50,7 +63,7 @@ router.post("/contagens/editar", async (req, res) => {
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
         const [oldRows, storeVal, itemVal] = await Promise.all([
             sql`SELECT * FROM contagem WHERE id=$1 LIMIT 1`,
-            validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)
+            validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true })
         ]);
         if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Contagem não encontrada" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
@@ -62,8 +75,22 @@ router.post("/contagens/editar", async (req, res) => {
             salvarHistorico("contagens", id, old, username),
             applyStockAbsoluteValues(itens.map(i => ({ idLoja, idProduto: i.idProduto, quantidade: i.quantidade })))
         ]);
-        await sql(`UPDATE contagem SET id_loja=$1,data=$2::date,usuario=$3,itens=$4::jsonb WHERE id=$5`,
-            [idLoja, dateVal.date, username || "sistema", JSON.stringify(itens), id]);
+
+        await sql(`DELETE FROM contagem_produto WHERE id_contagem = $1`, [id]);
+        if (itens.length > 0) {
+            const valueStrings = [];
+            const params = [];
+            let paramIndex = 1;
+            for (const item of itens) {
+                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+                params.push(id, item.idProduto, item.quantidade);
+                paramIndex += 3;
+            }
+            await sql(`INSERT INTO contagem_produto (id_contagem, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
+        }
+
+        await sql(`UPDATE contagem SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
+            [idLoja, dateVal.date, username || "sistema", id]);
         res.json({ success: true });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });

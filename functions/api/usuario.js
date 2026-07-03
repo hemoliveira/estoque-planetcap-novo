@@ -271,10 +271,9 @@ router.post("/usuarios/deletar", async (req, res) => {
 // ── Lojas permitidas por usuário ──────────────────────────────────────────────
 
 router.get("/usuario/lojas", async (req, res) => {
-    const { username } = req.query;
     try {
         const [{ exists, lojaIds }, { lojasList }] = await Promise.all([
-            getUserLojaAccess(username),
+            getUserLojaAccess(req.user.username),
             getMapeamentosRelatorios()
         ]);
         if (!exists) return res.json({ total: 0, results: [] });

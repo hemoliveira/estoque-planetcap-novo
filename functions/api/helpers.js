@@ -12,6 +12,18 @@ function normalizeFiltroId(value) {
     return String(value).trim();
 }
 
+function normalizeNome(nome) {
+    return String(nome || "").trim().toUpperCase();
+}
+
+// Vazio/ausente vira 0; texto não numérico é rejeitado (null) em vez de
+// zerado silenciosamente.
+function parseQtdField(val) {
+    if (val === undefined || val === null || val === "") return 0;
+    const parsed = Number.parseInt(val, 10);
+    return Number.isNaN(parsed) ? null : parsed;
+}
+
 function textoContem(valor, filtro) {
     if (!filtro) return true;
     return String(valor || "").toLowerCase().includes(String(filtro).toLowerCase());
@@ -194,6 +206,30 @@ async function buscarProdutosPorIds(produtoIds) {
 
 // ── Resumo financeiro (usado por relatórios) ──────────────────────────────────
 
+// Mapeia os 16 campos financeiros/quantidade de uma linha de `movimento`
+// (snake_case do banco) para o formato camelCase usado pela API. Compartilhado
+// entre GET /movimentacoes, GET /movimentacoes/:id e obterResumoFinanceiro.
+function mapMovimentoValores(r) {
+    return {
+        movimentoTotal: parseFloat(r.movimento_total) || 0,
+        planos: parseFloat(r.planos) || 0,
+        criacoes: parseFloat(r.criacoes) || 0,
+        acessorios: parseFloat(r.acessorios) || 0,
+        costuras: parseFloat(r.costuras) || 0,
+        modaPraia: parseFloat(r.moda_praia) || 0,
+        visaCredito: parseFloat(r.visa_credito) || 0,
+        visaDebito: parseFloat(r.visa_debito) || 0,
+        masterCredito: parseFloat(r.master_credito) || 0,
+        masterDebito: parseFloat(r.master_debito) || 0,
+        amexCredito: parseFloat(r.amex_credito) || 0,
+        hipercardCredito: parseFloat(r.hipercard_credito) || 0,
+        depositoDinheiro: parseFloat(r.deposito_dinheiro) || 0,
+        depositoCheque: parseFloat(r.deposito_cheque) || 0,
+        qtdeBonesBordados: parseInt(r.qtde_bones_bordados) || 0,
+        qtdeBonesLisos: parseInt(r.qtde_bones_lisos) || 0
+    };
+}
+
 const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
     const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
 
@@ -210,24 +246,7 @@ const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
     const financeiro = {};
     rows.forEach(r => {
         if (!financeiro[r.data]) financeiro[r.data] = {};
-        financeiro[r.data][r.id_loja] = {
-            movimentoTotal: parseFloat(r.movimento_total) || 0,
-            planos: parseFloat(r.planos) || 0,
-            criacoes: parseFloat(r.criacoes) || 0,
-            acessorios: parseFloat(r.acessorios) || 0,
-            costuras: parseFloat(r.costuras) || 0,
-            modaPraia: parseFloat(r.moda_praia) || 0,
-            visaCredito: parseFloat(r.visa_credito) || 0,
-            visaDebito: parseFloat(r.visa_debito) || 0,
-            masterCredito: parseFloat(r.master_credito) || 0,
-            masterDebito: parseFloat(r.master_debito) || 0,
-            amexCredito: parseFloat(r.amex_credito) || 0,
-            hipercardCredito: parseFloat(r.hipercard_credito) || 0,
-            depositoDinheiro: parseFloat(r.deposito_dinheiro) || 0,
-            depositoCheque: parseFloat(r.deposito_cheque) || 0,
-            qtdeBonesBordados: parseInt(r.qtde_bones_bordados) || 0,
-            qtdeBonesLisos: parseInt(r.qtde_bones_lisos) || 0
-        };
+        financeiro[r.data][r.id_loja] = mapMovimentoValores(r);
     });
     return financeiro;
 };
@@ -239,11 +258,11 @@ const handleCollectionList = async (tabelaSql, req, res) => {
         return res.json({ total: 0, results: [] });
     }
     try {
-        const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
+        const { DATA_INICIAL, DATA_FINAL, LOJA } = req.query;
         const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
         const [{ lojaMap }, { lojaIds: userLojas }] = await Promise.all([
             getMapeamentosRelatorios(),
-            getUserLojaAccess(username)
+            getUserLojaAccess(req.user.username)
         ]);
 
         if (userLojas && userLojas.length === 0 && tabelaSql !== "previsoes") {
@@ -349,6 +368,26 @@ async function getOne(tabela, id, lojaMap) {
         r.itens = itensRows;
     }
 
+    if (tabela === "contagens") {
+        const itensRows = await sql`
+      SELECT cp.id_produto AS "idProduto", p.codigo, cp.quantidade, p.descricao
+      FROM contagem_produto cp
+      JOIN produto p ON cp.id_produto = p.id
+      WHERE cp.id_contagem = ${id}
+    `;
+        r.itens = itensRows;
+    }
+
+    if (tabela === "danificados") {
+        const itensRows = await sql`
+      SELECT dp.id_produto AS "idProduto", p.codigo, dp.quantidade, p.descricao
+      FROM danificado_produto dp
+      JOIN produto p ON dp.id_produto = p.id
+      WHERE dp.id_danificado = ${id}
+    `;
+        r.itens = itensRows;
+    }
+
     const extra = tabela === "transferencias"
         ? {
             lojaOrigemNome: lojaMap[r.id_loja_origem] || "", lojaDestinoNome: lojaMap[r.id_loja_destino] || "",
@@ -360,17 +399,35 @@ async function getOne(tabela, id, lojaMap) {
 
 async function checkDup(tabela, campo, idLoja, data, excludeId = null) {
     const singularTable = COLLECTION_TABLE_MAP[tabela] || tabela;
-    const extra = excludeId ? ` AND id != ${Number(excludeId)}` : "";
-    const rows = await sql(`SELECT id FROM ${singularTable} WHERE ${campo} = $1 AND data = $2::date${extra} LIMIT 1`, [idLoja, data]);
+    const params = [idLoja, data];
+    let extra = "";
+    if (excludeId) {
+        params.push(excludeId);
+        extra = ` AND id != $${params.length}`;
+    }
+    const rows = await sql(`SELECT id FROM ${singularTable} WHERE ${campo} = $1 AND data = $2::date${extra} LIMIT 1`, params);
     return rows.length > 0;
 }
 
 async function crudNova(tabela, idLoja, data, username, itens, extra = {}) {
     const singularTable = COLLECTION_TABLE_MAP[tabela] || tabela;
-    const campos = ["id_loja", "data", "usuario", "itens"];
-    const valores = [`'${idLoja}'`, `'${data}'::date`, `'${(username || "sistema").replace(/'/g, "''")}'`, `$1::jsonb`];
-    Object.keys(extra).forEach((k, i) => { campos.push(k); valores.push(`$${i + 2}`); });
-    const params = [JSON.stringify(itens), ...Object.values(extra)];
+    const campos = ["id_loja", "data", "usuario"];
+    const params = [idLoja, data, username || "sistema"];
+    const valores = ["$1", "$2::date", "$3"];
+
+    // Only non-normalized tables store the "itens" JSONB column
+    const tablesWithJsonbItens = ["transferencias"];
+    if (tablesWithJsonbItens.includes(tabela)) {
+        campos.push("itens");
+        params.push(JSON.stringify(itens));
+        valores.push(`$${params.length}::jsonb`);
+    }
+
+    Object.keys(extra).forEach((k) => {
+        campos.push(k);
+        params.push(extra[k]);
+        valores.push(`$${params.length}`);
+    });
     const rows = await sql(
         `INSERT INTO ${singularTable} (${campos.join(",")}) VALUES (${valores.join(",")}) ON CONFLICT (id_loja, data) DO NOTHING RETURNING id`,
         params
@@ -383,6 +440,8 @@ module.exports = {
     applyStockAbsoluteValues,
     floatVal,
     normalizeFiltroId,
+    normalizeNome,
+    parseQtdField,
     textoContem,
     resolveDateRange,
     resolveLojaIdByNomeOuId,
@@ -392,6 +451,7 @@ module.exports = {
     getMapeamentosRelatorios,
     invalidateMapeamentosRelatorios,
     obterResumoFinanceiro,
+    mapMovimentoValores,
     handleCollectionList,
     salvarHistorico,
     getOne,

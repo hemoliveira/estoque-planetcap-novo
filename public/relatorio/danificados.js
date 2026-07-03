@@ -47,7 +47,7 @@
         const loja = document.getElementById('filtro-loja').value;
         const fornecedorId = document.getElementById('filtro-fornecedor').value;
         const categoriaId = document.getElementById('filtro-categoria').value;
-        const codigo = null;
+        const codigo = document.getElementById('filtro-codigo').value;
         const username = getCookie('usuario') || window.usuario;
 
         if (!di || !df) {

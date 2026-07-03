@@ -57,8 +57,13 @@ async function validateStoreByName(storeName) {
 
 /**
  * Valida a lista de códigos de produtos e suas quantidades.
+ * Por padrão rejeita quantidade não numérica ou negativa; passe
+ * { allowNegative: true } para telas como contagem, onde uma quantidade
+ * negativa é um ajuste válido (não uma entrada/saída de estoque).
  */
-async function validateProductsAndQuantities(codes, quantities) {
+async function validateProductsAndQuantities(codes, quantities, options = {}) {
+    const { allowNegative = false } = options;
+
     if (!codes) {
         return { success: true, items: [] };
     }
@@ -71,10 +76,22 @@ async function validateProductsAndQuantities(codes, quantities) {
         return { success: true, items: [] };
     }
 
-    const normalizedQts = cleanCods.map((_, idx) => {
-        const val = parseInt(qts[idx]);
-        return isNaN(val) ? 0 : val;
-    });
+    const normalizedQts = [];
+    for (let i = 0; i < cleanCods.length; i++) {
+        const raw = qts[i];
+        if (raw === undefined || raw === null || raw === "") {
+            normalizedQts.push(0);
+            continue;
+        }
+        const val = Number.parseInt(raw, 10);
+        if (Number.isNaN(val)) {
+            return { success: false, reason: `Quantidade inválida para o produto ${cleanCods[i]}.` };
+        }
+        if (!allowNegative && val < 0) {
+            return { success: false, reason: `Quantidade não pode ser negativa para o produto ${cleanCods[i]}.` };
+        }
+        normalizedQts.push(val);
+    }
 
     try {
         const uniqueCods = [...new Set(cleanCods)];

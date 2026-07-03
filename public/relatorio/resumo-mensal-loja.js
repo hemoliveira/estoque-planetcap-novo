@@ -33,33 +33,27 @@
             return;
         }
 
-        populateCombo('/api/usuario/lojas?username=' + encodeURIComponent(username), 'filtro-loja', 'Selecione...')
-            .then(() => {
-                const lojaSelect = document.getElementById('filtro-loja');
-                if (lojaSelect.options.length > 1) {
-                    lojaSelect.selectedIndex = 1;
-                    gerarRelatorio();
-                }
-            });
-    }
-
-    function populateCombo(url, elementId, defaultOptionText) {
-        return fetch(url)
+        const select = document.getElementById('filtro-loja');
+        fetch('/api/usuario/lojas?username=' + encodeURIComponent(username))
             .then(res => res.json())
             .then(data => {
-                const select = document.getElementById(elementId);
-                const items = data.results || (Array.isArray(data) ? data : []);
+                const lojas = data.results || data;
                 EstoqueDOM.setSelectOptions(
                     select,
-                    items,
-                    defaultOptionText,
-                    item => item.id,
-                    item => item.nome || item.descricao || item.id
+                    lojas,
+                    'Selecione...',
+                    loja => loja.id,
+                    loja => loja.nome
                 );
+                if (select.options.length > 1) {
+                    select.selectedIndex = 1;
+                    gerarRelatorio();
+                }
             })
             .catch(err => {
-            if (err.name === 'AbortError') return;
-                console.error(`Erro ao preencher combo ${elementId}:`, err);
+                if (err.name === 'AbortError') return;
+                console.error('Erro ao carregar lojas:', err);
+                EstoqueDOM.setSelectOptions(select, [], 'Erro ao carregar lojas', loja => loja.id, loja => loja.nome);
             });
     }
 

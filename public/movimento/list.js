@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let selectedId = null;
     let selectedRow = null;
     let activeController = null;
+    const username = getCookie('usuario') || window.usuario;
 
     filtroDiInput.value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
     filtroDfInput.value = formatDateForApi(defaultEndDateLastDayOfMonth());

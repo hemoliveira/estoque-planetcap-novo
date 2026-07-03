@@ -1,13 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../db");
-const { invalidateMapeamentosRelatorios } = require("./helpers");
-
-function normalizeNome(nome) {
-    return String(nome || "")
-        .trim()
-        .toUpperCase();
-}
+const { invalidateMapeamentosRelatorios, normalizeNome } = require("./helpers");
 
 function mapCategoria(row) {
     return { id: row.id, nome: row.nome };

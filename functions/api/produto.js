@@ -3,6 +3,18 @@ const router = express.Router();
 const { sql } = require("../db");
 const { getMapeamentosRelatorios, floatVal } = require("./helpers");
 
+function mapProduto(r) {
+    return {
+        id: r.id,
+        codigo: r.codigo,
+        descricao: r.descricao,
+        valorCusto: parseFloat(Number(r.valor_custo).toFixed(2)) || 0,
+        valorVenda: parseFloat(Number(r.valor_venda).toFixed(2)) || 0,
+        categoria: r.categoria || "",
+        fornecedor: r.fornecedor || ""
+    };
+}
+
 router.get("/", async (req, res) => {
     try {
         const { codigo, descricao, categoriaId, fornecedorId } = req.query;
@@ -31,15 +43,7 @@ router.get("/", async (req, res) => {
 
         res.json({
             total: rows.length,
-            results: rows.map(r => ({
-                id: r.id,
-                codigo: r.codigo,
-                descricao: r.descricao,
-                valorCusto: parseFloat(Number(r.valor_custo).toFixed(2)) || 0,
-                valorVenda: parseFloat(Number(r.valor_venda).toFixed(2)) || 0,
-                categoria: r.categoria || "",
-                fornecedor: r.fornecedor || ""
-            }))
+            results: rows.map(mapProduto)
         });
     } catch (error) {
         res.status(500).json({ success: false, errors: { reason: error.toString() } });
@@ -65,18 +69,9 @@ router.get("/:id", async (req, res) => {
         if (rows.length === 0) {
             return res.status(404).json({ success: false, errors: { reason: "Produto não encontrado!" } });
         }
-        const r = rows[0];
         res.json({
             success: true,
-            data: {
-                id: r.id,
-                codigo: r.codigo,
-                descricao: r.descricao,
-                valorCusto: parseFloat(Number(r.valor_custo).toFixed(2)) || 0,
-                valorVenda: parseFloat(Number(r.valor_venda).toFixed(2)) || 0,
-                categoria: r.categoria || "",
-                fornecedor: r.fornecedor || ""
-            }
+            data: mapProduto(rows[0])
         });
     } catch (error) {
         res.status(500).json({ success: false, errors: { reason: error.toString() } });

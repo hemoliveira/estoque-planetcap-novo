@@ -39,13 +39,20 @@ function compareByFornecedorECodigo(a, b) {
     return a.codigo.localeCompare(b.codigo);
 }
 
+// Compara um id vindo do banco (pode ser number, ex: INT, ou string, ex: BIGINT)
+// com um id de filtro (sempre string, via normalizeFiltroId) sem depender do
+// tipo que o driver decidiu usar para a coluna.
+function matchesId(value, filterId) {
+    return String(value) === filterId;
+}
+
 // ── Helper: acumulado por produto (movimentacoes/entradas/danificados/contagens)
 
 const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
     try {
-        const { codigo, fornecedor, fornecedorId, categoria, categoriaId, dataInicial, dataFinal, loja, username } = req.body;
+        const { codigo, fornecedor, fornecedorId, categoria, categoriaId, dataInicial, dataFinal, loja } = req.body;
         const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = await getMapeamentosRelatorios();
-        const { lojasPermitidas, isRestricted } = await resolveUserLojas(username, lojasList);
+        const { lojasPermitidas, isRestricted } = await resolveUserLojas(req.user.username, lojasList);
         const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
 
         const catId = normalizeFiltroId(categoriaId);
@@ -106,8 +113,8 @@ const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
             const catNome = catMap[p.idCategoria] || "";
             const fornNome = fornMap[p.idFornecedor] || "";
 
-            if (catId && p.idCategoria !== catId) return;
-            if (fornId && p.idFornecedor !== fornId) return;
+            if (catId && !matchesId(p.idCategoria, catId)) return;
+            if (fornId && !matchesId(p.idFornecedor, fornId)) return;
             if (!textoContem(p.codigo, codigo)) return;
             if (!fornId && !textoContem(fornNome, fornecedor)) return;
             if (!catId && !textoContem(catNome, categoria)) return;
@@ -146,12 +153,12 @@ const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
 
 router.post("/estoque-geral", async (req, res) => {
     try {
-        const { codigo, descricao, categoria, categoriaId, fornecedor, fornecedorId, periodo, lojaId, username } = req.body;
+        const { codigo, descricao, categoria, categoriaId, fornecedor, fornecedorId, periodo, lojaId } = req.body;
         const catId = normalizeFiltroId(categoriaId);
         const fornId = normalizeFiltroId(fornecedorId);
 
         const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = await getMapeamentosRelatorios();
-        const { lojasPermitidas, isRestricted } = await resolveUserLojas(username, lojasList);
+        const { lojasPermitidas, isRestricted } = await resolveUserLojas(req.user.username, lojasList);
         const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
         const lojaIdVal = resolveLojaIdByNomeOuId(lojaId, lojaMap);
 
@@ -253,9 +260,9 @@ router.post("/contagens", (req, res) => processAcumuladoPorProduto("contagens", 
 // ── 8.6. Transferências ───────────────────────────────────────────────────────
 router.post("/transferencias", async (req, res) => {
     try {
-        const { codigo, fornecedor, fornecedorId, categoria, categoriaId, dataInicial, dataFinal, lojaOrigem, lojaDestino, username } = req.body;
+        const { codigo, fornecedor, fornecedorId, categoria, categoriaId, dataInicial, dataFinal, lojaOrigem, lojaDestino } = req.body;
         const { catMap, fornMap, fornOrdem, lojaMap, lojasList } = await getMapeamentosRelatorios();
-        const { lojasPermitidas, isRestricted } = await resolveUserLojas(username, lojasList);
+        const { lojasPermitidas, isRestricted } = await resolveUserLojas(req.user.username, lojasList);
         const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
 
         const catId = normalizeFiltroId(categoriaId);
@@ -298,8 +305,8 @@ router.post("/transferencias", async (req, res) => {
                 if (!p) return;
                 const catNome = catMap[p.idCategoria] || "";
                 const fornNome = fornMap[p.idFornecedor] || "";
-                if (catId && p.idCategoria !== catId) return;
-                if (fornId && p.idFornecedor !== fornId) return;
+                if (catId && !matchesId(p.idCategoria, catId)) return;
+                if (fornId && !matchesId(p.idFornecedor, fornId)) return;
                 if (!textoContem(p.codigo, codigo)) return;
                 if (!fornId && !textoContem(fornNome, fornecedor)) return;
                 if (!catId && !textoContem(catNome, categoria)) return;
@@ -328,12 +335,12 @@ router.post("/transferencias", async (req, res) => {
 // ── 8.7. Resumo Mensal ────────────────────────────────────────────────────────
 router.post("/resumo-mensal", async (req, res) => {
     try {
-        const { dataInicial, dataFinal, username } = req.body;
+        const { dataInicial, dataFinal } = req.body;
         const [{ lojasList }, financeiro] = await Promise.all([
             getMapeamentosRelatorios(),
             obterResumoFinanceiro(dataInicial, dataFinal)
         ]);
-        const { lojasPermitidas } = await resolveUserLojas(username, lojasList);
+        const { lojasPermitidas } = await resolveUserLojas(req.user.username, lojasList);
 
         const datas = Object.keys(financeiro).sort();
         const results = datas.map(d => {
@@ -358,9 +365,9 @@ router.post("/resumo-mensal", async (req, res) => {
 // ── 8.8. Resumo Mensal por Loja ───────────────────────────────────────────────
 router.post("/resumo-mensal-loja", async (req, res) => {
     try {
-        const { dataInicial, dataFinal, loja, username } = req.body;
+        const { dataInicial, dataFinal, loja } = req.body;
         const { lojaMap, lojasList } = await getMapeamentosRelatorios();
-        const { lojasPermitidas } = await resolveUserLojas(username, lojasList);
+        const { lojasPermitidas } = await resolveUserLojas(req.user.username, lojasList);
         const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
 
         const idLoja = resolveLojaIdByNomeOuId(loja, lojaMap) || loja;
@@ -402,12 +409,12 @@ router.post("/resumo-mensal-loja", async (req, res) => {
 // ── 8.9. Cartões ──────────────────────────────────────────────────────────────
 router.post("/cartoes", async (req, res) => {
     try {
-        const { dataInicial, dataFinal, username } = req.body;
+        const { dataInicial, dataFinal } = req.body;
         const [{ lojasList }, financeiro] = await Promise.all([
             getMapeamentosRelatorios(),
             obterResumoFinanceiro(dataInicial, dataFinal)
         ]);
-        const { lojasPermitidas } = await resolveUserLojas(username, lojasList);
+        const { lojasPermitidas } = await resolveUserLojas(req.user.username, lojasList);
 
         const datas = Object.keys(financeiro).sort();
         const results = datas.map(d => {
@@ -429,9 +436,9 @@ router.post("/cartoes", async (req, res) => {
 // ── 8.10. Cartões por Loja ────────────────────────────────────────────────────
 router.post("/cartoes-loja", async (req, res) => {
     try {
-        const { dataInicial, dataFinal, loja, username } = req.body;
+        const { dataInicial, dataFinal, loja } = req.body;
         const { lojaMap, lojasList } = await getMapeamentosRelatorios();
-        const { lojasPermitidas } = await resolveUserLojas(username, lojasList);
+        const { lojasPermitidas } = await resolveUserLojas(req.user.username, lojasList);
         const lojaIdsPermitidas = getLojaIds(lojasPermitidas);
 
         const idLoja = resolveLojaIdByNomeOuId(loja, lojaMap) || loja;

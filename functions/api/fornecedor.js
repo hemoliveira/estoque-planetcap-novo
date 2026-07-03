@@ -1,11 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../db");
-const { invalidateMapeamentosRelatorios } = require("./helpers");
-
-function normalizeNome(nome) {
-    return String(nome || "").trim().toUpperCase();
-}
+const { invalidateMapeamentosRelatorios, normalizeNome } = require("./helpers");
 
 function parseOrdem(value) {
     const parsed = Number.parseInt(value, 10);

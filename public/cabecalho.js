@@ -296,3 +296,26 @@ function formatDateForApi(date) {
     if (!(date instanceof Date)) return '';
     return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
 }
+
+// Injeta favicon dinamicamente caso não exista na página
+function injectFavicon() {
+    if (!document.head || document.querySelector("link[rel*='icon']")) return;
+    
+    const linkSvg = document.createElement('link');
+    linkSvg.rel = 'icon';
+    linkSvg.type = 'image/svg+xml';
+    linkSvg.href = '/favicon.svg';
+    document.head.appendChild(linkSvg);
+
+    const linkPng = document.createElement('link');
+    linkPng.rel = 'alternate icon';
+    linkPng.type = 'image/png';
+    linkPng.href = '/favicon.png';
+    document.head.appendChild(linkPng);
+
+    const linkIco = document.createElement('link');
+    linkIco.rel = 'shortcut icon';
+    linkIco.href = '/favicon.ico';
+    document.head.appendChild(linkIco);
+}
+injectFavicon();

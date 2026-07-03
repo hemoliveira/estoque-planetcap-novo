@@ -50,6 +50,11 @@
         const codigo = document.getElementById('filtro-codigo').value;
         const username = getCookie('usuario') || window.usuario;
 
+        if (!di || !df) {
+            alert('Preencha as datas inicial e final.');
+            return;
+        }
+
         const payload = {
             username: username,
             dataInicial: di,

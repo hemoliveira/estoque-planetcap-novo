@@ -8,7 +8,8 @@ const {
     getMapeamentosRelatorios,
     applyStockDeltas,
     salvarHistorico,
-    getUserLojaAccess
+    getUserLojaAccess,
+    parseQtdField
 } = require("./helpers");
 
 const {
@@ -20,11 +21,11 @@ const hoje = () => new Date().toISOString().split("T")[0];
 
 router.get("/trocas", async (req, res) => {
     try {
-        const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
+        const { DATA_INICIAL, DATA_FINAL, LOJA } = req.query;
         const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
         const [{ lojaMap }, { lojaIds: userLojas }] = await Promise.all([
             getMapeamentosRelatorios(),
-            getUserLojaAccess(username)
+            getUserLojaAccess(req.user.username)
         ]);
 
         if (userLojas && userLojas.length === 0) return res.json({ total: 0, results: [] });
@@ -107,8 +108,9 @@ router.post("/trocas/nova", async (req, res) => {
         if (psRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
 
         const idLoja = storeVal.id;
-        const qtdE = parseInt(qtdeOrigem) || 0;
-        const qtdS = parseInt(qtdeDestino) || 0;
+        const qtdE = parseQtdField(qtdeOrigem);
+        const qtdS = parseQtdField(qtdeDestino);
+        if (qtdE === null || qtdS === null) return res.json({ success: false, errors: { reason: "Quantidade deve ser um número válido." } });
         if (qtdE < 0 || qtdS < 0) return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
 
         const rows = await sql`
@@ -160,8 +162,9 @@ router.post("/trocas/editar", async (req, res) => {
 
         const old = oldRows[0];
         const idLoja = storeVal.id;
-        const qtdE = parseInt(qtdeOrigem) || 0;
-        const qtdS = parseInt(qtdeDestino) || 0;
+        const qtdE = parseQtdField(qtdeOrigem);
+        const qtdS = parseQtdField(qtdeDestino);
+        if (qtdE === null || qtdS === null) return res.json({ success: false, errors: { reason: "Quantidade deve ser um número válido." } });
         if (qtdE < 0 || qtdS < 0) return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
 
         await Promise.all([

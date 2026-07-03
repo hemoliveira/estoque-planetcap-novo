@@ -92,8 +92,8 @@ router.post("/entradas/editar", async (req, res) => {
             }
             await sql(`INSERT INTO entrada_produto (id_entrada, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
         }
-        await sql(`UPDATE entrada SET id_loja=$1,data=$2::date,usuario=$3,itens=$4::jsonb WHERE id=$5`,
-            [idLoja, dateVal.date, username || "sistema", JSON.stringify(itens), id]);
+        await sql(`UPDATE entrada SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
+            [idLoja, dateVal.date, username || "sistema", id]);
         res.json({ success: true });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });

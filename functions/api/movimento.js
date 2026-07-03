@@ -9,7 +9,9 @@ const {
     floatVal,
     applyStockDeltas,
     salvarHistorico,
-    getUserLojaAccess
+    getUserLojaAccess,
+    mapMovimentoValores,
+    parseQtdField
 } = require("./helpers");
 
 const {
@@ -20,13 +22,45 @@ const {
 
 const hoje = () => new Date().toISOString().split("T")[0];
 
+const MONEY_FIELDS = [
+    ["movimentoTotal", "Movimento TOTAL"],
+    ["planos", "Planos"],
+    ["criacoes", "Criações"],
+    ["acessorios", "Acessórios"],
+    ["costuras", "Costuras"],
+    ["modaPraia", "Moda Praia"],
+    ["visaCredito", "VISA Crédito"],
+    ["visaDebito", "VISA Débito"],
+    ["masterCredito", "MASTER Crédito"],
+    ["masterDebito", "MASTER Débito"],
+    ["amexCredito", "AMEX Crédito"],
+    ["hipercardCredito", "HIPERCARD Crédito"],
+    ["depositoDinheiro", "Dinheiro p/Depósito"],
+    ["depositoCheque", "Cheque p/Depósito"]
+];
+
+// Converte os campos financeiros com floatVal e rejeita valores não numéricos
+// em vez de deixar passar NaN, que o Postgres aceita como valor válido de
+// NUMERIC e grava silenciosamente (e nunca mais sai de lá).
+function parseMoneyFields(body) {
+    const values = {};
+    for (const [key, label] of MONEY_FIELDS) {
+        const parsed = floatVal(body[key]);
+        if (Number.isNaN(parsed)) {
+            return { success: false, reason: `Valor inválido no campo "${label}".` };
+        }
+        values[key] = parsed;
+    }
+    return { success: true, values };
+}
+
 router.get("/movimentacoes", async (req, res) => {
     try {
-        const { DATA_INICIAL, DATA_FINAL, LOJA, username } = req.query;
+        const { DATA_INICIAL, DATA_FINAL, LOJA } = req.query;
         const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
         const [{ lojaMap }, { lojaIds: userLojas }] = await Promise.all([
             getMapeamentosRelatorios(),
-            getUserLojaAccess(username)
+            getUserLojaAccess(req.user.username)
         ]);
 
         if (userLojas && userLojas.length === 0) return res.json({ total: 0, results: [] });
@@ -48,7 +82,7 @@ router.get("/movimentacoes", async (req, res) => {
               qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes
        FROM movimento
        WHERE data >= $1::date AND data <= $2::date ${extra}
-       ORDER BY data DESC LIMIT 200`,
+       ORDER BY data DESC`,
             params
         );
 
@@ -59,22 +93,7 @@ router.get("/movimentacoes", async (req, res) => {
                 data: r.data,
                 loja: lojaMap[r.id_loja] || "",
                 idLoja: r.id_loja,
-                movimentoTotal: parseFloat(r.movimento_total) || 0,
-                planos: parseFloat(r.planos) || 0,
-                criacoes: parseFloat(r.criacoes) || 0,
-                acessorios: parseFloat(r.acessorios) || 0,
-                costuras: parseFloat(r.costuras) || 0,
-                modaPraia: parseFloat(r.moda_praia) || 0,
-                visaCredito: parseFloat(r.visa_credito) || 0,
-                visaDebito: parseFloat(r.visa_debito) || 0,
-                masterCredito: parseFloat(r.master_credito) || 0,
-                masterDebito: parseFloat(r.master_debito) || 0,
-                amexCredito: parseFloat(r.amex_credito) || 0,
-                hipercardCredito: parseFloat(r.hipercard_credito) || 0,
-                depositoDinheiro: parseFloat(r.deposito_dinheiro) || 0,
-                depositoCheque: parseFloat(r.deposito_cheque) || 0,
-                qtdeBonesBordados: parseInt(r.qtde_bones_bordados) || 0,
-                qtdeBonesLisos: parseInt(r.qtde_bones_lisos) || 0,
+                ...mapMovimentoValores(r),
                 despesas: r.despesas || "",
                 observacoes: r.observacoes || ""
             }))
@@ -86,26 +105,29 @@ router.get("/movimentacoes", async (req, res) => {
 
 router.get("/movimentacoes/:id", async (req, res) => {
     try {
+        const numericId = Number.parseInt(req.params.id, 10);
+        if (Number.isNaN(numericId)) return res.status(404).send("Não encontrado");
+
         const [rows, { lojaMap }] = await Promise.all([
-            sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${req.params.id} LIMIT 1`,
+            sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${numericId} LIMIT 1`,
             getMapeamentosRelatorios()
         ]);
         if (rows.length === 0) return res.status(404).send("Não encontrado");
         const r = rows[0];
+
+        const itensRows = await sql`
+            SELECT mp.id_produto AS "idProduto", p.codigo, mp.quantidade, p.descricao
+            FROM movimento_produto mp
+            JOIN produto p ON mp.id_produto = p.id
+            WHERE mp.id_movimento = ${numericId}
+        `;
+
         res.json({
             id: r.id, idLoja: r.id_loja, data: r.data_str,
             lojaNome: lojaMap[r.id_loja] || "",
-            movimentoTotal: parseFloat(r.movimento_total) || 0,
-            planos: parseFloat(r.planos) || 0, criacoes: parseFloat(r.criacoes) || 0,
-            acessorios: parseFloat(r.acessorios) || 0, costuras: parseFloat(r.costuras) || 0,
-            modaPraia: parseFloat(r.moda_praia) || 0,
-            visaCredito: parseFloat(r.visa_credito) || 0, visaDebito: parseFloat(r.visa_debito) || 0,
-            masterCredito: parseFloat(r.master_credito) || 0, masterDebito: parseFloat(r.master_debito) || 0,
-            amexCredito: parseFloat(r.amex_credito) || 0, hipercardCredito: parseFloat(r.hipercard_credito) || 0,
-            depositoDinheiro: parseFloat(r.deposito_dinheiro) || 0, depositoCheque: parseFloat(r.deposito_cheque) || 0,
-            qtdeBonesBordados: parseInt(r.qtde_bones_bordados) || 0, qtdeBonesLisos: parseInt(r.qtde_bones_lisos) || 0,
+            ...mapMovimentoValores(r),
             despesas: r.despesas || "", observacoes: r.observacoes || "",
-            itens: r.itens || [], usuario: r.usuario || ""
+            itens: itensRows, usuario: r.usuario || ""
         });
     } catch (error) {
         res.status(500).send(error.toString());
@@ -114,9 +136,7 @@ router.get("/movimentacoes/:id", async (req, res) => {
 
 router.post("/movimentacoes/nova", async (req, res) => {
     try {
-        const { data, loja, movimentoTotal, planos, criacoes, acessorios, costuras, modaPraia,
-            visaCredito, visaDebito, masterCredito, masterDebito, amexCredito, hipercardCredito,
-            depositoDinheiro, depositoCheque, qtdeBonesBordados, qtdeBonesLisos,
+        const { data, loja, qtdeBonesBordados, qtdeBonesLisos,
             despesas, observacoes, codigo, quantidade, username } = req.body;
 
         const dateVal = validateAndFormatDate(data);
@@ -129,12 +149,19 @@ router.post("/movimentacoes/nova", async (req, res) => {
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
 
+        const moneyVal = parseMoneyFields(req.body);
+        if (!moneyVal.success) return res.json({ success: false, errors: { reason: moneyVal.reason } });
+        const m = moneyVal.values;
+
         const idLoja = storeVal.id;
         const itens = itemVal.items;
         const formattedDate = dateVal.date;
 
-        const qtdBordados = parseInt(qtdeBonesBordados) || 0;
-        const qtdLisos = parseInt(qtdeBonesLisos) || 0;
+        const qtdBordados = parseQtdField(qtdeBonesBordados);
+        const qtdLisos = parseQtdField(qtdeBonesLisos);
+        if (qtdBordados === null || qtdLisos === null) {
+            return res.json({ success: false, errors: { reason: "Quantidade de bonés deve ser um número válido." } });
+        }
         if (qtdBordados < 0 || qtdLisos < 0) {
             return res.json({ success: false, errors: { reason: "Quantidade de bonés não pode ser negativa." } });
         }
@@ -145,19 +172,18 @@ router.post("/movimentacoes/nova", async (req, res) => {
         movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
         visa_credito, visa_debito, master_credito, master_debito,
         amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
-        qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes, itens
+        qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes
       )
       VALUES (
         ${idLoja}, ${formattedDate}, ${username || "sistema"}, ${hoje()},
-        ${floatVal(movimentoTotal)}, ${floatVal(planos)}, ${floatVal(criacoes)},
-        ${floatVal(acessorios)}, ${floatVal(costuras)}, ${floatVal(modaPraia)},
-        ${floatVal(visaCredito)}, ${floatVal(visaDebito)},
-        ${floatVal(masterCredito)}, ${floatVal(masterDebito)},
-        ${floatVal(amexCredito)}, ${floatVal(hipercardCredito)},
-        ${floatVal(depositoDinheiro)}, ${floatVal(depositoCheque)},
+        ${m.movimentoTotal}, ${m.planos}, ${m.criacoes},
+        ${m.acessorios}, ${m.costuras}, ${m.modaPraia},
+        ${m.visaCredito}, ${m.visaDebito},
+        ${m.masterCredito}, ${m.masterDebito},
+        ${m.amexCredito}, ${m.hipercardCredito},
+        ${m.depositoDinheiro}, ${m.depositoCheque},
         ${qtdBordados}, ${qtdLisos},
-        ${despesas || ""}, ${observacoes || ""},
-        ${JSON.stringify(itens)}::jsonb
+        ${despesas || ""}, ${observacoes || ""}
       )
       ON CONFLICT (id_loja, data) DO NOTHING
       RETURNING id
@@ -167,8 +193,21 @@ router.post("/movimentacoes/nova", async (req, res) => {
             return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
         }
 
+        const idMovimento = rows[0].id;
+        if (itens.length > 0) {
+            const valueStrings = [];
+            const params = [];
+            let paramIndex = 1;
+            for (const item of itens) {
+                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+                params.push(idMovimento, item.idProduto, item.quantidade);
+                paramIndex += 3;
+            }
+            await sql(`INSERT INTO movimento_produto (id_movimento, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
+        }
+
         await applyStockDeltas(itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
-        res.json({ success: true, id: rows[0].id });
+        res.json({ success: true, id: idMovimento });
     } catch (error) {
         res.json({ success: false, errors: { reason: error.toString() } });
     }
@@ -176,16 +215,20 @@ router.post("/movimentacoes/nova", async (req, res) => {
 
 router.post("/movimentacoes/editar", async (req, res) => {
     try {
-        const { id, data, loja, movimentoTotal, planos, criacoes, acessorios, costuras, modaPraia,
-            visaCredito, visaDebito, masterCredito, masterDebito, amexCredito, hipercardCredito,
-            depositoDinheiro, depositoCheque, qtdeBonesBordados, qtdeBonesLisos,
+        const { id, data, loja, qtdeBonesBordados, qtdeBonesLisos,
             despesas, observacoes, codigo, quantidade, username } = req.body;
+
+        const numericId = Number.parseInt(id, 10);
+        if (Number.isNaN(numericId)) {
+            return res.json({ success: false, errors: { reason: "ID inválido" } });
+        }
 
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
 
-        const [oldRows, storeVal, itemVal] = await Promise.all([
-            sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${id} LIMIT 1`,
+        const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
+            sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${numericId} LIMIT 1`,
+            sql`SELECT id_produto AS "idProduto", quantidade FROM movimento_produto WHERE id_movimento = ${numericId}`,
             validateStoreByName(loja),
             validateProductsAndQuantities(codigo, quantidade)
         ]);
@@ -193,47 +236,66 @@ router.post("/movimentacoes/editar", async (req, res) => {
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
 
+        const moneyVal = parseMoneyFields(req.body);
+        if (!moneyVal.success) return res.json({ success: false, errors: { reason: moneyVal.reason } });
+        const m = moneyVal.values;
+
         const old = oldRows[0];
         const idLoja = storeVal.id;
         const itens = itemVal.items;
         const formattedDate = dateVal.date;
 
-        const qtdBordados = parseInt(qtdeBonesBordados) || 0;
-        const qtdLisos = parseInt(qtdeBonesLisos) || 0;
+        const qtdBordados = parseQtdField(qtdeBonesBordados);
+        const qtdLisos = parseQtdField(qtdeBonesLisos);
+        if (qtdBordados === null || qtdLisos === null) {
+            return res.json({ success: false, errors: { reason: "Quantidade de bonés deve ser um número válido." } });
+        }
         if (qtdBordados < 0 || qtdLisos < 0) {
             return res.json({ success: false, errors: { reason: "Quantidade de bonés não pode ser negativa." } });
         }
 
         const dup = await sql`
-      SELECT id FROM movimento WHERE id_loja = ${idLoja} AND data = ${formattedDate}::date AND id != ${id} LIMIT 1
+      SELECT id FROM movimento WHERE id_loja = ${idLoja} AND data = ${formattedDate}::date AND id != ${numericId} LIMIT 1
     `;
         if (dup.length > 0) {
             return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
         }
 
         await Promise.all([
-            salvarHistorico("movimentacoes", id, old, username),
+            salvarHistorico("movimentacoes", numericId, old, username),
             applyStockDeltas([
-                ...(old.itens || []).map(item => ({ idLoja: old.id_loja, idProduto: item.idProduto, delta: item.quantidade })),
+                ...(oldItensRows || []).map(item => ({ idLoja: old.id_loja, idProduto: item.idProduto, delta: item.quantidade })),
                 ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
             ])
         ]);
+
+        await sql`DELETE FROM movimento_produto WHERE id_movimento = ${numericId}`;
+        if (itens.length > 0) {
+            const valueStrings = [];
+            const params = [];
+            let paramIndex = 1;
+            for (const item of itens) {
+                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+                params.push(numericId, item.idProduto, item.quantidade);
+                paramIndex += 3;
+            }
+            await sql(`INSERT INTO movimento_produto (id_movimento, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
+        }
 
         await sql`
       UPDATE movimento SET
         id_loja = ${idLoja}, data = ${formattedDate}, usuario = ${username || "sistema"},
         data_atualizacao = ${hoje()},
-        movimento_total = ${floatVal(movimentoTotal)}, planos = ${floatVal(planos)},
-        criacoes = ${floatVal(criacoes)}, acessorios = ${floatVal(acessorios)},
-        costuras = ${floatVal(costuras)}, moda_praia = ${floatVal(modaPraia)},
-        visa_credito = ${floatVal(visaCredito)}, visa_debito = ${floatVal(visaDebito)},
-        master_credito = ${floatVal(masterCredito)}, master_debito = ${floatVal(masterDebito)},
-        amex_credito = ${floatVal(amexCredito)}, hipercard_credito = ${floatVal(hipercardCredito)},
-        deposito_dinheiro = ${floatVal(depositoDinheiro)}, deposito_cheque = ${floatVal(depositoCheque)},
+        movimento_total = ${m.movimentoTotal}, planos = ${m.planos},
+        criacoes = ${m.criacoes}, acessorios = ${m.acessorios},
+        costuras = ${m.costuras}, moda_praia = ${m.modaPraia},
+        visa_credito = ${m.visaCredito}, visa_debito = ${m.visaDebito},
+        master_credito = ${m.masterCredito}, master_debito = ${m.masterDebito},
+        amex_credito = ${m.amexCredito}, hipercard_credito = ${m.hipercardCredito},
+        deposito_dinheiro = ${m.depositoDinheiro}, deposito_cheque = ${m.depositoCheque},
         qtde_bones_bordados = ${qtdBordados}, qtde_bones_lisos = ${qtdLisos},
-        despesas = ${despesas || ""}, observacoes = ${observacoes || ""},
-        itens = ${JSON.stringify(itens)}::jsonb
-      WHERE id = ${id}
+        despesas = ${despesas || ""}, observacoes = ${observacoes || ""}
+      WHERE id = ${numericId}
     `;
         res.json({ success: true });
     } catch (error) {
@@ -242,15 +304,20 @@ router.post("/movimentacoes/editar", async (req, res) => {
 });
 
 router.post("/movimentacoes/deletar", async (req, res) => {
+    const { id } = req.body;
+    if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
     try {
-        const rows = await sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${req.body.id} LIMIT 1`;
+        const [rows, itemRows] = await Promise.all([
+            sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${id} LIMIT 1`,
+            sql`SELECT id_produto AS "idProduto", quantidade FROM movimento_produto WHERE id_movimento = ${id}`
+        ]);
         if (rows.length > 0) {
             const d = rows[0];
-            if (d.itens) {
-                await applyStockDeltas(d.itens.map(item => ({ idLoja: d.id_loja, idProduto: item.idProduto, delta: item.quantidade })));
+            if (itemRows.length > 0) {
+                await applyStockDeltas(itemRows.map(item => ({ idLoja: d.id_loja, idProduto: item.idProduto, delta: item.quantidade })));
             }
         }
-        await sql`DELETE FROM movimento WHERE id = ${req.body.id}`;
+        await sql`DELETE FROM movimento WHERE id = ${id}`;
         res.json({ success: true });
     } catch (error) {
         res.json({ success: false, errors: { reason: error.toString() } });

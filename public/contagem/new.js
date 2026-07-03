@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnCancelar = document.getElementById('btn-cancelar');
     const errorMsg = document.getElementById('error-message');
     const successMsg = document.getElementById('success-message');
+    const username = getCookie('usuario') || window.usuario;
 
     btnCancelar.addEventListener('click', function() {
         document.location.href = 'list.html';
