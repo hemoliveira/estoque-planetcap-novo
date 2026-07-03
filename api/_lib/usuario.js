@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const bcrypt = require("bcrypt");
-const { sql } = require("../db");
+const bcrypt = require("bcryptjs");
+const { sql } = require("./db");
 const { resolveDateRange, getMapeamentosRelatorios, getUserLojaAccess } = require("./helpers");
 const { ensureAuthSchema, createAuthToken, validateAuthToken } = require("./auth");
 

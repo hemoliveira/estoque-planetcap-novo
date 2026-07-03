@@ -1,5 +1,5 @@
 const { getMapeamentosRelatorios } = require("./helpers");
-const { sql } = require("../db");
+const { sql } = require("./db");
 
 /**
  * Normaliza e valida uma data para o formato YYYY-MM-DD.

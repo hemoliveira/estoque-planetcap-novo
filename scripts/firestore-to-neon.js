@@ -4,7 +4,7 @@
  * Migra dados do Firestore para o Neon (PostgreSQL).
  *
  * Pré-requisitos:
- *   1. Rodar functions/schema.sql no Neon para criar as tabelas
+ *   1. Rodar schema.sql (na raiz) no Neon para criar as tabelas
  *   2. DATABASE_URL disponível (via .env.local na raiz ou variável de ambiente)
  *   3. Credenciais do Firebase em ../estoque-planetcap-firebase-adminsdk-*.json
  *
@@ -12,21 +12,29 @@
  *   node scripts/firestore-to-neon.js               # migra tudo
  *   node scripts/firestore-to-neon.js categoria    # migra só categoria
  *   node scripts/firestore-to-neon.js --dry-run     # mostra contagens sem gravar
+ *   node scripts/firestore-to-neon.js --dias=30     # migra só os últimos 30 dias das
+ *                                                    # coleções com data (usuario_acesso,
+ *                                                    # movimentacoes, trocas, danificados,
+ *                                                    # entradas, transferencias, contagens).
+ *                                                    # Dados mestres (categoria, fornecedor,
+ *                                                    # loja, usuario, produto, estoque) sempre
+ *                                                    # migram por completo.
+ *   node scripts/firestore-to-neon.js --dias        # idem, com padrão de 30 dias
  */
 
 require("dotenv").config({ path: require("path").join(__dirname, "../.env.local") });
 
 const path   = require("path");
 const readline = require("readline");
-const admin  = require("firebase-admin");
+const { initializeApp, cert } = require("firebase-admin/app");
+const { getFirestore, FieldPath } = require("firebase-admin/firestore");
 const { neon } = require("@neondatabase/serverless");
 
 // ── Inicialização ─────────────────────────────────────────────────────────────
 
-const keyPath = path.join(__dirname, "../estoque-planetcap-firebase-adminsdk-fbsvc-c314e622c7.json");
-process.env.GOOGLE_APPLICATION_CREDENTIALS = keyPath;
-admin.initializeApp();
-const db = admin.firestore();
+const keyPath = path.join(__dirname, "../estoque-planetcap-firebase-adminsdk-fbsvc-6fbf17e71d.json");
+initializeApp({ credential: cert(keyPath) });
+const db = getFirestore();
 
 if (!process.env.DATABASE_URL) {
   console.error("ERRO: DATABASE_URL não encontrada. Configure em .env.local ou como variável de ambiente.");
@@ -38,17 +46,41 @@ const args    = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
 const ONLY    = args.filter(a => !a.startsWith("--"));
 
+const DIAS_ARG = args.find(a => a === "--dias" || a.startsWith("--dias="));
+let DIAS = null;
+if (DIAS_ARG) {
+  const [, valor] = DIAS_ARG.split("=");
+  DIAS = valor ? parseInt(valor, 10) : 30;
+  if (!Number.isFinite(DIAS) || DIAS <= 0) DIAS = 30;
+}
+
 if (DRY_RUN) console.log("⚠️  DRY RUN — nada será gravado no banco.\n");
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-async function readAll(collectionName) {
+// Corta N dias de trás de "agora" (UTC) e formata como data ("YYYY-MM-DD")
+// ou data+hora ("YYYY-MM-DD HH:MM:SS"), conforme o campo "data" gravado pela coleção.
+function cutoffData(dias) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - dias);
+  return d.toISOString().split("T")[0];
+}
+function cutoffDataHora(dias) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - dias);
+  return d.toISOString().slice(0, 19).replace("T", " ");
+}
+
+// filtro = { field, value } → aplica where(field, ">=", value); Firestore exige que o
+// orderBy comece pelo mesmo campo do filtro de intervalo.
+async function readAll(collectionName, filtro = null) {
   const docs = [];
   let lastSnap = null;
   process.stdout.write(`  Firestore/${collectionName}...`);
   while (true) {
-    let q = db.collection(collectionName)
-      .orderBy(admin.firestore.FieldPath.documentId());
+    let q = filtro
+      ? db.collection(collectionName).where(filtro.field, ">=", filtro.value).orderBy(filtro.field)
+      : db.collection(collectionName).orderBy(FieldPath.documentId());
     if (lastSnap) q = q.startAfter(lastSnap);
     const snap = await q.get();
     if (snap.empty) break;
@@ -240,7 +272,8 @@ function utcParaSp(str) {
 }
 
 async function migrarUsuarioAcesso() {
-  const docs = await readAll("usuario_acesso");
+  const filtro = DIAS ? { field: "data", value: cutoffDataHora(DIAS) } : null;
+  const docs = await readAll("usuario_acesso", filtro);
   await inserir("usuario_acesso", docs, async doc => {
     const d = doc.data();
     // Firestore armazena em UTC (Firebase Functions = UTC) → converte para SP
@@ -293,7 +326,8 @@ async function migrarEstoque() {
 }
 
 async function migrarMovimento() {
-  const docs = await readAll("movimentacoes");
+  const filtro = DIAS ? { field: "data", value: cutoffData(DIAS) } : null;
+  const docs = await readAll("movimentacoes", filtro);
 
   // Load products to map code -> id
   const prodRows = await sql`SELECT id, codigo FROM produto`;
@@ -361,7 +395,8 @@ async function migrarMovimento() {
 }
 
 async function migrarTroca() {
-  const docs = await readAll("trocas");
+  const filtro = DIAS ? { field: "data", value: cutoffData(DIAS) } : null;
+  const docs = await readAll("trocas", filtro);
 
   // Carrega IDs válidos de produtos para evitar FK violations
   // (produtos deletados no Firestore ainda podem ser referenciados em trocas antigas)
@@ -407,7 +442,8 @@ async function migrarTroca() {
 }
 
 async function migrarColecaoComItens(colecaoFirestore, tabelaSql) {
-  const docs = await readAll(colecaoFirestore);
+  const filtro = DIAS ? { field: "data", value: cutoffData(DIAS) } : null;
+  const docs = await readAll(colecaoFirestore, filtro);
 
   // Load products to map code -> id
   const prodRows = await sql`SELECT id, codigo FROM produto`;
@@ -569,6 +605,9 @@ async function main() {
   console.log("=== Migração Firestore → Neon ===");
   console.log(`Banco: ${process.env.DATABASE_URL.replace(/:[^@]+@/, ":***@")}`);
   console.log(`Modo:  ${DRY_RUN ? "DRY RUN" : "GRAVAÇÃO"}`);
+  if (DIAS) {
+    console.log(`Filtro: últimos ${DIAS} dias (desde ${cutoffData(DIAS)}) — aplicado a usuario_acesso, movimento, troca, danificado, entrada, transferencia, contagem`);
+  }
 
   let etapas;
   const isNonInteractive = ONLY.length > 0 || args.includes("--all");

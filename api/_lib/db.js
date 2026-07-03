@@ -5,7 +5,7 @@ let _sql = null;
 function getSql() {
   if (!_sql) {
     if (!process.env.DATABASE_URL) {
-      throw new Error("DATABASE_URL não configurada. Adicione em functions/.env");
+      throw new Error("DATABASE_URL não configurada. Adicione em .env");
     }
     _sql = neon(process.env.DATABASE_URL);
   }

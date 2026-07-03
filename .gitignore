@@ -1,6 +1,5 @@
 # Dependências e Pacotes
 node_modules/
-functions/node_modules/
 scripts/node_modules/
 backups/
 scripts/usuarios-export.txt
@@ -9,12 +8,9 @@ web_components/
 
 # Logs de depuração e execução
 *.log
-firebase-debug.log
-firestore-debug.log
-ui-debug.log
 
-# Arquivos de credenciais e chaves privadas do Firebase (Segurança Crítica)
-estoque-planetcap-firebase-adminsdk-*.json
+# Arquivos de credenciais e chaves privadas (Segurança Crítica)
+*-adminsdk-*.json
 *.p8
 *.pem
 credentials.json
@@ -27,10 +23,6 @@ service-account*.json
 .env.test.local
 .env.production.local
 .env.workspace
-
-# Cache e dados locais do Firebase Emulator / CLI
-.firebase/
-.firebaserc.local
 
 # Vercel
 .vercel/
@@ -61,3 +53,4 @@ desktop.ini
 # Agentes e Inteligência Artificial (Antigravity)
 .gemini/
 .agents/
+.vercel

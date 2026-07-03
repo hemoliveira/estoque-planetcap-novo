@@ -4,12 +4,8 @@
   "private": true,
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",
-    "bcrypt": "^5.1.1",
+    "bcryptjs": "^2.4.3",
     "dotenv": "^16.4.5",
-    "firebase-admin": "^13.10.0"
-  },
-  "overrides": {
-    "tar": "^7.5.19",
-    "uuid": "^11.1.1"
+    "firebase-admin": "^14.1.0"
   }
 }
