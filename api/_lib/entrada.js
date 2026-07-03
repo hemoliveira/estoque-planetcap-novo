@@ -80,20 +80,27 @@ router.post("/entradas/editar", async (req, res) => {
                 ...itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: i.quantidade }))
             ])
         ]);
-        await sql(`DELETE FROM entrada_produto WHERE id_entrada = $1`, [id]);
-        if (itens.length > 0) {
-            const valueStrings = [];
-            const params = [];
-            let paramIndex = 1;
-            for (const item of itens) {
-                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-                params.push(id, item.idProduto, item.quantidade);
-                paramIndex += 3;
+        const itensUpdate = (async () => {
+            await sql(`DELETE FROM entrada_produto WHERE id_entrada = $1`, [id]);
+            if (itens.length > 0) {
+                const valueStrings = [];
+                const params = [];
+                let paramIndex = 1;
+                for (const item of itens) {
+                    valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+                    params.push(id, item.idProduto, item.quantidade);
+                    paramIndex += 3;
+                }
+                await sql(`INSERT INTO entrada_produto (id_entrada, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
             }
-            await sql(`INSERT INTO entrada_produto (id_entrada, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
-        }
-        await sql(`UPDATE entrada SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
+        })();
+
+        // Independente dos itens filhos: roda em paralelo em vez de esperar
+        // o DELETE+INSERT acima terminar.
+        const registroUpdate = sql(`UPDATE entrada SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
             [idLoja, dateVal.date, username || "sistema", id]);
+
+        await Promise.all([itensUpdate, registroUpdate]);
         res.json({ success: true });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });

@@ -146,14 +146,29 @@ async function applyStockDeltas(updates) {
     const items = [...grouped.values()];
     if (items.length === 0) return;
 
-    await Promise.all(items.map(({ idLoja, idProduto, delta }) =>
-        sql`
-      INSERT INTO estoque (id_loja, id_produto, quantidade)
-      VALUES (${idLoja}, ${idProduto}, GREATEST(0, ${delta}))
-      ON CONFLICT (id_loja, id_produto) DO UPDATE
-      SET quantidade = GREATEST(0, estoque.quantidade + ${delta})
-    `
-    ));
+    // Upsert em lote (1 round-trip HTTP ao Neon em vez de N em paralelo).
+    // O CTE `v` guarda o delta bruto de cada linha para o cálculo do UPDATE
+    // (soma ao estoque atual); o SELECT que alimenta o INSERT já aplica o
+    // piso em 0 para o caso de a linha ainda não existir em `estoque`.
+    const valueStrings = [];
+    const params = [];
+    let paramIndex = 1;
+    for (const { idLoja, idProduto, delta } of items) {
+        valueStrings.push(`($${paramIndex}::bigint, $${paramIndex + 1}::bigint, $${paramIndex + 2}::int)`);
+        params.push(idLoja, idProduto, delta);
+        paramIndex += 3;
+    }
+
+    await sql(
+        `WITH v(id_loja, id_produto, delta) AS (VALUES ${valueStrings.join(", ")})
+     INSERT INTO estoque (id_loja, id_produto, quantidade)
+     SELECT id_loja, id_produto, GREATEST(0, delta) FROM v
+     ON CONFLICT (id_loja, id_produto) DO UPDATE
+     SET quantidade = GREATEST(0, estoque.quantidade + (
+       SELECT delta FROM v WHERE v.id_loja = EXCLUDED.id_loja AND v.id_produto = EXCLUDED.id_produto
+     ))`,
+        params
+    );
 }
 
 async function buscarEstoquesPorProdutos(produtoIds) {

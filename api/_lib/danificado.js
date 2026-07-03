@@ -80,21 +80,27 @@ router.post("/danificados/editar", async (req, res) => {
             ])
         ]);
 
-        await sql(`DELETE FROM danificado_produto WHERE id_danificado = $1`, [id]);
-        if (itens.length > 0) {
-            const valueStrings = [];
-            const params = [];
-            let paramIndex = 1;
-            for (const item of itens) {
-                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-                params.push(id, item.idProduto, item.quantidade);
-                paramIndex += 3;
+        const itensUpdate = (async () => {
+            await sql(`DELETE FROM danificado_produto WHERE id_danificado = $1`, [id]);
+            if (itens.length > 0) {
+                const valueStrings = [];
+                const params = [];
+                let paramIndex = 1;
+                for (const item of itens) {
+                    valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+                    params.push(id, item.idProduto, item.quantidade);
+                    paramIndex += 3;
+                }
+                await sql(`INSERT INTO danificado_produto (id_danificado, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
             }
-            await sql(`INSERT INTO danificado_produto (id_danificado, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
-        }
+        })();
 
-        await sql(`UPDATE danificado SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
+        // Independente dos itens filhos: roda em paralelo em vez de esperar
+        // o DELETE+INSERT acima terminar.
+        const registroUpdate = sql(`UPDATE danificado SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
             [idLoja, dateVal.date, username || "sistema", id]);
+
+        await Promise.all([itensUpdate, registroUpdate]);
         res.json({ success: true });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });

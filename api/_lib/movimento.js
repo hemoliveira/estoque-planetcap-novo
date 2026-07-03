@@ -269,20 +269,24 @@ router.post("/movimentacoes/editar", async (req, res) => {
             ])
         ]);
 
-        await sql`DELETE FROM movimento_produto WHERE id_movimento = ${numericId}`;
-        if (itens.length > 0) {
-            const valueStrings = [];
-            const params = [];
-            let paramIndex = 1;
-            for (const item of itens) {
-                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-                params.push(numericId, item.idProduto, item.quantidade);
-                paramIndex += 3;
+        const itensUpdate = (async () => {
+            await sql`DELETE FROM movimento_produto WHERE id_movimento = ${numericId}`;
+            if (itens.length > 0) {
+                const valueStrings = [];
+                const params = [];
+                let paramIndex = 1;
+                for (const item of itens) {
+                    valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+                    params.push(numericId, item.idProduto, item.quantidade);
+                    paramIndex += 3;
+                }
+                await sql(`INSERT INTO movimento_produto (id_movimento, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
             }
-            await sql(`INSERT INTO movimento_produto (id_movimento, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
-        }
+        })();
 
-        await sql`
+        // Independente dos itens filhos: roda em paralelo em vez de esperar
+        // o DELETE+INSERT acima terminar.
+        const registroUpdate = sql`
       UPDATE movimento SET
         id_loja = ${idLoja}, data = ${formattedDate}, usuario = ${username || "sistema"},
         data_atualizacao = ${hoje()},
@@ -297,6 +301,8 @@ router.post("/movimentacoes/editar", async (req, res) => {
         despesas = ${despesas || ""}, observacoes = ${observacoes || ""}
       WHERE id = ${numericId}
     `;
+
+        await Promise.all([itensUpdate, registroUpdate]);
         res.json({ success: true });
     } catch (error) {
         res.json({ success: false, errors: { reason: error.toString() } });
