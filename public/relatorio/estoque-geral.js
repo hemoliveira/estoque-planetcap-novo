@@ -1,5 +1,22 @@
 (function() {
     let activeReportController = null;
+
+    // Filtro "Vendas no Período" só é útil pra quem também vê a coluna
+    // Vendas/Custo (isAdmin em gerarRelatorio) — some pra quem não é admin,
+    // igual ao comboPeriodo do relatório original.
+    function atualizarVisibilidadePeriodo() {
+        const perfilAtual = getCookie('perfil') || window.perfil;
+        if (perfilAtual && perfilAtual !== 'ADMINISTRADOR') {
+            // #form-filtros .form-group tem display:flex !important no CSS,
+            // que sobrescreveria um style.display normal — precisa setProperty
+            // com "important" pra realmente esconder.
+            document.getElementById('filtro-periodo-group').style.setProperty('display', 'none', 'important');
+        }
+    }
+
+    atualizarVisibilidadePeriodo();
+    window.addEventListener('estoque:session-ready', atualizarVisibilidadePeriodo);
+
     // Initial setup when DOM is ready
     function init() {
         // Load comboboxes
@@ -55,7 +72,7 @@
             categoriaId: categoriaId || null,
             fornecedorId: fornecedorId || null,
             lojaId: lojaId || null,
-            periodo: periodo
+            periodo: isAdmin ? periodo : null
         };
 
         const containerResultados = document.getElementById('container-resultados');

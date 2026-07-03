@@ -7,7 +7,7 @@
     // Initial setup when DOM is ready
     function init() {
         // Set default dates
-        document.getElementById('filtro-di').value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
+        document.getElementById('filtro-di').value = formatDateForApi(defaultStartDateFirstDayOfCurrentMonth());
         document.getElementById('filtro-df').value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
         const form = document.getElementById('form-filtros');

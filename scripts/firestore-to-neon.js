@@ -17,6 +17,7 @@
 require("dotenv").config({ path: require("path").join(__dirname, "../.env.local") });
 
 const path   = require("path");
+const readline = require("readline");
 const admin  = require("firebase-admin");
 const { neon } = require("@neondatabase/serverless");
 
@@ -65,6 +66,51 @@ function vf(val)     { return parseFloat(val) || 0; }
 function vi(val)     { return parseInt(val) || 0; }
 function vdate(val)  { return val ? String(val).split("T")[0] : null; }
 function vjson(val)  { return JSON.stringify(val || []); }
+
+function normalizeIp(value) {
+  if (!value) return null;
+  let ip = String(value).split(",")[0].trim();
+
+  if (ip.toLowerCase().startsWith("for=")) {
+    ip = ip.substring(4);
+  }
+
+  ip = ip.replace(/^"|"$/g, "");
+
+  if (ip.startsWith("[") && ip.includes("]")) {
+    const endBracket = ip.indexOf("]");
+    ip = ip.substring(1, endBracket);
+  } else {
+    if (ip.includes(".") && ip.includes(":")) {
+      if (ip.toLowerCase().startsWith("::ffff:")) {
+        ip = ip.substring(7);
+        if (ip.includes(":")) {
+          ip = ip.split(":")[0];
+        }
+      } else {
+        ip = ip.split(":")[0];
+      }
+    }
+  }
+
+  if (ip.toLowerCase().startsWith("::ffff:")) {
+    ip = ip.substring(7);
+  }
+
+  if (ip === "::1") {
+    ip = "127.0.0.1";
+  }
+
+  ip = ip.trim();
+
+  const isIpv4 = /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(ip);
+
+  if (isIpv4) {
+    return ip;
+  }
+  return null;
+}
+
 
 function toBigIntId(val) {
   if (val === null || val === undefined || val === '') return null;
@@ -201,7 +247,7 @@ async function migrarUsuarioAcesso() {
     const dataVal = d.data ? utcParaSp(d.data) : null;
     await sql`
       INSERT INTO usuario_acesso (id, username, data_hora, ip)
-      VALUES (${toBigIntId(doc.id)}, ${v(d.username)}, ${dataVal}::timestamp, ${v(d.ip)})
+      VALUES (${toBigIntId(doc.id)}, ${v(d.username)}, ${dataVal}::timestamp, ${normalizeIp(d.ip)})
       ON CONFLICT (id) DO NOTHING
     `;
   }, { label: "usuario_acesso" });
@@ -454,13 +500,7 @@ async function resetSequences() {
   console.log('\n[sequence_reset]');
   console.log('Resetting database auto-increment sequences...');
 
-  const identityColumns = await sql`
-    SELECT table_name, column_name 
-    FROM information_schema.columns 
-    WHERE table_schema = 'public' 
-      AND kcu.table_name IS NULL -- wait, actually just using our standard query
-  `;
-  // Let's use the exact robust query from reset_sequences.js!
+
   const identityCols = await sql`
     SELECT table_name, column_name 
     FROM information_schema.columns 
@@ -487,23 +527,69 @@ async function resetSequences() {
   }
 }
 
+function promptUserForEtapas() {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout
+  });
+
+  return new Promise((resolve) => {
+    console.log("Selecione as etapas que deseja migrar:");
+    ETAPAS.forEach((e, idx) => {
+      console.log(`  ${String(idx + 1).padStart(2, " ")}. ${e.nome}`);
+    });
+    console.log(`  ${String(ETAPAS.length + 1).padStart(2, " ")}. todas (Migrar tudo)`);
+    console.log(`   0. cancelar`);
+
+    rl.question("\nDigite os números desejados separados por vírgula (ex: 1,3,6) ou 'todas': ", (answer) => {
+      rl.close();
+      const trimmed = answer.trim().toLowerCase();
+      if (trimmed === "0" || trimmed === "cancelar" || trimmed === "c") {
+        console.log("Migração cancelada pelo usuário.");
+        process.exit(0);
+      }
+      if (trimmed === "todas" || trimmed === "todos" || trimmed === String(ETAPAS.length + 1) || trimmed === "") {
+        resolve(ETAPAS);
+        return;
+      }
+
+      const indices = trimmed.split(",").map(s => parseInt(s.trim(), 10) - 1);
+      const selecionadas = ETAPAS.filter((_, idx) => indices.includes(idx));
+      if (selecionadas.length === 0) {
+        console.log("Seleção inválida. Migrando tudo por padrão.");
+        resolve(ETAPAS);
+      } else {
+        resolve(selecionadas);
+      }
+    });
+  });
+}
+
 async function main() {
-  const inicio = Date.now();
   console.log("=== Migração Firestore → Neon ===");
   console.log(`Banco: ${process.env.DATABASE_URL.replace(/:[^@]+@/, ":***@")}`);
   console.log(`Modo:  ${DRY_RUN ? "DRY RUN" : "GRAVAÇÃO"}`);
-  if (ONLY.length) console.log(`Etapas: ${ONLY.join(", ")}`);
-  console.log("");
 
-  const etapas = ONLY.length
-    ? ETAPAS.filter(e => ONLY.includes(e.nome))
-    : ETAPAS;
+  let etapas;
+  const isNonInteractive = ONLY.length > 0 || args.includes("--all");
 
-  if (etapas.length === 0) {
-    console.error(`Nenhuma etapa encontrada para: ${ONLY.join(", ")}`);
-    console.error(`Etapas disponíveis: ${ETAPAS.map(e => e.nome).join(", ")}`);
-    process.exit(1);
+  if (isNonInteractive) {
+    etapas = ONLY.length
+      ? ETAPAS.filter(e => ONLY.includes(e.nome))
+      : ETAPAS;
+
+    if (etapas.length === 0) {
+      console.error(`Nenhuma etapa encontrada para: ${ONLY.join(", ")}`);
+      console.error(`Etapas disponíveis: ${ETAPAS.map(e => e.nome).join(", ")}`);
+      process.exit(1);
+    }
+  } else {
+    etapas = await promptUserForEtapas();
   }
+
+  const inicio = Date.now();
+  console.log(`\nIniciando migração de: ${etapas.map(e => e.nome).join(", ")}`);
+  console.log("");
 
   for (const etapa of etapas) {
     console.log(`\n[${etapa.nome}]`);

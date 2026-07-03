@@ -289,6 +289,11 @@ function defaultStartDateFirstDayOfPreviousMonth() {
     return new Date(d.getFullYear(), d.getMonth() - 1, 1);
 }
 
+function defaultStartDateFirstDayOfCurrentMonth() {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+
 function defaultEndDate30() {
     return defaultDateRange30().dataFinal;
 }

@@ -40,25 +40,24 @@ async function countFirestore(collection) {
 }
 
 async function countNeon(table) {
-  const rows = await sql`SELECT COUNT(*)::int AS n FROM ${sql(table)}`;
+  const rows = await sql(`SELECT COUNT(*)::int AS n FROM ${table}`);
   return rows[0].n;
 }
 
 const MAPA = [
-  { firestore: "categoria",      neon: "categorias"      },
-  { firestore: "fornecedor",     neon: "fornecedores"    },
-  { firestore: "loja",           neon: "lojas"           },
-  { firestore: "usuario",        neon: "usuarios"        },
-  { firestore: "usuario_acesso", neon: "usuario_acessos" },
-  { firestore: "produto",        neon: "produtos"        },
-  { firestore: "estoques",       neon: "estoques"        },
-  { firestore: "movimentacoes",  neon: "movimentacoes"   },
-  { firestore: "trocas",         neon: "trocas"          },
-  { firestore: "danificados",    neon: "danificados"     },
-  { firestore: "entradas",       neon: "entradas"        },
-  { firestore: "transferencias", neon: "transferencias"  },
-  { firestore: "contagens",      neon: "contagens"       },
-  { firestore: "previsoes",      neon: "previsoes"       },
+  { firestore: "categoria",      neon: "categoria"      },
+  { firestore: "fornecedor",     neon: "fornecedor"     },
+  { firestore: "loja",           neon: "loja"           },
+  { firestore: "usuario",        neon: "usuario"        },
+  { firestore: "usuario_acesso", neon: "usuario_acesso" },
+  { firestore: "produto",        neon: "produto"        },
+  { firestore: "estoques",       neon: "estoque"        },
+  { firestore: "movimentacoes",  neon: "movimento"      },
+  { firestore: "trocas",         neon: "troca"          },
+  { firestore: "danificados",    neon: "danificado"     },
+  { firestore: "entradas",       neon: "entrada"        },
+  { firestore: "transferencias", neon: "transferencia"  },
+  { firestore: "contagens",      neon: "contagem"       },
 ];
 
 async function main() {
