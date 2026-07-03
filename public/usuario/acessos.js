@@ -10,9 +10,8 @@ document.addEventListener('DOMContentLoaded', function () {
     let activeController = null;
     let requestId = 0;
 
-    const range = defaultDateRange30();
-    dataInicialInput.value = formatDateForApi(range.dataInicial);
-    dataFinalInput.value = formatDateForApi(range.dataFinal);
+    dataInicialInput.value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
+    dataFinalInput.value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
     btnCancelar.addEventListener('click', function () {
         document.location.href = '../index.html';

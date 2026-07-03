@@ -22,8 +22,7 @@
     }
 
     function populateCombo(url, elementId, defaultOptionText) {
-        return fetch(url)
-            .then(res => res.json())
+        return EstoqueDOM.fetchCached(url)
             .then(data => {
                 const select = document.getElementById(elementId);
                 const items = data.results || (Array.isArray(data) ? data : []);

@@ -78,10 +78,7 @@
 
     // Carrega lojas e dados do usuário
     Promise.all([
-        fetch('/api/lojas').then(res => {
-            if (!res.ok) throw new Error('Erro ao obter lojas.');
-            return res.json();
-        }),
+        EstoqueDOM.fetchCached('/api/lojas'),
         fetch('/api/usuarios').then(res => {
             if (!res.ok) throw new Error('Erro ao obter usuários.');
             return res.json();

@@ -107,11 +107,7 @@ function renderHtml(container, html) {
 
 function loadUserLojas(select, defaultOptionText, valueType) {
     const username = getCookie('usuario') || window.usuario;
-    return fetch('/api/usuario/lojas?username=' + encodeURIComponent(username))
-        .then(function(res) {
-            if (!res.ok) throw new Error('Erro ao obter lojas do usuário.');
-            return res.json();
-        })
+    return fetchCached('/api/usuario/lojas?username=' + encodeURIComponent(username))
         .then(function(data) {
             const items = Array.isArray(data.results) ? data.results : [];
             const valueGetter = valueType === 'nome' 
@@ -159,6 +155,38 @@ function requireAdminAccess() {
     }
 }
 
+// Busca um GET com cache em sessionStorage (sobrevive a navegação entre
+// páginas, já que este app não é SPA — cada tela recarrega do zero). Usado
+// para listas de referência (categorias, fornecedores, lojas) que mudam
+// raramente mas são buscadas em quase toda tela. TTL padrão de 5 minutos,
+// igual ao cache equivalente no backend (getMapeamentosRelatorios).
+function fetchCached(url, ttlMs) {
+    ttlMs = ttlMs || 300000;
+    const cacheKey = 'fetchCache:' + url;
+
+    try {
+        const cached = sessionStorage.getItem(cacheKey);
+        if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Date.now() - parsed.time < ttlMs) {
+                return Promise.resolve(parsed.data);
+            }
+        }
+    } catch (e) { /* sessionStorage indisponível ou item corrompido: ignora cache */ }
+
+    return fetch(url)
+        .then(function(res) {
+            if (!res.ok) throw new Error('Erro ao obter dados do servidor.');
+            return res.json();
+        })
+        .then(function(data) {
+            try {
+                sessionStorage.setItem(cacheKey, JSON.stringify({ time: Date.now(), data: data }));
+            } catch (e) { /* quota excedida ou indisponível: segue sem cache */ }
+            return data;
+        });
+}
+
 window.EstoqueDOM = {
     createOption: createOption,
     setSelectOptions: setSelectOptions,
@@ -167,7 +195,8 @@ window.EstoqueDOM = {
     loadUserLojas: loadUserLojas,
     formatDateBR: formatDateBR,
     getErrorReason: getErrorReason,
-    requireAdminAccess: requireAdminAccess
+    requireAdminAccess: requireAdminAccess,
+    fetchCached: fetchCached
 };
 const authToken = getCookie('auth_token');
 let usuario = getCookie('usuario') || '';

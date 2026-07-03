@@ -46,11 +46,7 @@
     }
 
     // Carrega lojas disponíveis
-    fetch('/api/lojas')
-        .then(res => {
-            if (!res.ok) throw new Error('Erro ao carregar lojas do servidor.');
-            return res.json();
-        })
+    EstoqueDOM.fetchCached('/api/lojas')
         .then(data => {
             const results = Array.isArray(data.results) ? data.results : [];
             results.forEach(loja => {

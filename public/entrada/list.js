@@ -17,9 +17,8 @@ document.addEventListener('DOMContentLoaded', function() {
     filtroDiInput.value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
     filtroDfInput.value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
-    EstoqueDOM.loadUserLojas(filtroLojaSelect, 'Selecione...', 'id')
-        .then(() => carregarEntradas())
-        .catch(() => carregarEntradas());
+    EstoqueDOM.loadUserLojas(filtroLojaSelect, 'Selecione...', 'id').catch(() => {});
+    carregarEntradas();
 
     filtroForm.addEventListener('submit', function(e) {
         e.preventDefault();

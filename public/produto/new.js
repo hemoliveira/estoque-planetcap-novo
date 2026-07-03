@@ -16,8 +16,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     function populateCombo(url, select, defaultOptionText) {
-        return fetch(url)
-            .then(res => res.json())
+        return EstoqueDOM.fetchCached(url)
             .then(data => {
                 const items = Array.isArray(data.results) ? data.results : [];
                 EstoqueDOM.setSelectOptions(select, items, defaultOptionText, item => item.nome, item => item.nome);

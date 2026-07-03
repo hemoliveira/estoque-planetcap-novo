@@ -18,8 +18,7 @@ document.addEventListener('DOMContentLoaded', function () {
     populateCombo('/api/fornecedores', filtroFornecedorSelect, 'Selecione...');
 
     function populateCombo(url, select, defaultOptionText) {
-        return fetch(url)
-            .then(res => res.json())
+        return EstoqueDOM.fetchCached(url)
             .then(data => {
                 const items = Array.isArray(data.results) ? data.results : [];
                 EstoqueDOM.setSelectOptions(select, items, defaultOptionText, item => item.id, item => item.nome);
