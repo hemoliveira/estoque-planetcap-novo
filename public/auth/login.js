@@ -67,22 +67,42 @@ document.addEventListener('DOMContentLoaded', function() {
     const token = getCookie('auth_token');
 
     if (token) {
-        postJson('/api/session/validate', { token })
-            .then(data => {
-                if (data.success) {
+        fetch('/api/session/validate', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ token })
+        })
+            .then(async function(response) {
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (e) {
+                    // Resposta sem corpo JSON válido: não dá pra saber se o token
+                    // é inválido ou se foi um problema passageiro do servidor.
+                    // Não apaga a sessão nesse caso.
+                    return;
+                }
+
+                if (response.ok && data && data.success) {
                     setCookie('usuario', data.user.username, 1);
                     setCookie('perfil', data.user.perfil, 1);
                     window.location.href = '/index.html';
                     return;
                 }
-                eraseCookie('auth_token');
-                eraseCookie('usuario');
-                eraseCookie('perfil');
+
+                // Só apaga a sessão quando o servidor respondeu de forma
+                // explícita que o token é inválido/expirado (401).
+                if (response.status === 401) {
+                    eraseCookie('auth_token');
+                    eraseCookie('usuario');
+                    eraseCookie('perfil');
+                }
             })
-            .catch(() => {
-                eraseCookie('auth_token');
-                eraseCookie('usuario');
-                eraseCookie('perfil');
+            .catch(function() {
+                // Falha de rede/servidor inacessível: mantém a sessão como está,
+                // já que não houve resposta autoritativa dizendo que o token é inválido.
             });
     } else {
         eraseCookie('usuario');

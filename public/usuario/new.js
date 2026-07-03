@@ -116,7 +116,7 @@
                 alert('Usuário salvo com sucesso!');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 alert('Erro: ' + reason);
                 submitBtn.disabled = false;

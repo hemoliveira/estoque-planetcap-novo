@@ -16,14 +16,8 @@ document.addEventListener('DOMContentLoaded', function() {
     filtroDiInput.value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
     filtroDfInput.value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
-    const username = getCookie('usuario') || window.usuario;
-    fetch('/api/usuario/lojas?username=' + encodeURIComponent(username))
-        .then(res => res.json())
-        .then(data => {
-            const items = Array.isArray(data.results) ? data.results : [];
-            EstoqueDOM.setSelectOptions(filtroLojaSelect, items, 'Selecione...', item => item.id, item => item.nome);
-            carregarEntradas();
-        })
+    EstoqueDOM.loadUserLojas(filtroLojaSelect, 'Selecione...', 'id')
+        .then(() => carregarEntradas())
         .catch(() => carregarEntradas());
 
     filtroForm.addEventListener('submit', function(e) {
@@ -111,7 +105,7 @@ document.addEventListener('DOMContentLoaded', function() {
             tr.className = 'clickable-row';
 
             const tdData = document.createElement('td');
-            tdData.textContent = entrada.data || '';
+            tdData.textContent = EstoqueDOM.formatDateBR(entrada.data);
             const tdLoja = document.createElement('td');
             tdLoja.textContent = entrada.loja || '';
 
@@ -168,7 +162,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert('Entrada removida com sucesso!');
                 carregarEntradas();
             } else {
-                const erroMsg = result.errors && result.errors.reason ? result.errors.reason : 'Erro desconhecido';
+                const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
                 alert('Erro ao deletar entrada: ' + erroMsg);
                 setActionButtons(Boolean(selectedId));
             }

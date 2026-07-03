@@ -32,7 +32,7 @@
                 <form id="usuario-form">
                     <div class="form-group">
                         <label for="usuario-username" class="form-label">Usuário</label>
-                        <input type="text" id="usuario-username" name="username" class="form-control" placeholder="Nome de usuário" required autocomplete="off">
+                        <input type="text" id="usuario-username" name="username" class="form-control" placeholder="Nome de usuário" maxlength="25" minlength="3" required autocomplete="off">
                     </div>
 
                     <div class="form-group">
@@ -44,7 +44,6 @@
                         <label for="usuario-perfil" class="form-label">Perfil</label>
                         <select id="usuario-perfil" name="perfil" class="form-control select-native" required>
                             <option value="LOJA" selected>LOJA</option>
-                            <option value="GERENTE">GERENTE</option>
                             <option value="ADMINISTRADOR">ADMINISTRADOR</option>
                         </select>
                     </div>

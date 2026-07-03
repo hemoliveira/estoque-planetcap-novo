@@ -50,14 +50,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const username = getCookie('usuario') || window.usuario;
 
     Promise.all([
-        fetch('/api/usuario/lojas?username=' + encodeURIComponent(username)).then(res => res.json()),
+        EstoqueDOM.loadUserLojas(lojaSelect, 'Selecione...', 'nome'),
         fetch('/api/trocas/' + encodeURIComponent(editId)).then(res => {
             if (!res.ok) throw new Error('Troca não encontrada.');
             return res.json();
         })
-    ]).then(([lojasData, record]) => {
-        const items = Array.isArray(lojasData.results) ? lojasData.results : [];
-        EstoqueDOM.setSelectOptions(lojaSelect, items, 'Selecione...', item => item.nome, item => item.nome);
+    ]).then(([lojas, record]) => {
 
         dataInput.value = record.data || '';
         lojaSelect.value = record.lojaNome || '';
@@ -120,7 +118,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showSuccess('Troca atualizada com sucesso! Redirecionando...');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';

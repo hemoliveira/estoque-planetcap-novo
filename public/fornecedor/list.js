@@ -10,7 +10,6 @@ document.addEventListener('DOMContentLoaded', function() {
     let selectedId = null;
     let selectedRow = null;
     let activeController = null;
-    let filterTimer = null;
 
     filtroForm.addEventListener('submit', function(e) {
         e.preventDefault();
@@ -151,7 +150,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert('Fornecedor removido com sucesso!');
                 carregarFornecedores();
             } else {
-                const erroMsg = result.errors && result.errors.reason ? result.errors.reason : 'Erro desconhecido';
+                const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
                 alert('Erro ao deletar fornecedor: ' + erroMsg);
                 setActionButtons(Boolean(selectedId));
             }

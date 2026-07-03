@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const tbody = document.getElementById('categorias-tbody');
     const filtroForm = document.getElementById('filtro-form');
     const filtroNomeInput = document.getElementById('filtro-nome');
@@ -12,33 +12,38 @@ document.addEventListener('DOMContentLoaded', function() {
     let activeController = null;
     let filterTimer = null;
 
-    filtroForm.addEventListener('submit', function(e) {
+    filtroForm.addEventListener('submit', function (e) {
         e.preventDefault();
         carregarCategorias();
     });
 
-    btnLimpar.addEventListener('click', function() {
+    filtroNomeInput.addEventListener('input', function () {
+        clearTimeout(filterTimer);
+        filterTimer = setTimeout(carregarCategorias, 300);
+    });
+
+    btnLimpar.addEventListener('click', function () {
         document.location.href = '/index.html';
     });
 
-    btnAdicionar.addEventListener('click', function() {
+    btnAdicionar.addEventListener('click', function () {
         document.location.href = 'new.html';
     });
 
-    btnEditar.addEventListener('click', function() {
+    btnEditar.addEventListener('click', function () {
         if (!selectedId) return;
         localStorage.setItem('edit_categoria_id', selectedId);
         document.location.href = 'edit.html';
     });
 
-    btnRemover.addEventListener('click', function() {
+    btnRemover.addEventListener('click', function () {
         if (!selectedId) return;
         if (confirm('Você tem certeza que quer remover o registro?')) {
             removerCategoria(selectedId);
         }
     });
 
-    tbody.addEventListener('click', function(e) {
+    tbody.addEventListener('click', function (e) {
         const row = e.target.closest('tr[data-id]');
         if (!row || !tbody.contains(row)) return;
         selectRow(row.dataset.id, row);
@@ -141,24 +146,24 @@ document.addEventListener('DOMContentLoaded', function() {
             },
             body: JSON.stringify({ id: id })
         })
-        .then(res => res.json())
-        .then(result => {
-            if (result.success) {
-                alert('Categoria removida com sucesso!');
-                carregarCategorias();
-            } else {
-                const erroMsg = result.errors && result.errors.reason ? result.errors.reason : 'Erro desconhecido';
-                alert('Erro ao deletar categoria: ' + erroMsg);
+            .then(res => res.json())
+            .then(result => {
+                if (result.success) {
+                    alert('Categoria removida com sucesso!');
+                    carregarCategorias();
+                } else {
+                    const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
+                    alert('Erro ao deletar categoria: ' + erroMsg);
+                    setActionButtons(Boolean(selectedId));
+                }
+            })
+            .catch(err => {
+                alert('Erro ao deletar categoria: ' + err.message);
                 setActionButtons(Boolean(selectedId));
-            }
-        })
-        .catch(err => {
-            alert('Erro ao deletar categoria: ' + err.message);
-            setActionButtons(Boolean(selectedId));
-        })
-        .finally(() => {
-            btnRemover.textContent = 'Remover';
-        });
+            })
+            .finally(() => {
+                btnRemover.textContent = 'Remover';
+            });
     }
 
     carregarCategorias();

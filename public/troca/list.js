@@ -16,14 +16,8 @@ document.addEventListener('DOMContentLoaded', function() {
     filtroDiInput.value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
     filtroDfInput.value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
-    const username = getCookie('usuario') || window.usuario;
-    fetch('/api/usuario/lojas?username=' + encodeURIComponent(username))
-        .then(res => res.json())
-        .then(data => {
-            const items = Array.isArray(data.results) ? data.results : [];
-            EstoqueDOM.setSelectOptions(filtroLojaSelect, items, 'Selecione...', item => item.id, item => item.nome);
-            carregarTrocas();
-        })
+    EstoqueDOM.loadUserLojas(filtroLojaSelect, 'Selecione...', 'id')
+        .then(() => carregarTrocas())
         .catch(() => carregarTrocas());
 
     filtroForm.addEventListener('submit', function(e) {
@@ -111,7 +105,7 @@ document.addEventListener('DOMContentLoaded', function() {
             tr.className = 'clickable-row';
 
             const tdData = document.createElement('td');
-            tdData.textContent = troca.data || '';
+            tdData.textContent = EstoqueDOM.formatDateBR(troca.data);
             const tdLoja = document.createElement('td');
             tdLoja.textContent = troca.loja || '';
             const tdCodigoOrigem = document.createElement('td');
@@ -180,7 +174,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert('Troca removida com sucesso!');
                 carregarTrocas();
             } else {
-                const erroMsg = result.errors && result.errors.reason ? result.errors.reason : 'Erro desconhecido';
+                const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
                 alert('Erro ao deletar troca: ' + erroMsg);
                 setActionButtons(Boolean(selectedId));
             }

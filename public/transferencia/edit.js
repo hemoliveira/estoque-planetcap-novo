@@ -40,55 +40,13 @@ document.addEventListener('DOMContentLoaded', function() {
         successMsg.style.display = 'none';
     }
 
+    const linhaOpts = {
+        rowStyle: 'display:grid;grid-template-columns:1.5fr 1fr auto;gap:12px;align-items:flex-end;margin-bottom:12px;padding:12px;background:rgba(255,255,255,0.4);border:1px solid var(--card-border);border-radius:8px;',
+        btnStyle: 'background:linear-gradient(135deg, #dc2626 0%, #ef4444 100%);color:white;border:none;border-radius:8px;height:40px;padding:0 16px;font-weight:bold;cursor:pointer;'
+    };
+
     function criarLinhaProduto(codigo, quantidade) {
-        const row = document.createElement('div');
-        row.className = 'produto-linha';
-        row.style.cssText = 'display:grid;grid-template-columns:1.5fr 1fr auto;gap:12px;align-items:flex-end;margin-bottom:12px;padding:12px;background:rgba(255,255,255,0.4);border:1px solid var(--card-border);border-radius:8px;';
-
-        const codigoGroup = document.createElement('div');
-        codigoGroup.className = 'form-group';
-        codigoGroup.style.marginBottom = '0';
-        const codigoLabel = document.createElement('label');
-        codigoLabel.className = 'form-label';
-        codigoLabel.textContent = 'Código';
-        const codigoInput = document.createElement('input');
-        codigoInput.type = 'text';
-        codigoInput.className = 'form-control produto-codigo';
-        codigoInput.placeholder = 'Código do produto';
-        codigoInput.autocomplete = 'off';
-        codigoInput.value = codigo || '';
-        codigoGroup.appendChild(codigoLabel);
-        codigoGroup.appendChild(codigoInput);
-
-        const qtdGroup = document.createElement('div');
-        qtdGroup.className = 'form-group';
-        qtdGroup.style.marginBottom = '0';
-        const qtdLabel = document.createElement('label');
-        qtdLabel.className = 'form-label';
-        qtdLabel.textContent = 'Quantidade';
-        const qtdInput = document.createElement('input');
-        qtdInput.type = 'number';
-        qtdInput.className = 'form-control produto-quantidade';
-        qtdInput.placeholder = 'Quantidade';
-        qtdInput.min = '1';
-        qtdInput.autocomplete = 'off';
-        qtdInput.value = quantidade != null ? quantidade : '';
-        qtdGroup.appendChild(qtdLabel);
-        qtdGroup.appendChild(qtdInput);
-
-        const btnRemover = document.createElement('button');
-        btnRemover.type = 'button';
-        btnRemover.textContent = 'Remover';
-        btnRemover.style.cssText = 'background:linear-gradient(135deg, #dc2626 0%, #ef4444 100%);color:white;border:none;border-radius:8px;height:40px;padding:0 16px;font-weight:bold;cursor:pointer;';
-        btnRemover.addEventListener('click', function() {
-            row.remove();
-        });
-
-        row.appendChild(codigoGroup);
-        row.appendChild(qtdGroup);
-        row.appendChild(btnRemover);
-        produtosContainer.appendChild(row);
-        return row;
+        return EstoqueDOM.criarLinhaProduto(produtosContainer, Object.assign({ codigo: codigo, quantidade: quantidade }, linhaOpts));
     }
 
     btnAdicionarProduto.addEventListener('click', function() {
@@ -104,14 +62,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const username = getCookie('usuario') || window.usuario;
 
     Promise.all([
-        fetch('/api/usuario/lojas?username=' + encodeURIComponent(username)).then(res => res.json()),
+        EstoqueDOM.loadUserLojas(origemSelect, 'Selecione...', 'nome'),
         fetch('/api/transferencias/' + encodeURIComponent(editId)).then(res => {
             if (!res.ok) throw new Error('Transferência não encontrada.');
             return res.json();
         })
-    ]).then(([lojasData, record]) => {
-        const items = Array.isArray(lojasData.results) ? lojasData.results : [];
-        EstoqueDOM.setSelectOptions(origemSelect, items, 'Selecione...', item => item.nome, item => item.nome);
+    ]).then(([items, record]) => {
         EstoqueDOM.setSelectOptions(destinoSelect, items, 'Selecione...', item => item.nome, item => item.nome);
 
         dataInput.value = record.data || '';
@@ -134,27 +90,13 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 1500);
     });
 
-    function coletarItens() {
-        const codigos = [];
-        const quantidades = [];
-        produtosContainer.querySelectorAll('.produto-linha').forEach(row => {
-            const codigo = row.querySelector('.produto-codigo').value.trim();
-            const quantidade = row.querySelector('.produto-quantidade').value;
-            if (codigo) {
-                codigos.push(codigo);
-                quantidades.push(quantidade);
-            }
-        });
-        return { codigos, quantidades };
-    }
-
     form.addEventListener('submit', function(e) {
         e.preventDefault();
 
         const data = dataInput.value;
         const lojaOrigem = origemSelect.value;
         const lojaDestino = destinoSelect.value;
-        const { codigos, quantidades } = coletarItens();
+        const { codigos, quantidades } = EstoqueDOM.coletarItens(produtosContainer);
 
         if (!data || !lojaOrigem || !lojaDestino) {
             showError('Data, Loja Origem e Loja Destino são obrigatórios.');
@@ -198,7 +140,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showSuccess('Transferência atualizada com sucesso! Redirecionando...');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';

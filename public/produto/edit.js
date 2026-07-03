@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', function() {
         fetch('/api/produtos/' + encodeURIComponent(editId)).then(res => res.json())
     ]).then(([, , produtoData]) => {
         if (!produtoData.success) {
-            showError(produtoData.errors ? produtoData.errors.reason : 'Produto não encontrado!');
+            showError(EstoqueDOM.getErrorReason(produtoData, 'Produto não encontrado!'));
             alert('Erro: Produto não encontrado!');
             setTimeout(() => {
                 document.location.href = 'list.html';
@@ -85,6 +85,9 @@ document.addEventListener('DOMContentLoaded', function() {
     }).catch(err => {
         showError('Erro ao obter produto: ' + err.message);
         alert('Erro ao obter produto: ' + err.message);
+        setTimeout(() => {
+            document.location.href = 'list.html';
+        }, 1500);
     });
 
     form.addEventListener('submit', function(e) {
@@ -119,8 +122,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 valorCusto: valorCusto,
                 valorVenda: valorVenda,
                 categoria: categoria,
-                fornecedor: fornecedor,
-                ativo: 'Sim'
+                fornecedor: fornecedor
             })
         })
         .then(res => {
@@ -132,7 +134,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showSuccess('Produto atualizado com sucesso! Redirecionando...');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';

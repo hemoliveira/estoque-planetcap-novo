@@ -39,54 +39,10 @@ document.addEventListener('DOMContentLoaded', function() {
         successMsg.style.display = 'none';
     }
 
+    const linhaOpts = { qtdLabel: 'Quantidade Contada', qtdMin: '0' };
+
     function criarLinhaProduto(codigo, quantidade) {
-        const row = document.createElement('div');
-        row.className = 'produto-linha';
-
-        const codigoGroup = document.createElement('div');
-        codigoGroup.className = 'form-group';
-        codigoGroup.style.marginBottom = '0';
-        const codigoLabel = document.createElement('label');
-        codigoLabel.className = 'form-label';
-        codigoLabel.textContent = 'Código';
-        const codigoInput = document.createElement('input');
-        codigoInput.type = 'text';
-        codigoInput.className = 'form-control produto-codigo';
-        codigoInput.placeholder = 'Código do produto';
-        codigoInput.autocomplete = 'off';
-        codigoInput.value = codigo || '';
-        codigoGroup.appendChild(codigoLabel);
-        codigoGroup.appendChild(codigoInput);
-
-        const qtdGroup = document.createElement('div');
-        qtdGroup.className = 'form-group';
-        qtdGroup.style.marginBottom = '0';
-        const qtdLabel = document.createElement('label');
-        qtdLabel.className = 'form-label';
-        qtdLabel.textContent = 'Quantidade Contada';
-        const qtdInput = document.createElement('input');
-        qtdInput.type = 'number';
-        qtdInput.className = 'form-control produto-quantidade';
-        qtdInput.placeholder = 'Quantidade';
-        qtdInput.min = '0';
-        qtdInput.autocomplete = 'off';
-        qtdInput.value = quantidade != null ? quantidade : '';
-        qtdGroup.appendChild(qtdLabel);
-        qtdGroup.appendChild(qtdInput);
-
-        const btnRemover = document.createElement('button');
-        btnRemover.type = 'button';
-        btnRemover.textContent = 'Remover';
-        btnRemover.className = 'btn-remover-prod';
-        btnRemover.addEventListener('click', function() {
-            row.remove();
-        });
-
-        row.appendChild(codigoGroup);
-        row.appendChild(qtdGroup);
-        row.appendChild(btnRemover);
-        produtosContainer.appendChild(row);
-        return row;
+        return EstoqueDOM.criarLinhaProduto(produtosContainer, Object.assign({ codigo: codigo, quantidade: quantidade }, linhaOpts));
     }
 
     btnAdicionarProduto.addEventListener('click', function() {
@@ -102,14 +58,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const username = getCookie('usuario') || window.usuario;
 
     Promise.all([
-        fetch('/api/usuario/lojas?username=' + encodeURIComponent(username)).then(res => res.json()),
+        EstoqueDOM.loadUserLojas(lojaSelect, 'Selecione...', 'nome'),
         fetch('/api/contagens/' + encodeURIComponent(editId)).then(res => {
             if (!res.ok) throw new Error('Contagem não encontrada.');
             return res.json();
         })
-    ]).then(([lojasData, record]) => {
-        const items = Array.isArray(lojasData.results) ? lojasData.results : [];
-        EstoqueDOM.setSelectOptions(lojaSelect, items, 'Selecione...', item => item.nome, item => item.nome);
+    ]).then(([lojas, record]) => {
 
         dataInput.value = record.data || '';
         lojaSelect.value = record.lojaNome || '';
@@ -188,7 +142,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showSuccess('Contagem atualizada com sucesso! Redirecionando...');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';

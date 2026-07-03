@@ -62,53 +62,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function criarLinhaProduto(codigo, quantidade) {
-        const row = document.createElement('div');
-        row.className = 'produto-linha';
-
-        const codigoGroup = document.createElement('div');
-        codigoGroup.className = 'form-group';
-        codigoGroup.style.marginBottom = '0';
-        const codigoLabel = document.createElement('label');
-        codigoLabel.className = 'form-label';
-        codigoLabel.textContent = 'Código';
-        const codigoInput = document.createElement('input');
-        codigoInput.type = 'text';
-        codigoInput.className = 'form-control produto-codigo';
-        codigoInput.placeholder = 'Código do produto';
-        codigoInput.autocomplete = 'off';
-        codigoInput.value = codigo || '';
-        codigoGroup.appendChild(codigoLabel);
-        codigoGroup.appendChild(codigoInput);
-
-        const qtdGroup = document.createElement('div');
-        qtdGroup.className = 'form-group';
-        qtdGroup.style.marginBottom = '0';
-        const qtdLabel = document.createElement('label');
-        qtdLabel.className = 'form-label';
-        qtdLabel.textContent = 'Quantidade';
-        const qtdInput = document.createElement('input');
-        qtdInput.type = 'number';
-        qtdInput.className = 'form-control produto-quantidade';
-        qtdInput.placeholder = 'Quantidade';
-        qtdInput.min = '1';
-        qtdInput.autocomplete = 'off';
-        qtdInput.value = quantidade != null ? quantidade : '';
-        qtdGroup.appendChild(qtdLabel);
-        qtdGroup.appendChild(qtdInput);
-
-        const btnRemover = document.createElement('button');
-        btnRemover.type = 'button';
-        btnRemover.textContent = 'Remover';
-        btnRemover.className = 'btn-remover-prod';
-        btnRemover.addEventListener('click', function() {
-            row.remove();
-        });
-
-        row.appendChild(codigoGroup);
-        row.appendChild(qtdGroup);
-        row.appendChild(btnRemover);
-        produtosContainer.appendChild(row);
-        return row;
+        return EstoqueDOM.criarLinhaProduto(produtosContainer, { codigo: codigo, quantidade: quantidade });
     }
 
     btnAddProduto.addEventListener('click', function() {
@@ -118,14 +72,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const username = getCookie('usuario') || window.usuario;
 
     Promise.all([
-        fetch('/api/usuario/lojas?username=' + encodeURIComponent(username)).then(res => res.json()),
+        EstoqueDOM.loadUserLojas(lojaSelect, 'Selecione...', 'nome'),
         fetch('/api/movimentacoes/' + encodeURIComponent(editId)).then(res => {
             if (!res.ok) throw new Error('Movimento não encontrado.');
             return res.json();
         })
-    ]).then(([lojasData, record]) => {
-        const items = Array.isArray(lojasData.results) ? lojasData.results : [];
-        EstoqueDOM.setSelectOptions(lojaSelect, items, 'Selecione...', item => item.nome, item => item.nome);
+    ]).then(([lojas, record]) => {
 
         dataInput.value = record.data || '';
         lojaSelect.value = record.lojaNome || '';
@@ -149,26 +101,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 1500);
     });
 
-    function coletarItens() {
-        const codigos = [];
-        const quantidades = [];
-        produtosContainer.querySelectorAll('.produto-linha').forEach(row => {
-            const codigo = row.querySelector('.produto-codigo').value.trim();
-            const quantidade = row.querySelector('.produto-quantidade').value;
-            if (codigo) {
-                codigos.push(codigo);
-                quantidades.push(quantidade);
-            }
-        });
-        return { codigos, quantidades };
-    }
-
     form.addEventListener('submit', function(e) {
         e.preventDefault();
 
         const data = dataInput.value;
         const loja = lojaSelect.value;
-        const { codigos, quantidades } = coletarItens();
+        const { codigos, quantidades } = EstoqueDOM.coletarItens(produtosContainer);
 
         if (!data || !loja) {
             showError('Data e Loja são obrigatórios.');
@@ -213,7 +151,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showSuccess('Movimento atualizado com sucesso! Redirecionando...');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';

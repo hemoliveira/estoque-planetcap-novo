@@ -51,7 +51,7 @@ function postJson(url, payload) {
         return res.json().catch(function() {
             return {};
         }).then(function(data) {
-            if (!res.ok) throw new Error(data.errors && data.errors.reason ? data.errors.reason : 'Falha na requisição.');
+            if (!res.ok) throw new Error(getErrorReason(data, 'Falha na requisição.'));
             return data;
         });
     });
@@ -104,11 +104,58 @@ function renderHtml(container, html) {
     template.innerHTML = html;
     container.replaceChildren(template.content.cloneNode(true));
 }
+
+function loadUserLojas(select, defaultOptionText, valueType) {
+    const username = getCookie('usuario') || window.usuario;
+    return fetch('/api/usuario/lojas?username=' + encodeURIComponent(username))
+        .then(function(res) {
+            if (!res.ok) throw new Error('Erro ao obter lojas do usuário.');
+            return res.json();
+        })
+        .then(function(data) {
+            const items = Array.isArray(data.results) ? data.results : [];
+            const valueGetter = valueType === 'nome' 
+                ? function(item) { return item.nome; } 
+                : function(item) { return item.id; };
+            setSelectOptions(select, items, defaultOptionText, valueGetter, function(item) { return item.nome; });
+            return items;
+        })
+        .catch(function(err) {
+            console.error('Erro ao preencher select de lojas:', err);
+            throw err;
+        });
+}
+
+function formatDateBR(dataStr) {
+    if (!dataStr) return "";
+    const tIdx = dataStr.indexOf("T");
+    const parts = dataStr.split(" ");
+    const datePart = tIdx !== -1 ? dataStr.substring(0, tIdx) : parts[0];
+    const timePart = tIdx !== -1 ? dataStr.substring(tIdx + 1, tIdx + 9) : parts[1];
+    const dateParts = datePart.split("-");
+
+    if (dateParts.length === 3) {
+        const formattedDate = `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`;
+        if (timePart) {
+            return `${formattedDate} às ${timePart}`;
+        }
+        return formattedDate;
+    }
+    return dataStr;
+}
+
+function getErrorReason(data, fallback) {
+    return data && data.errors && data.errors.reason ? data.errors.reason : fallback;
+}
+
 window.EstoqueDOM = {
     createOption: createOption,
     setSelectOptions: setSelectOptions,
     renderStatusMessage: renderStatusMessage,
-    renderHtml: renderHtml
+    renderHtml: renderHtml,
+    loadUserLojas: loadUserLojas,
+    formatDateBR: formatDateBR,
+    getErrorReason: getErrorReason
 };
 const authToken = getCookie('auth_token');
 let usuario = getCookie('usuario') || '';

@@ -55,7 +55,6 @@
             categoriaId: categoriaId || null,
             fornecedorId: fornecedorId || null,
             lojaId: lojaId || null,
-            ativo: null,
             periodo: periodo
         };
 

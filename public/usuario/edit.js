@@ -105,7 +105,6 @@
 
         if (record) {
             usernameInput.value = record.username || '';
-            passwordInput.value = record.password || '';
             perfilSelect.value = record.perfil || 'LOJA';
 
             const idsSelecionados = (record.lojas || []).map(String);
@@ -133,6 +132,9 @@
     }).catch(err => {
         showError('Erro ao obter dados: ' + err.message);
         alert('Erro ao obter dados: ' + err.message);
+        setTimeout(() => {
+            document.location.href = 'list.html';
+        }, 1500);
     });
 
     form.addEventListener('submit', function(e) {
@@ -143,8 +145,8 @@
         const perfil = perfilSelect.value;
         const lojas = Array.from(selecionadasSelect.options).map(opt => opt.value);
 
-        if (!username || !password) {
-            showError('Usuário e Senha são obrigatórios.');
+        if (!username) {
+            showError('Usuário é obrigatório.');
             return;
         }
 
@@ -176,7 +178,7 @@
                 alert('Usuário atualizado com sucesso!');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 alert('Erro: ' + reason);
                 submitBtn.disabled = false;

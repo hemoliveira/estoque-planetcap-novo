@@ -4,104 +4,148 @@ const { sql } = require("../db");
 const { invalidateMapeamentosRelatorios } = require("./helpers");
 
 function normalizeNome(nome) {
-  return String(nome || "").trim().toUpperCase();
-}
-
-function parseLimit(value) {
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) return 500;
-  return Math.min(parsed, 1000);
+    return String(nome || "")
+        .trim()
+        .toUpperCase();
 }
 
 function mapCategoria(row) {
-  return { id: row.id, nome: row.nome, contato: "", telefone: "" };
+    return { id: row.id, nome: row.nome };
 }
 
 router.get("/", async (req, res) => {
-  try {
-    const { id, q } = req.query;
+    try {
+        const { id, q } = req.query;
 
-    if (id) {
-      const rows = await sql`SELECT id, nome FROM categoria WHERE id = ${id} LIMIT 1`;
-      return res.json({ total: rows.length, results: rows.map(mapCategoria) });
-    }
+        if (id) {
+            const numericId = Number.parseInt(id, 10);
+            if (Number.isNaN(numericId)) {
+                return res.json({ total: 0, results: [] });
+            }
+            const rows =
+                await sql`SELECT id, nome FROM categoria WHERE id = ${numericId} LIMIT 1`;
+            return res.json({ total: rows.length, results: rows.map(mapCategoria) });
+        }
 
-    const filtro = String(q || "").trim();
-    const rows = filtro
-      ? await sql`
+        const filtro = String(q || "").trim();
+        const rows = filtro
+            ? await sql`
           SELECT id, nome
           FROM categoria
           WHERE nome ILIKE ${"%" + filtro + "%"}
           ORDER BY nome
         `
-      : await sql`
+            : await sql`
           SELECT id, nome
           FROM categoria
           ORDER BY nome
         `;
 
-    res.json({ total: rows.length, results: rows.map(mapCategoria) });
-  } catch (error) {
-    res.status(500).json({ success: false, errors: { reason: error.toString() } });
-  }
+        res.json({ total: rows.length, results: rows.map(mapCategoria) });
+    } catch (error) {
+        res
+            .status(500)
+            .json({ success: false, errors: { reason: error.toString() } });
+    }
 });
 
 router.post("/nova", async (req, res) => {
-  const nome = normalizeNome(req.body && req.body.nome);
-  if (!nome) return res.json({ success: false, errors: { reason: "Nome é obrigatório" } });
-  try {
-    const rows = await sql`
+    const nome = normalizeNome(req.body && req.body.nome);
+    if (!nome)
+        return res.json({
+            success: false,
+            errors: { reason: "Nome é obrigatório" },
+        });
+    try {
+        const rows = await sql`
       INSERT INTO categoria (nome)
       VALUES (${nome})
-      ON CONFLICT (nome) DO NOTHING
+      ON CONFLICT (LOWER(trim(nome))) DO NOTHING
       RETURNING id
     `;
-    if (rows.length === 0) {
-      return res.json({ success: false, errors: { reason: "Categoria já existe!" } });
+        if (rows.length === 0) {
+            return res.json({
+                success: false,
+                errors: { reason: "Categoria já existe!" },
+            });
+        }
+        invalidateMapeamentosRelatorios();
+        res.json({ success: true, id: rows[0].id });
+    } catch (error) {
+        res.json({ success: false, errors: { reason: error.toString() } });
     }
-    invalidateMapeamentosRelatorios();
-    res.json({ success: true, id: rows[0].id });
-  } catch (error) {
-    res.json({ success: false, errors: { reason: error.toString() } });
-  }
 });
 
 router.post("/editar", async (req, res) => {
-  const id = req.body && req.body.id;
-  const nome = normalizeNome(req.body && req.body.nome);
-  if (!id || !nome) return res.json({ success: false, errors: { reason: "ID e Nome são obrigatórios" } });
-  try {
-    const rows = await sql`
+    const id = req.body && req.body.id;
+    const nome = normalizeNome(req.body && req.body.nome);
+    if (!id || !nome)
+        return res.json({
+            success: false,
+            errors: { reason: "ID e Nome são obrigatórios" },
+        });
+    const numericId = Number.parseInt(id, 10);
+    if (Number.isNaN(numericId)) {
+        return res.json({
+            success: false,
+            errors: { reason: "ID inválido" },
+        });
+    }
+    try {
+        const rows = await sql`
       UPDATE categoria SET nome = ${nome}
-      WHERE id = ${id}
+      WHERE id = ${numericId}
       RETURNING id
     `;
-    if (rows.length === 0) {
-      return res.json({ success: false, errors: { reason: "Categoria não encontrada!" } });
+        if (rows.length === 0) {
+            return res.json({
+                success: false,
+                errors: { reason: "Categoria não encontrada!" },
+            });
+        }
+        invalidateMapeamentosRelatorios();
+        res.json({ success: true });
+    } catch (error) {
+        if (
+            error.message.includes("unique") ||
+            error.message.includes("duplicate")
+        ) {
+            return res.json({
+                success: false,
+                errors: { reason: "Categoria já existe com este nome!" },
+            });
+        }
+        res.json({ success: false, errors: { reason: error.toString() } });
     }
-    invalidateMapeamentosRelatorios();
-    res.json({ success: true });
-  } catch (error) {
-    if (error.message.includes("unique") || error.message.includes("duplicate")) {
-      return res.json({ success: false, errors: { reason: "Categoria já existe com este nome!" } });
-    }
-    res.json({ success: false, errors: { reason: error.toString() } });
-  }
 });
 
 router.post("/deletar", async (req, res) => {
-  const { id } = req.body;
-  if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
-  try {
-    await sql`DELETE FROM categoria WHERE id = ${id}`;
-    invalidateMapeamentosRelatorios();
-    res.json({ success: true });
-  } catch (error) {
-    if (error.message.includes("foreign key")) {
-      return res.json({ success: false, errors: { reason: "Categoria não pôde ser removida, está sendo referenciada em um produto!" } });
+    const { id } = req.body;
+    if (!id)
+        return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
+    const numericId = Number.parseInt(id, 10);
+    if (Number.isNaN(numericId)) {
+        return res.json({
+            success: false,
+            errors: { reason: "ID inválido" },
+        });
     }
-    res.json({ success: false, errors: { reason: error.toString() } });
-  }
+    try {
+        await sql`DELETE FROM categoria WHERE id = ${numericId}`;
+        invalidateMapeamentosRelatorios();
+        res.json({ success: true });
+    } catch (error) {
+        if (error.message.includes("foreign key")) {
+            return res.json({
+                success: false,
+                errors: {
+                    reason:
+                        "Categoria não pôde ser removida, está sendo referenciada em um produto!",
+                },
+            });
+        }
+        res.json({ success: false, errors: { reason: error.toString() } });
+    }
 });
 
 module.exports = router;

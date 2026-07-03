@@ -13,7 +13,6 @@ document.addEventListener('DOMContentLoaded', function() {
     let selectedId = null;
     let selectedRow = null;
     let activeController = null;
-    let filterTimer = null;
 
     populateCombo('/api/categorias', filtroCategoriaSelect, 'Selecione...');
     populateCombo('/api/fornecedores', filtroFornecedorSelect, 'Selecione...');
@@ -183,7 +182,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert('Produto removido com sucesso!');
                 carregarProdutos();
             } else {
-                const erroMsg = result.errors && result.errors.reason ? result.errors.reason : 'Erro desconhecido';
+                const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
                 alert('Erro ao deletar produto: ' + erroMsg);
                 setActionButtons(Boolean(selectedId));
             }

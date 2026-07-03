@@ -1,17 +1,9 @@
 const { onRequest } = require("firebase-functions/v2/https");
 const express = require("express");
 const cors = require("cors");
-const crypto = require("crypto");
-const { sql } = require("./db");
+const { validateAuthToken } = require("./api/auth");
 
 const REGION = "southamerica-east1";
-let authSchemaReady = false;
-
-async function ensureAuthSchema() {
-  if (authSchemaReady) return;
-  await sql`ALTER TABLE usuario ADD COLUMN IF NOT EXISTS session_version INTEGER DEFAULT 0`;
-  authSchemaReady = true;
-}
 
 function getCookieFromHeader(header, name) {
   if (!header) return null;
@@ -26,53 +18,16 @@ function getCookieFromHeader(header, name) {
   }
 }
 
-function base64UrlDecode(value) {
-  return Buffer.from(value, "base64url").toString("utf8");
-}
-
-function signAuthPayload(payload, passwordHash) {
-  return crypto.createHmac("sha256", passwordHash).update(payload).digest("base64url");
-}
-
-async function validateAuthToken(token) {
-  if (!token || typeof token !== "string" || !token.includes(".")) return null;
-  const [payload, signature] = token.split(".");
-  if (!payload || !signature) return null;
-
-  let data;
-  try {
-    data = JSON.parse(base64UrlDecode(payload));
-  } catch (e) {
-    return null;
-  }
-
-  if (!data.username || !data.exp || Date.now() > Number(data.exp)) return null;
-  if (!Number.isInteger(data.sv)) return null;
-
-  await ensureAuthSchema();
-
-  const rows = await sql`
-    SELECT username, password, perfil, session_version FROM usuario
-    WHERE username = ${data.username} LIMIT 1
-  `;
-  if (rows.length === 0) return null;
-
-  const user = rows[0];
-  const expected = signAuthPayload(payload, user.password || "");
-  const expectedBuffer = Buffer.from(expected);
-  const actualBuffer = Buffer.from(signature);
-  if (expectedBuffer.length !== actualBuffer.length || !crypto.timingSafeEqual(expectedBuffer, actualBuffer)) return null;
-  if (Number(user.session_version || 0) !== data.sv) return null;
-
-  return { username: user.username, perfil: user.perfil };
-}
-
 const categoriaRouter = require("./api/categoria");
 const fornecedorRouter = require("./api/fornecedor");
 const lojaRouter = require("./api/loja");
 const produtoRouter = require("./api/produto");
 const usuarioRouter = require("./api/usuario");
 const movimentoRouter = require("./api/movimento");
+const trocaRouter = require("./api/troca");
+const entradaRouter = require("./api/entrada");
+const danificadoRouter = require("./api/danificado");
+const contagemRouter = require("./api/contagem");
 const relatoriosRouter = require("./api/relatorios");
 
 const app = express();
@@ -118,6 +73,10 @@ app.use("/fornecedores", fornecedorRouter);
 app.use("/lojas", lojaRouter);
 app.use("/produtos", produtoRouter);
 app.use("/", movimentoRouter);
+app.use("/", trocaRouter);
+app.use("/", entradaRouter);
+app.use("/", danificadoRouter);
+app.use("/", contagemRouter);
 app.use("/relatorios", relatoriosRouter);
 
 exports.api = onRequest({ region: REGION, timeoutSeconds: 60 }, app);

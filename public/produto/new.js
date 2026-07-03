@@ -79,8 +79,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 valorCusto: valorCusto,
                 valorVenda: valorVenda,
                 categoria: categoria,
-                fornecedor: fornecedor,
-                ativo: 'Sim'
+                fornecedor: fornecedor
             })
         })
         .then(res => {
@@ -92,7 +91,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showSuccess('Produto salvo com sucesso! Redirecionando...');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';

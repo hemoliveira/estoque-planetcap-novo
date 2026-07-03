@@ -22,91 +22,22 @@ document.addEventListener('DOMContentLoaded', function() {
         errorMsg.style.display = 'none';
     }
 
-    function criarLinhaProduto() {
-        const row = document.createElement('div');
-        row.className = 'produto-linha';
-
-        const codigoGroup = document.createElement('div');
-        codigoGroup.className = 'form-group';
-        codigoGroup.style.marginBottom = '0';
-        const codigoLabel = document.createElement('label');
-        codigoLabel.className = 'form-label';
-        codigoLabel.textContent = 'Código';
-        const codigoInput = document.createElement('input');
-        codigoInput.type = 'text';
-        codigoInput.className = 'form-control produto-codigo';
-        codigoInput.placeholder = 'Código do produto';
-        codigoInput.autocomplete = 'off';
-        codigoInput.required = true;
-        codigoGroup.appendChild(codigoLabel);
-        codigoGroup.appendChild(codigoInput);
-
-        const qtdGroup = document.createElement('div');
-        qtdGroup.className = 'form-group';
-        qtdGroup.style.marginBottom = '0';
-        const qtdLabel = document.createElement('label');
-        qtdLabel.className = 'form-label';
-        qtdLabel.textContent = 'Quantidade';
-        const qtdInput = document.createElement('input');
-        qtdInput.type = 'number';
-        qtdInput.className = 'form-control produto-quantidade';
-        qtdInput.placeholder = 'Quantidade';
-        qtdInput.min = '1';
-        qtdInput.autocomplete = 'off';
-        qtdInput.required = true;
-        qtdGroup.appendChild(qtdLabel);
-        qtdGroup.appendChild(qtdInput);
-
-        const btnRemover = document.createElement('button');
-        btnRemover.type = 'button';
-        btnRemover.className = 'btn-remover-prod';
-        btnRemover.textContent = 'Remover';
-        btnRemover.addEventListener('click', function() {
-            row.remove();
-        });
-
-        row.appendChild(codigoGroup);
-        row.appendChild(qtdGroup);
-        row.appendChild(btnRemover);
-        produtosContainer.appendChild(row);
-        return row;
-    }
+    const linhaOpts = { required: true };
 
     btnAddProduto.addEventListener('click', function() {
-        criarLinhaProduto();
+        EstoqueDOM.criarLinhaProduto(produtosContainer, linhaOpts);
     });
 
-    criarLinhaProduto();
+    EstoqueDOM.criarLinhaProduto(produtosContainer, linhaOpts);
 
-    const username = getCookie('usuario') || window.usuario;
-    fetch('/api/usuario/lojas?username=' + encodeURIComponent(username))
-        .then(res => res.json())
-        .then(data => {
-            const items = Array.isArray(data.results) ? data.results : [];
-            EstoqueDOM.setSelectOptions(lojaSelect, items, 'Selecione...', item => item.nome, item => item.nome);
-        })
-        .catch(() => {});
-
-    function coletarItens() {
-        const codigos = [];
-        const quantidades = [];
-        produtosContainer.querySelectorAll('.produto-linha').forEach(row => {
-            const codigo = row.querySelector('.produto-codigo').value.trim();
-            const quantidade = row.querySelector('.produto-quantidade').value;
-            if (codigo) {
-                codigos.push(codigo);
-                quantidades.push(quantidade);
-            }
-        });
-        return { codigos, quantidades };
-    }
+    EstoqueDOM.loadUserLojas(lojaSelect, 'Selecione...', 'nome');
 
     form.addEventListener('submit', function(e) {
         e.preventDefault();
 
         const data = dataInput.value;
         const loja = lojaSelect.value;
-        const { codigos, quantidades } = coletarItens();
+        const { codigos, quantidades } = EstoqueDOM.coletarItens(produtosContainer);
 
         if (!data || !loja) {
             showError('Data e Loja são obrigatórios.');
@@ -143,7 +74,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert('Registro salvo com sucesso!');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';

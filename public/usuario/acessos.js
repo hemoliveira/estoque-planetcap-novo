@@ -1,17 +1,5 @@
 document.addEventListener('DOMContentLoaded', function () {
-    function formatarData(dataStr) {
-        if (!dataStr) return "";
-        const tIdx = dataStr.indexOf("T");
-        const parts = dataStr.split(" ");
-        const datePart = tIdx !== -1 ? dataStr.substring(0, tIdx) : parts[0];
-        const timePart = tIdx !== -1 ? dataStr.substring(tIdx + 1, tIdx + 9) : (parts[1] || "00:00:00");
-        const dateParts = datePart.split("-");
 
-        if (dateParts.length === 3) {
-            return `${dateParts[2]}/${dateParts[1]}/${dateParts[0]} às ${timePart}`;
-        }
-        return dataStr;
-    }
 
     const filtroForm = document.getElementById('filtro-form');
     const dataInicialInput = document.getElementById('filtro-data-inicial');
@@ -59,7 +47,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const tdData = document.createElement('td');
 
         tdUsuario.textContent = item.username || '';
-        tdData.textContent = formatarData(item.data);
+        tdData.textContent = EstoqueDOM.formatDateBR(item.data);
 
         tr.appendChild(tdUsuario);
         tr.appendChild(tdData);

@@ -28,11 +28,11 @@
                 <form id="fornecedor-form">
                     <div class="form-group">
                         <label for="fornecedor-nome" class="form-label">Nome</label>
-                        <input type="text" id="fornecedor-nome" name="nome" class="form-control" placeholder="Nome do fornecedor" required autocomplete="off">
+                        <input type="text" id="fornecedor-nome" name="nome" class="form-control" placeholder="Nome do fornecedor" maxlength="50" required autocomplete="off">
                     </div>
                     <div class="form-group">
                         <label for="fornecedor-ordem" class="form-label">Ordem</label>
-                        <input type="number" id="fornecedor-ordem" name="ordem" class="form-control" placeholder="Ordem de exibição (ex: 1)" required autocomplete="off">
+                        <input type="number" id="fornecedor-ordem" name="ordem" class="form-control" placeholder="Ordem de exibição (ex: 1)" min="0" required autocomplete="off">
                     </div>
                     <div class="form-actions form-actions-sm">
                         <button type="submit" id="submit-btn" class="btn-submit btn-inline">Salvar</button>

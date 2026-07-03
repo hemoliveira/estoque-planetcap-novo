@@ -45,7 +45,7 @@
             const data = await response.json();
 
             if (!response.ok || !data.success) {
-                throw new Error(data.errors && data.errors.reason ? data.errors.reason : 'Falha ao alterar senha.');
+                throw new Error(EstoqueDOM.getErrorReason(data, 'Falha ao alterar senha.'));
             }
 
             showSuccess('Senha alterada com sucesso! Redirecionando...');

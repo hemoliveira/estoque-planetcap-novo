@@ -35,14 +35,7 @@ document.addEventListener('DOMContentLoaded', function() {
         successMsg.style.display = 'none';
     }
 
-    const username = getCookie('usuario') || window.usuario;
-    fetch('/api/usuario/lojas?username=' + encodeURIComponent(username))
-        .then(res => res.json())
-        .then(data => {
-            const items = Array.isArray(data.results) ? data.results : [];
-            EstoqueDOM.setSelectOptions(lojaSelect, items, 'Selecione...', item => item.nome, item => item.nome);
-        })
-        .catch(() => {});
+    EstoqueDOM.loadUserLojas(lojaSelect, 'Selecione...', 'nome');
 
     form.addEventListener('submit', function(e) {
         e.preventDefault();
@@ -88,7 +81,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showSuccess('Troca salva com sucesso! Redirecionando...');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';

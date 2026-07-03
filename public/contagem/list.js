@@ -16,14 +16,8 @@ document.addEventListener('DOMContentLoaded', function() {
     filtroDiInput.value = formatDateForApi(defaultStartDateFirstDayOfPreviousMonth());
     filtroDfInput.value = formatDateForApi(defaultEndDateLastDayOfMonth());
 
-    const username = getCookie('usuario') || window.usuario;
-    fetch('/api/usuario/lojas?username=' + encodeURIComponent(username))
-        .then(res => res.json())
-        .then(data => {
-            const items = Array.isArray(data.results) ? data.results : [];
-            EstoqueDOM.setSelectOptions(filtroLojaSelect, items, 'Selecione...', item => item.id, item => item.nome);
-            carregarContagens();
-        })
+    EstoqueDOM.loadUserLojas(filtroLojaSelect, 'Selecione...', 'id')
+        .then(() => carregarContagens())
         .catch(() => carregarContagens());
 
     filtroForm.addEventListener('submit', function(e) {
@@ -111,7 +105,7 @@ document.addEventListener('DOMContentLoaded', function() {
             tr.className = 'clickable-row';
 
             const tdData = document.createElement('td');
-            tdData.textContent = item.data || '';
+            tdData.textContent = EstoqueDOM.formatDateBR(item.data);
             const tdLoja = document.createElement('td');
             tdLoja.textContent = item.loja || '';
 
@@ -168,7 +162,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert('Contagem removida com sucesso!');
                 carregarContagens();
             } else {
-                const erroMsg = result.errors && result.errors.reason ? result.errors.reason : 'Erro desconhecido';
+                const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
                 alert('Erro ao deletar contagem: ' + erroMsg);
                 setActionButtons(Boolean(selectedId));
             }

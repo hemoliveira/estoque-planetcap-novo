@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .then(data => {
             const results = Array.isArray(data.results) ? data.results : [];
-            const record = results.find(item => String(item.id) === String(editId));
+            const record = results[0];
             if (record) {
                 nomeInput.value = record.nome || '';
                 ordemInput.value = record.ordem != null ? record.ordem : '';
@@ -67,6 +67,9 @@ document.addEventListener('DOMContentLoaded', function() {
         .catch(err => {
             showError('Erro ao obter fornecedor: ' + err.message);
             alert('Erro ao obter fornecedor: ' + err.message);
+            setTimeout(() => {
+                document.location.href = 'list.html';
+            }, 1500);
         });
 
     form.addEventListener('submit', function(e) {
@@ -101,7 +104,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showSuccess('Fornecedor atualizado com sucesso! Redirecionando...');
                 document.location.href = 'list.html';
             } else {
-                const reason = data.errors ? data.errors.reason : 'Erro desconhecido';
+                const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
                 showError(reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';
