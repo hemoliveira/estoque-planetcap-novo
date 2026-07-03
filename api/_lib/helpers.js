@@ -64,7 +64,6 @@ const COLLECTION_TABLE_MAP = {
     movimentacoes: "movimento",
     danificados: "danificado",
     entradas: "entrada",
-    transferencias: "transferencia",
     contagens: "contagem"
 };
 
@@ -248,23 +247,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
         const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
         let rows;
 
-        if (tabelaSql === "transferencias") {
-            const params = [dataIStr, dataFStr];
-            let extra = "";
-            if (lojaIdFiltro) {
-                params.push(lojaIdFiltro);
-                extra = `AND id_loja_origem = $${params.length}`;
-            } else if (userLojas) {
-                params.push(userLojas);
-                extra = `AND id_loja_origem = ANY($${params.length})`;
-            }
-            rows = await sql(
-                `SELECT id, data::text AS data, NULL AS id_loja, id_loja_origem, id_loja_destino
-         FROM transferencia WHERE data >= $1::date AND data <= $2::date ${extra}
-         ORDER BY data DESC`,
-                params
-            );
-        } else if (tabelaSql === "entradas") {
+        if (tabelaSql === "entradas") {
             const params = [dataIStr, dataFStr];
             let extra = "";
             if (lojaIdFiltro) {
@@ -275,7 +258,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
                 extra = `AND e.id_loja = ANY($${params.length})`;
             }
             rows = await sql(
-                `SELECT e.id, e.data::text AS data, e.id_loja, NULL AS id_loja_origem, NULL AS id_loja_destino
+                `SELECT e.id, e.data::text AS data, e.id_loja
          FROM entrada e
          WHERE e.data >= $1::date AND e.data <= $2::date ${extra}
          ORDER BY e.data DESC`,
@@ -293,27 +276,20 @@ const handleCollectionList = async (tabelaSql, req, res) => {
                 extra = `AND id_loja = ANY($${params.length})`;
             }
             rows = await sql(
-                `SELECT id, data::text AS data, id_loja, NULL AS id_loja_origem, NULL AS id_loja_destino
+                `SELECT id, data::text AS data, id_loja
          FROM ${singularTable} WHERE data >= $1::date AND data <= $2::date ${extra}
          ORDER BY data DESC`,
                 params
             );
         }
 
-        const list = rows.map(r => {
-            let lojaNome = "";
-            if (r.id_loja) lojaNome = lojaMap[r.id_loja] || "";
-            else if (r.id_loja_origem) lojaNome = (lojaMap[r.id_loja_origem] || "") + " -> " + (lojaMap[r.id_loja_destino] || "");
-            return {
-                id: r.id,
-                data: r.data,
-                loja: lojaNome,
-                idLoja: r.id_loja || null,
-                idLojaOrigem: r.id_loja_origem || null,
-                idLojaDestino: r.id_loja_destino || null,
-                itens: r.itens || []
-            };
-        });
+        const list = rows.map(r => ({
+            id: r.id,
+            data: r.data,
+            loja: lojaMap[r.id_loja] || "",
+            idLoja: r.id_loja || null,
+            itens: r.itens || []
+        }));
 
         res.json({ total: list.length, results: list });
     } catch (error) {
@@ -321,7 +297,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
     }
 };
 
-// ── CRUD genérico de coleções com itens (danificados, entradas, transferências, contagens) ────
+// ── CRUD genérico de coleções com itens (danificados, entradas, contagens) ────
 
 async function salvarHistorico(colecao, docId, dados, username) {
     console.log(`[HISTORICO] Coleção: ${colecao}, ID: ${docId}, Salvo por: ${username || "sistema"}`);
@@ -329,7 +305,6 @@ async function salvarHistorico(colecao, docId, dados, username) {
 
 async function getOne(tabela, id, lojaMap) {
     const singularTable = COLLECTION_TABLE_MAP[tabela] || tabela;
-    const col = tabela === "transferencias" ? "id_loja_origem" : "id_loja";
     const rows = await sql(`SELECT *, data::text AS data_str FROM ${singularTable} WHERE id = $1 LIMIT 1`, [id]);
     if (rows.length === 0) return null;
     const r = rows[0];
@@ -364,12 +339,7 @@ async function getOne(tabela, id, lojaMap) {
         r.itens = itensRows;
     }
 
-    const extra = tabela === "transferencias"
-        ? {
-            lojaOrigemNome: lojaMap[r.id_loja_origem] || "", lojaDestinoNome: lojaMap[r.id_loja_destino] || "",
-            idLojaOrigem: r.id_loja_origem, idLojaDestino: r.id_loja_destino
-        }
-        : { lojaNome: lojaMap[r[col]] || "", idLoja: r[col] };
+    const extra = { lojaNome: lojaMap[r.id_loja] || "", idLoja: r.id_loja };
     return { id: r.id, data: r.data_str, usuario: r.usuario || "", itens: r.itens || [], ...extra };
 }
 
@@ -390,14 +360,6 @@ async function crudNova(tabela, idLoja, data, username, itens, extra = {}) {
     const campos = ["id_loja", "data", "usuario"];
     const params = [idLoja, data, username || "sistema"];
     const valores = ["$1", "$2::date", "$3"];
-
-    // Only non-normalized tables store the "itens" JSONB column
-    const tablesWithJsonbItens = ["transferencias"];
-    if (tablesWithJsonbItens.includes(tabela)) {
-        campos.push("itens");
-        params.push(JSON.stringify(itens));
-        valores.push(`$${params.length}::jsonb`);
-    }
 
     Object.keys(extra).forEach((k) => {
         campos.push(k);
