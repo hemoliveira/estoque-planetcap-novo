@@ -53,7 +53,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 nomeInput.placeholder = 'Nome da categoria';
                 submitBtn.disabled = false;
             } else {
-                showError('Categoria não encontrada!');
                 alert('Erro: Categoria não encontrada!');
                 setTimeout(() => {
                     document.location.href = 'list.html';
@@ -61,7 +60,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         })
         .catch(err => {
-            showError('Erro ao obter categoria: ' + err.message);
             alert('Erro ao obter categoria: ' + err.message);
             setTimeout(() => {
                 document.location.href = 'list.html';

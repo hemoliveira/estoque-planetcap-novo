@@ -203,7 +203,7 @@ router.post("/usuarios/novo", async (req, res) => {
         const rows = await sql`
       INSERT INTO usuario (username, password, perfil, lojas)
       VALUES (${username}, ${hash}, ${perfil || null}, ${arrayLojas})
-      ON CONFLICT (username) DO NOTHING
+      ON CONFLICT (LOWER(trim(username))) DO NOTHING
       RETURNING id
     `;
         if (rows.length === 0) {

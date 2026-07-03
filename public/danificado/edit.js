@@ -58,7 +58,6 @@ document.addEventListener('DOMContentLoaded', function() {
             itens.forEach(item => criarLinhaProduto(item.codigo, item.quantidade));
         }
     }).catch(err => {
-        showError('Erro ao obter registro: ' + err.message);
         alert('Erro ao obter registro: ' + err.message);
         setTimeout(() => {
             document.location.href = 'list.html';

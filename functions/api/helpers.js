@@ -157,30 +157,6 @@ async function applyStockDeltas(updates) {
     ));
 }
 
-async function applyStockAbsoluteValues(updates) {
-    const grouped = new Map();
-    updates.forEach(u => {
-        if (!u || !u.idLoja || !u.idProduto) return;
-        grouped.set(`${u.idLoja}::${u.idProduto}`, {
-            idLoja: u.idLoja,
-            idProduto: u.idProduto,
-            quantidade: Math.max(0, Number(u.quantidade) || 0)
-        });
-    });
-
-    const items = [...grouped.values()];
-    if (items.length === 0) return;
-
-    await Promise.all(items.map(({ idLoja, idProduto, quantidade }) =>
-        sql`
-      INSERT INTO estoque (id_loja, id_produto, quantidade)
-      VALUES (${idLoja}, ${idProduto}, ${quantidade})
-      ON CONFLICT (id_loja, id_produto) DO UPDATE
-      SET quantidade = EXCLUDED.quantidade
-    `
-    ));
-}
-
 async function buscarEstoquesPorProdutos(produtoIds) {
     if (produtoIds.length === 0) return [];
     const ids = [...new Set(produtoIds.filter(Boolean))];
@@ -437,7 +413,6 @@ async function crudNova(tabela, idLoja, data, username, itens, extra = {}) {
 
 module.exports = {
     applyStockDeltas,
-    applyStockAbsoluteValues,
     floatVal,
     normalizeFiltroId,
     normalizeNome,

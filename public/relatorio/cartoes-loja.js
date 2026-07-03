@@ -1,15 +1,8 @@
 (function() {
     let activeReportController = null;
-    // Role verification
-    function verificarAcesso() {
-        const perfilAtual = getCookie('perfil') || window.perfil;
-        if (perfilAtual && perfilAtual !== 'ADMINISTRADOR') {
-            window.location.href = '/index.html';
-        }
-    }
 
-    verificarAcesso();
-    window.addEventListener('estoque:session-ready', verificarAcesso);
+    EstoqueDOM.requireAdminAccess();
+    window.addEventListener('estoque:session-ready', EstoqueDOM.requireAdminAccess);
 
     // Initial setup when DOM is ready
     function init() {
@@ -98,9 +91,9 @@
                 return;
             }
 
-            let html = '<table class="modern-table">';
+            let html = '<table class="modern-table" style="text-align: center;">';
             html += '<tbody>';
-            html += '<tr style="text-align: center;">';
+            html += '<tr>';
             html += '<th>Data</th>';
             html += '<th>Visa Cred</th>';
             html += '<th>Visa Deb</th>';
@@ -114,15 +107,15 @@
             let totVC = 0, totVD = 0, totMC = 0, totMD = 0, totAX = 0, totHC = 0, totT = 0;
 
             data.results.forEach(rec => {
-                const formattedDate = rec.data ? rec.data.split('-').reverse().join('/') : '';
+                const formattedDate = EstoqueDOM.formatDateBR(rec.data);
                 html += '<tr>';
                 html += `<td>${formattedDate}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.visaCredito)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.visaDebito)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.masterCredito)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.masterDebito)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.amexCredito)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.hipercardCredito)}</td>`;
+                html += `<td style="text-align: right;">${rec.visaCredito ? formatDecimal(rec.visaCredito) : '-'}</td>`;
+                html += `<td style="text-align: right;">${rec.visaDebito ? formatDecimal(rec.visaDebito) : '-'}</td>`;
+                html += `<td style="text-align: right;">${rec.masterCredito ? formatDecimal(rec.masterCredito) : '-'}</td>`;
+                html += `<td style="text-align: right;">${rec.masterDebito ? formatDecimal(rec.masterDebito) : '-'}</td>`;
+                html += `<td style="text-align: right;">${rec.amexCredito ? formatDecimal(rec.amexCredito) : '-'}</td>`;
+                html += `<td style="text-align: right;">${rec.hipercardCredito ? formatDecimal(rec.hipercardCredito) : '-'}</td>`;
                 html += `<td style="text-align: right; font-weight: bold;">${formatDecimal(rec.total)}</td>`;
                 html += '</tr>';
 

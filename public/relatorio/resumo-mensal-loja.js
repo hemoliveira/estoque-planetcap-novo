@@ -1,15 +1,8 @@
 (function() {
     let activeReportController = null;
-    // Role verification
-    function verificarAcesso() {
-        const perfilAtual = getCookie('perfil') || window.perfil;
-        if (perfilAtual && perfilAtual !== 'ADMINISTRADOR') {
-            window.location.href = '/index.html';
-        }
-    }
 
-    verificarAcesso();
-    window.addEventListener('estoque:session-ready', verificarAcesso);
+    EstoqueDOM.requireAdminAccess();
+    window.addEventListener('estoque:session-ready', EstoqueDOM.requireAdminAccess);
 
     // Initial setup when DOM is ready
     function init() {
@@ -85,7 +78,7 @@
 
 
         containerResultados.style.display = 'block';
-        periodoTituloEl.textContent = `Resumo Mensal de ${di.split('-').reverse().join('/')} até ${df.split('-').reverse().join('/')}`;
+        periodoTituloEl.textContent = `Resumo Mensal de ${EstoqueDOM.formatDateBR(di)} até ${EstoqueDOM.formatDateBR(df)}`;
         EstoqueDOM.renderHtml(totaisGeraisEl, '');
         EstoqueDOM.renderStatusMessage(tabelaResultados, 'Carregando relatório...');
 
@@ -102,7 +95,7 @@
                 return;
             }
 
-            periodoTituloEl.textContent = `Resumo Mensal de ${di.split('-').reverse().join('/')} até ${df.split('-').reverse().join('/')} - ${data.lojaNome || ''}`;
+            periodoTituloEl.textContent = `Resumo Mensal de ${EstoqueDOM.formatDateBR(di)} até ${EstoqueDOM.formatDateBR(df)} - ${data.lojaNome || ''}`;
 
             let html = '<table class="modern-table" style="text-align: center;">';
             html += '<tbody>';
@@ -121,7 +114,7 @@
             let totMov = 0, totBB = 0, totBL = 0, totPl = 0, totCr = 0, totAc = 0, totCo = 0, totMp = 0, totDepD = 0, totDepC = 0;
 
             data.results.forEach(rec => {
-                const formattedDate = rec.data ? rec.data.split('-').reverse().join('/') : '';
+                const formattedDate = EstoqueDOM.formatDateBR(rec.data);
                 html += '<tr>';
                 html += `<td>${formattedDate}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(rec.movimentoTotal)}</td>`;

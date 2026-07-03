@@ -1,15 +1,8 @@
 (function() {
     let activeReportController = null;
-    // Role verification
-    function verificarAcesso() {
-        const perfilAtual = getCookie('perfil') || window.perfil;
-        if (perfilAtual && perfilAtual !== 'ADMINISTRADOR') {
-            window.location.href = '/index.html';
-        }
-    }
 
-    verificarAcesso();
-    window.addEventListener('estoque:session-ready', verificarAcesso);
+    EstoqueDOM.requireAdminAccess();
+    window.addEventListener('estoque:session-ready', EstoqueDOM.requireAdminAccess);
 
     // Initial setup when DOM is ready
     function init() {
@@ -99,7 +92,7 @@
             let totalGeral = 0;
 
             data.results.forEach(rec => {
-                const formattedDate = rec.data ? rec.data.split('-').reverse().join('/') : '';
+                const formattedDate = EstoqueDOM.formatDateBR(rec.data);
                 html += '<tr>';
                 html += `<td>${formattedDate}</td>`;
 

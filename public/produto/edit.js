@@ -65,8 +65,7 @@ document.addEventListener('DOMContentLoaded', function() {
         fetch('/api/produtos/' + encodeURIComponent(editId)).then(res => res.json())
     ]).then(([, , produtoData]) => {
         if (!produtoData.success) {
-            showError(EstoqueDOM.getErrorReason(produtoData, 'Produto não encontrado!'));
-            alert('Erro: Produto não encontrado!');
+            alert('Erro: ' + EstoqueDOM.getErrorReason(produtoData, 'Produto não encontrado!'));
             setTimeout(() => {
                 document.location.href = 'list.html';
             }, 1500);
@@ -83,7 +82,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
         setLoadingState(false);
     }).catch(err => {
-        showError('Erro ao obter produto: ' + err.message);
         alert('Erro ao obter produto: ' + err.message);
         setTimeout(() => {
             document.location.href = 'list.html';

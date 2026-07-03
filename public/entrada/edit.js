@@ -75,7 +75,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
         setLoadingState(false);
     }).catch(err => {
-        showError('Erro ao obter entrada: ' + err.message);
         alert('Erro ao obter entrada: ' + err.message);
         setTimeout(() => {
             document.location.href = 'list.html';

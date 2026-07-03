@@ -94,7 +94,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const itens = Array.isArray(record.itens) ? record.itens : [];
         itens.forEach(item => criarLinhaProduto(item.codigo, item.quantidade));
     }).catch(err => {
-        showError('Erro ao obter movimento: ' + err.message);
         alert('Erro ao obter movimento: ' + err.message);
         setTimeout(() => {
             document.location.href = 'list.html';

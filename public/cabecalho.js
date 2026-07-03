@@ -148,6 +148,17 @@ function getErrorReason(data, fallback) {
     return data && data.errors && data.errors.reason ? data.errors.reason : fallback;
 }
 
+// Redireciona para a home se o usuário logado não for ADMINISTRADOR. Usado
+// pelos relatórios restritos a admin; deve rodar de novo quando a sessão
+// termina de carregar (evento 'estoque:session-ready'), já que perfil pode
+// não estar disponível ainda na primeira chamada.
+function requireAdminAccess() {
+    const perfilAtual = getCookie('perfil') || window.perfil;
+    if (perfilAtual && perfilAtual !== 'ADMINISTRADOR') {
+        window.location.href = '/index.html';
+    }
+}
+
 window.EstoqueDOM = {
     createOption: createOption,
     setSelectOptions: setSelectOptions,
@@ -155,7 +166,8 @@ window.EstoqueDOM = {
     renderHtml: renderHtml,
     loadUserLojas: loadUserLojas,
     formatDateBR: formatDateBR,
-    getErrorReason: getErrorReason
+    getErrorReason: getErrorReason,
+    requireAdminAccess: requireAdminAccess
 };
 const authToken = getCookie('auth_token');
 let usuario = getCookie('usuario') || '';
@@ -319,3 +331,272 @@ function injectFavicon() {
     document.head.appendChild(linkIco);
 }
 injectFavicon();
+
+// Override global window.alert to present beautiful, modern glassmorphic alerts
+(function() {
+    function injectCustomAlertStyle() {
+        if (document.getElementById('custom-alert-style')) return;
+        const style = document.createElement('style');
+        style.id = 'custom-alert-style';
+        style.textContent = `
+            .custom-alert-backdrop {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100vw;
+                height: 100vh;
+                background: rgba(15, 23, 42, 0.65);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 999999;
+                opacity: 0;
+                transition: opacity 0.2s ease;
+            }
+            .custom-alert-backdrop.show {
+                opacity: 1;
+            }
+            .custom-alert-box {
+                background: rgba(30, 41, 59, 0.95);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+                border-radius: 16px;
+                padding: 28px;
+                width: 400px;
+                max-width: 90%;
+                transform: scale(0.9) translateY(20px);
+                transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+                text-align: center;
+                color: #f8fafc;
+                font-family: system-ui, -apple-system, sans-serif;
+            }
+            .custom-alert-backdrop.show .custom-alert-box {
+                transform: scale(1) translateY(0);
+            }
+            .custom-alert-icon {
+                width: 56px;
+                height: 56px;
+                margin: 0 auto 16px;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 28px;
+            }
+            .custom-alert-icon.success {
+                background: rgba(34, 197, 94, 0.15);
+                color: #22c55e;
+                border: 1px solid rgba(34, 197, 94, 0.3);
+            }
+            .custom-alert-icon.error {
+                background: rgba(239, 68, 68, 0.15);
+                color: #ef4444;
+                border: 1px solid rgba(239, 68, 68, 0.3);
+            }
+            .custom-alert-icon.info {
+                background: rgba(59, 130, 246, 0.15);
+                color: #3b82f6;
+                border: 1px solid rgba(59, 130, 246, 0.3);
+            }
+            .custom-alert-title {
+                font-size: 18px;
+                font-weight: 700;
+                margin-bottom: 8px;
+                letter-spacing: -0.01em;
+            }
+            .custom-alert-message {
+                font-size: 14px;
+                line-height: 1.6;
+                color: #94a3b8;
+                margin-bottom: 24px;
+                word-break: break-word;
+            }
+            .custom-alert-btn {
+                background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+                color: #ffffff;
+                border: none;
+                border-radius: 8px;
+                padding: 10px 24px;
+                font-size: 14px;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                outline: none;
+                box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+            }
+            .custom-alert-btn:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+                filter: brightness(1.1);
+            }
+            .custom-alert-btn:active {
+                transform: translateY(0);
+            }
+            .custom-alert-btn.secondary {
+                background: rgba(255, 255, 255, 0.08);
+                color: #cbd5e1;
+                border: 1px solid rgba(255, 255, 255, 0.15);
+                box-shadow: none;
+            }
+            .custom-alert-btn.secondary:hover {
+                background: rgba(255, 255, 255, 0.15);
+                box-shadow: none;
+                transform: translateY(-1px);
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    window.alert = function(message) {
+        injectCustomAlertStyle();
+        
+        let type = 'info';
+        let title = 'Aviso';
+        let iconChar = 'ℹ️';
+        
+        const lowerMsg = String(message).toLowerCase();
+        if (lowerMsg.includes('erro') || lowerMsg.includes('falha') || lowerMsg.includes('não') || lowerMsg.includes('rejeitado') || lowerMsg.includes('inválid')) {
+            type = 'error';
+            title = 'Erro';
+            iconChar = '❌';
+        } else if (lowerMsg.includes('sucesso') || lowerMsg.includes('salvo') || lowerMsg.includes('removido') || lowerMsg.includes('concluído') || lowerMsg.includes('atualizado')) {
+            type = 'success';
+            title = 'Sucesso';
+            iconChar = '✔️';
+        }
+        
+        const backdrop = document.createElement('div');
+        backdrop.className = 'custom-alert-backdrop';
+        
+        const box = document.createElement('div');
+        box.className = 'custom-alert-box';
+        
+        const icon = document.createElement('div');
+        icon.className = `custom-alert-icon ${type}`;
+        icon.textContent = iconChar;
+        
+        const titleNode = document.createElement('div');
+        titleNode.className = 'custom-alert-title';
+        titleNode.textContent = title;
+        
+        const msgNode = document.createElement('div');
+        msgNode.className = 'custom-alert-message';
+        msgNode.textContent = message;
+        
+        const btn = document.createElement('button');
+        btn.className = 'custom-alert-btn';
+        btn.textContent = 'Ok';
+        
+        box.appendChild(icon);
+        box.appendChild(titleNode);
+        box.appendChild(msgNode);
+        box.appendChild(btn);
+        backdrop.appendChild(box);
+        
+        document.body.appendChild(backdrop);
+        
+        // Force reflow
+        backdrop.offsetHeight;
+        backdrop.classList.add('show');
+        btn.focus();
+        
+        const closeAlert = function() {
+            window.removeEventListener('keydown', keyHandler);
+            backdrop.classList.remove('show');
+            backdrop.addEventListener('transitionend', function() {
+                backdrop.remove();
+            }, { once: true });
+        };
+        
+        const keyHandler = function(e) {
+            if (e.key === 'Enter' || e.key === 'Escape') {
+                e.preventDefault();
+                closeAlert();
+            }
+        };
+        
+        btn.addEventListener('click', closeAlert);
+        window.addEventListener('keydown', keyHandler);
+    };
+
+    window.confirm = function(message) {
+        injectCustomAlertStyle();
+        
+        return new Promise(function(resolve) {
+            const backdrop = document.createElement('div');
+            backdrop.className = 'custom-alert-backdrop';
+            
+            const box = document.createElement('div');
+            box.className = 'custom-alert-box';
+            
+            const icon = document.createElement('div');
+            icon.className = 'custom-alert-icon info';
+            icon.textContent = '❓';
+            
+            const titleNode = document.createElement('div');
+            titleNode.className = 'custom-alert-title';
+            titleNode.textContent = 'Confirmação';
+            
+            const msgNode = document.createElement('div');
+            msgNode.className = 'custom-alert-message';
+            msgNode.textContent = message;
+            
+            const btnContainer = document.createElement('div');
+            btnContainer.style.display = 'flex';
+            btnContainer.style.justifyContent = 'center';
+            btnContainer.style.gap = '12px';
+            
+            const btnCancel = document.createElement('button');
+            btnCancel.className = 'custom-alert-btn secondary';
+            btnCancel.textContent = 'Cancelar';
+            
+            const btnConfirm = document.createElement('button');
+            btnConfirm.className = 'custom-alert-btn';
+            btnConfirm.textContent = 'Confirmar';
+            
+            btnContainer.appendChild(btnCancel);
+            btnContainer.appendChild(btnConfirm);
+            
+            box.appendChild(icon);
+            box.appendChild(titleNode);
+            box.appendChild(msgNode);
+            box.appendChild(btnContainer);
+            backdrop.appendChild(box);
+            
+            document.body.appendChild(backdrop);
+            
+            // Force reflow
+            backdrop.offsetHeight;
+            backdrop.classList.add('show');
+            btnConfirm.focus();
+            
+            const closeConfirm = function(result) {
+                window.removeEventListener('keydown', keyHandler);
+                backdrop.classList.remove('show');
+                setTimeout(function() {
+                    backdrop.remove();
+                }, 300);
+                resolve(result);
+            };
+            
+            const keyHandler = function(e) {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeConfirm(false);
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    closeConfirm(true);
+                }
+            };
+            
+            // Defer adding listeners to prevent capturing the event that triggered the modal
+            setTimeout(function() {
+                btnConfirm.addEventListener('click', function() { closeConfirm(true); });
+                btnCancel.addEventListener('click', function() { closeConfirm(false); });
+                window.addEventListener('keydown', keyHandler);
+            }, 50);
+        });
+    };
+})();

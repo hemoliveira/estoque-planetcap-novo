@@ -28,7 +28,8 @@ function validateAndFormatDate(dateStr) {
         return { success: false, reason: "Data informada é inválida." };
     }
 
-    if (d > new Date()) {
+    const hojeSp = new Intl.DateTimeFormat("fr-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    if (formatted > hojeSp) {
         return { success: false, reason: "Data não pode ser no futuro." };
     }
 

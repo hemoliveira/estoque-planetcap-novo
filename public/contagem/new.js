@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', function() {
         successMsg.style.display = 'none';
     }
 
-    const linhaOpts = { qtdLabel: 'Quantidade Contada', qtdMin: '0' };
+    const linhaOpts = { qtdLabel: 'Quantidade Contada', qtdMin: '' };
 
     btnAdicionarProduto.addEventListener('click', function() {
         EstoqueDOM.criarLinhaProduto(produtosContainer, linhaOpts);

@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', function() {
         successMsg.style.display = 'none';
     }
 
-    const linhaOpts = { qtdLabel: 'Quantidade Contada', qtdMin: '0' };
+    const linhaOpts = { qtdLabel: 'Quantidade Contada', qtdMin: '' };
 
     function criarLinhaProduto(codigo, quantidade) {
         return EstoqueDOM.criarLinhaProduto(produtosContainer, Object.assign({ codigo: codigo, quantidade: quantidade }, linhaOpts));
@@ -77,7 +77,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
         setLoadingState(false);
     }).catch(err => {
-        showError('Erro ao obter contagem: ' + err.message);
         alert('Erro ao obter contagem: ' + err.message);
         setTimeout(() => {
             document.location.href = 'list.html';

@@ -57,7 +57,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 nomeInput.placeholder = 'Nome do fornecedor';
                 submitBtn.disabled = false;
             } else {
-                showError('Fornecedor não encontrado!');
                 alert('Erro: Fornecedor não encontrado!');
                 setTimeout(() => {
                     document.location.href = 'list.html';
@@ -65,7 +64,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         })
         .catch(err => {
-            showError('Erro ao obter fornecedor: ' + err.message);
             alert('Erro ao obter fornecedor: ' + err.message);
             setTimeout(() => {
                 document.location.href = 'list.html';

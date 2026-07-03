@@ -4,7 +4,7 @@ const { sql } = require("../db");
 
 const {
     getMapeamentosRelatorios,
-    applyStockAbsoluteValues,
+    applyStockDeltas,
     handleCollectionList,
     salvarHistorico,
     getOne,
@@ -51,7 +51,7 @@ router.post("/contagens/nova", async (req, res) => {
             await sql(`INSERT INTO contagem_produto (id_contagem, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
         }
 
-        await applyStockAbsoluteValues(itens.map(i => ({ idLoja, idProduto: i.idProduto, quantidade: i.quantidade })));
+        await applyStockDeltas(itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: i.quantidade })));
         res.json({ success: true, id });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
@@ -61,8 +61,9 @@ router.post("/contagens/editar", async (req, res) => {
         const { id, data, loja, codigo, quantidade, username } = req.body;
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
-        const [oldRows, storeVal, itemVal] = await Promise.all([
-            sql`SELECT * FROM contagem WHERE id=$1 LIMIT 1`,
+        const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
+            sql("SELECT * FROM contagem WHERE id = $1 LIMIT 1", [id]),
+            sql(`SELECT id_produto AS "idProduto", quantidade FROM contagem_produto WHERE id_contagem = $1`, [id]),
             validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true })
         ]);
         if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Contagem não encontrada" } });
@@ -71,9 +72,26 @@ router.post("/contagens/editar", async (req, res) => {
         const old = oldRows[0]; const { id: idLoja } = storeVal; const itens = itemVal.items;
         if (await checkDup("contagens", "id_loja", idLoja, dateVal.date, id))
             return res.json({ success: false, errors: { reason: "Já existe uma Contagem para esta loja com esta data!" } });
+
+        // Ajusta o estoque só pela diferença entre a contagem antiga e a nova,
+        // em vez de sobrescrever com o valor absoluto — isso preserva qualquer
+        // entrada/venda/etc que tenha alterado o estoque entre o registro
+        // original desta contagem e esta edição.
+        const oldQtdPorChave = new Map((oldItensRows || []).map(i => [`${old.id_loja}::${i.idProduto}`, i.quantidade || 0]));
+        const novaQtdPorChave = new Map(itens.map(i => [`${idLoja}::${i.idProduto}`, i.quantidade || 0]));
+        const chaves = new Set([...oldQtdPorChave.keys(), ...novaQtdPorChave.keys()]);
+        const deltas = [...chaves].map(chave => {
+            const [chaveLoja, chaveProduto] = chave.split("::");
+            return {
+                idLoja: chaveLoja,
+                idProduto: chaveProduto,
+                delta: (novaQtdPorChave.get(chave) || 0) - (oldQtdPorChave.get(chave) || 0)
+            };
+        });
+
         await Promise.all([
             salvarHistorico("contagens", id, old, username),
-            applyStockAbsoluteValues(itens.map(i => ({ idLoja, idProduto: i.idProduto, quantidade: i.quantidade })))
+            applyStockDeltas(deltas)
         ]);
 
         await sql(`DELETE FROM contagem_produto WHERE id_contagem = $1`, [id]);
@@ -97,6 +115,13 @@ router.post("/contagens/editar", async (req, res) => {
 
 router.post("/contagens/deletar", async (req, res) => {
     try {
+        const [rows, itemRows] = await Promise.all([
+            sql`SELECT * FROM contagem WHERE id = ${req.body.id} LIMIT 1`,
+            sql`SELECT id_produto AS "idProduto", quantidade FROM contagem_produto WHERE id_contagem = ${req.body.id}`
+        ]);
+        if (rows.length > 0 && itemRows.length > 0) {
+            await applyStockDeltas(itemRows.map(i => ({ idLoja: rows[0].id_loja, idProduto: i.idProduto, delta: -i.quantidade })));
+        }
         await sql`DELETE FROM contagem WHERE id = ${req.body.id}`;
         res.json({ success: true });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }

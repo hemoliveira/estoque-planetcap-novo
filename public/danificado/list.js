@@ -40,9 +40,9 @@ document.addEventListener('DOMContentLoaded', function() {
         document.location.href = 'edit.html';
     });
 
-    btnRemover.addEventListener('click', function() {
+    btnRemover.addEventListener('click', async function() {
         if (!selectedId) return;
-        if (confirm('Você tem certeza que quer remover o registro?')) {
+        if (await confirm('Você tem certeza que quer remover o registro?')) {
             removerDanificado(selectedId);
         }
     });

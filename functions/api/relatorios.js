@@ -76,32 +76,26 @@ const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
         }
 
         const acumulado = {};
+        const NORMALIZED_TABLES = {
+            entradas: { parent: "entrada", child: "entrada_produto", fk: "id_entrada" },
+            contagens: { parent: "contagem", child: "contagem_produto", fk: "id_contagem" },
+            danificados: { parent: "danificado", child: "danificado_produto", fk: "id_danificado" },
+            movimentacoes: { parent: "movimento", child: "movimento_produto", fk: "id_movimento" }
+        };
 
-        if (tabelaSql === "entradas") {
+        const config = NORMALIZED_TABLES[tabelaSql];
+        if (config) {
             const rows = await sql(
-                `SELECT e.id_loja, ep.id_produto, ep.quantidade
-         FROM entrada e
-         JOIN entrada_produto ep ON e.id = ep.id_entrada
-         WHERE e.data >= $1::date AND e.data <= $2::date ${extra}`,
+                `SELECT p.id_loja, c.id_produto, c.quantidade
+         FROM ${config.parent} p
+         JOIN ${config.child} c ON p.id = c.${config.fk}
+         WHERE p.data >= $1::date AND p.data <= $2::date ${extra}`,
                 params
             );
             rows.forEach(r => {
                 const idProd = r.id_produto;
                 if (!acumulado[idProd]) acumulado[idProd] = {};
                 acumulado[idProd][r.id_loja] = (acumulado[idProd][r.id_loja] || 0) + (r.quantidade || 0);
-            });
-        } else {
-            const singularTable = COLLECTION_TABLE_MAP[tabelaSql] || tabelaSql;
-            const rows = await sql(
-                `SELECT id_loja, itens FROM ${singularTable} WHERE data >= $1::date AND data <= $2::date ${extra}`,
-                params
-            );
-            rows.forEach(r => {
-                if (!r.itens) return;
-                r.itens.forEach(it => {
-                    if (!acumulado[it.idProduto]) acumulado[it.idProduto] = {};
-                    acumulado[it.idProduto][r.id_loja] = (acumulado[it.idProduto][r.id_loja] || 0) + (it.quantidade || 0);
-                });
             });
         }
 
@@ -208,7 +202,13 @@ router.post("/estoque-geral", async (req, res) => {
             let mExtra = "";
             if (lojaIdVal) { mParams.push(lojaIdVal); mExtra = `AND id_loja = $${mParams.length}`; }
             else if (isRestricted) { mParams.push(lojasPermitidas.map(l => l.id)); mExtra = `AND id_loja = ANY($${mParams.length})`; }
-            promises.push(sql(`SELECT id_loja, itens FROM movimento WHERE data >= $1::date AND data <= $2::date ${mExtra}`, mParams));
+            promises.push(sql(
+                `SELECT m.id_loja, mp.id_produto, mp.quantidade
+                 FROM movimento m
+                 JOIN movimento_produto mp ON m.id = mp.id_movimento
+                 WHERE m.data >= $1::date AND m.data <= $2::date ${mExtra}`,
+                mParams
+            ));
         }
 
         const [estoqueDocs, movsRows] = await Promise.all(promises);
@@ -223,9 +223,7 @@ router.post("/estoque-geral", async (req, res) => {
         if (periodo && movsRows) {
             movsRows.forEach(r => {
                 if (!lojaIdsPermitidas.has(String(r.id_loja))) return;
-                (r.itens || []).forEach(it => {
-                    vendasPeriodoMap[it.idProduto] = (vendasPeriodoMap[it.idProduto] || 0) + (it.quantidade || 0);
-                });
+                vendasPeriodoMap[r.id_produto] = (vendasPeriodoMap[r.id_produto] || 0) + (r.quantidade || 0);
             });
         }
 

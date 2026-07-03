@@ -1,4 +1,4 @@
-(function() {
+(function () {
     let activeReportController = null;
     // Initial setup when DOM is ready
     function init() {
@@ -13,7 +13,7 @@
         populateCombo('/api/categorias', 'filtro-categoria', 'Selecione...');
 
         const form = document.getElementById('form-filtros');
-        form.addEventListener('submit', function(e) {
+        form.addEventListener('submit', function (e) {
             e.preventDefault();
             gerarRelatorio();
         });
@@ -36,7 +36,7 @@
                 );
             })
             .catch(err => {
-            if (err.name === 'AbortError') return;
+                if (err.name === 'AbortError') return;
                 console.error(`Erro ao preencher combo ${elementId}:`, err);
             });
     }
@@ -49,11 +49,6 @@
         const categoriaId = document.getElementById('filtro-categoria').value;
         const codigo = document.getElementById('filtro-codigo').value;
         const username = getCookie('usuario') || window.usuario;
-
-        if (!di || !df) {
-            alert('Preencha as datas inicial e final.');
-            return;
-        }
 
         const payload = {
             username: username,
@@ -80,73 +75,73 @@
             body: JSON.stringify(payload),
             signal: activeReportController.signal
         })
-        .then(res => res.json())
-        .then(data => {
-            if (!data.results || data.results.length === 0) {
-                EstoqueDOM.renderStatusMessage(tabelaResultados, 'Nenhum resultado encontrado.');
-                return;
-            }
-
-            let html = '<table class="modern-table" style="text-align: center;">';
-            html += '<tbody>';
-            html += '<tr>';
-            html += '<th>Código</th>';
-            html += '<th>Descrição</th>';
-            html += '<th>Custo</th>';
-            html += '<th>Venda</th>';
-
-            data.lojas.forEach(l => {
-                html += `<th>${l.nome}</th>`;
-            });
-            html += '<th>Total</th>';
-            html += '</tr>';
-
-            const totalGeralLojas = {};
-            data.lojas.forEach(l => { totalGeralLojas[l.nome] = 0; });
-            let totalGeralTotal = 0;
-
-            let currentForn = '';
-            data.results.forEach(rec => {
-                if (rec.fornecedor !== currentForn) {
-                    const colsCount = 5 + data.lojas.length;
-                    html += `<tr style="text-align: left; font-weight: bold; background-color: rgba(37, 99, 235, 0.05);"><td colspan="${colsCount}">${rec.fornecedor}</td></tr>`;
-                    currentForn = rec.fornecedor;
+            .then(res => res.json())
+            .then(data => {
+                if (!data.results || data.results.length === 0) {
+                    EstoqueDOM.renderStatusMessage(tabelaResultados, 'Nenhum resultado encontrado.');
+                    return;
                 }
 
+                let html = '<table class="modern-table" style="text-align: center;">';
+                html += '<tbody>';
                 html += '<tr>';
-                html += `<td>${rec.codigo}</td>`;
-                html += `<td style="text-align: left;" nowrap>${rec.descricao}</td>`;
-                html += `<td>${formatDecimal(rec.valorCusto)}</td>`;
-                html += `<td>${formatDecimal(rec.valorVenda)}</td>`;
+                html += '<th>Código</th>';
+                html += '<th>Descrição</th>';
+                html += '<th>Custo</th>';
+                html += '<th>Venda</th>';
 
                 data.lojas.forEach(l => {
-                    const qtd = rec.lojas[l.nome] || 0;
-                    html += `<td>${formatInt(qtd)}</td>`;
-                    totalGeralLojas[l.nome] += qtd;
+                    html += `<th>${l.nome}</th>`;
+                });
+                html += '<th>Total</th>';
+                html += '</tr>';
+
+                const totalGeralLojas = {};
+                data.lojas.forEach(l => { totalGeralLojas[l.nome] = 0; });
+                let totalGeralTotal = 0;
+
+                let currentForn = '';
+                data.results.forEach(rec => {
+                    if (rec.fornecedor !== currentForn) {
+                        const colsCount = 5 + data.lojas.length;
+                        html += `<tr style="text-align: left; font-weight: bold; background-color: rgba(37, 99, 235, 0.05);"><td colspan="${colsCount}">${rec.fornecedor}</td></tr>`;
+                        currentForn = rec.fornecedor;
+                    }
+
+                    html += '<tr>';
+                    html += `<td>${rec.codigo}</td>`;
+                    html += `<td style="text-align: left;" nowrap>${rec.descricao}</td>`;
+                    html += `<td>${formatDecimal(rec.valorCusto)}</td>`;
+                    html += `<td>${formatDecimal(rec.valorVenda)}</td>`;
+
+                    data.lojas.forEach(l => {
+                        const qtd = rec.lojas[l.nome] || 0;
+                        html += `<td>${formatInt(qtd)}</td>`;
+                        totalGeralLojas[l.nome] += qtd;
+                    });
+
+                    html += `<td style="font-weight: bold;">${formatInt(rec.total)}</td>`;
+                    totalGeralTotal += rec.total;
+                    html += '</tr>';
                 });
 
-                html += `<td style="font-weight: bold;">${formatInt(rec.total)}</td>`;
-                totalGeralTotal += rec.total;
+                html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
+                html += '<td style="text-align: left;" colspan="4">TOTAL</td>';
+                data.lojas.forEach(l => {
+                    html += `<td>${formatInt(totalGeralLojas[l.nome])}</td>`;
+                });
+                html += `<td>${formatInt(totalGeralTotal)}</td>`;
                 html += '</tr>';
-            });
+                html += '</tbody>';
+                html += '</table>';
 
-            html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
-            html += '<td style="text-align: left;" colspan="4">TOTAL</td>';
-            data.lojas.forEach(l => {
-                html += `<td>${formatInt(totalGeralLojas[l.nome])}</td>`;
+                EstoqueDOM.renderHtml(tabelaResultados, html);
+            })
+            .catch(err => {
+                if (err.name === 'AbortError') return;
+                console.error('Erro ao gerar relatório:', err);
+                EstoqueDOM.renderStatusMessage(tabelaResultados, 'Erro ao carregar relatório: ' + err.message, 'error-message');
             });
-            html += `<td>${formatInt(totalGeralTotal)}</td>`;
-            html += '</tr>';
-            html += '</tbody>';
-            html += '</table>';
-
-            EstoqueDOM.renderHtml(tabelaResultados, html);
-        })
-        .catch(err => {
-            if (err.name === 'AbortError') return;
-            console.error('Erro ao gerar relatório:', err);
-            EstoqueDOM.renderStatusMessage(tabelaResultados, 'Erro ao carregar relatório: ' + err.message, 'error-message');
-        });
     }
 
     if (document.readyState === 'loading') {

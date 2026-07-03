@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const tbody = document.getElementById('produtos-tbody');
     const filtroForm = document.getElementById('filtro-form');
     const filtroCodigoInput = document.getElementById('filtro-codigo');
@@ -24,36 +24,36 @@ document.addEventListener('DOMContentLoaded', function() {
                 const items = Array.isArray(data.results) ? data.results : [];
                 EstoqueDOM.setSelectOptions(select, items, defaultOptionText, item => item.id, item => item.nome);
             })
-            .catch(() => {});
+            .catch(() => { });
     }
 
-    filtroForm.addEventListener('submit', function(e) {
+    filtroForm.addEventListener('submit', function (e) {
         e.preventDefault();
         carregarProdutos();
     });
 
-    btnLimpar.addEventListener('click', function() {
+    btnLimpar.addEventListener('click', function () {
         document.location.href = '/index.html';
     });
 
-    btnAdicionar.addEventListener('click', function() {
+    btnAdicionar.addEventListener('click', function () {
         document.location.href = 'new.html';
     });
 
-    btnEditar.addEventListener('click', function() {
+    btnEditar.addEventListener('click', function () {
         if (!selectedId) return;
         localStorage.setItem('edit_produto_id', selectedId);
         document.location.href = 'edit.html';
     });
 
-    btnRemover.addEventListener('click', function() {
+    btnRemover.addEventListener('click', async function () {
         if (!selectedId) return;
-        if (confirm('Você tem certeza que quer remover o registro?')) {
+        if (await confirm('Você tem certeza que quer remover o registro?')) {
             removerProduto(selectedId);
         }
     });
 
-    tbody.addEventListener('click', function(e) {
+    tbody.addEventListener('click', function (e) {
         const row = e.target.closest('tr[data-id]');
         if (!row || !tbody.contains(row)) return;
         selectRow(row.dataset.id, row);
@@ -115,6 +115,7 @@ document.addEventListener('DOMContentLoaded', function() {
             tdCodigo.textContent = produto.codigo || '';
             const tdDescricao = document.createElement('td');
             tdDescricao.textContent = produto.descricao || '';
+            tdDescricao.style.textAlign = 'left';
             const tdCusto = document.createElement('td');
             tdCusto.textContent = formatDecimal(produto.valorCusto);
             const tdVenda = document.createElement('td');
@@ -176,24 +177,24 @@ document.addEventListener('DOMContentLoaded', function() {
             },
             body: JSON.stringify({ id: id })
         })
-        .then(res => res.json())
-        .then(result => {
-            if (result.success) {
-                alert('Produto removido com sucesso!');
-                carregarProdutos();
-            } else {
-                const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
-                alert('Erro ao deletar produto: ' + erroMsg);
+            .then(res => res.json())
+            .then(result => {
+                if (result.success) {
+                    alert('Produto removido com sucesso!');
+                    carregarProdutos();
+                } else {
+                    const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
+                    alert('Erro ao deletar produto: ' + erroMsg);
+                    setActionButtons(Boolean(selectedId));
+                }
+            })
+            .catch(err => {
+                alert('Erro ao deletar produto: ' + err.message);
                 setActionButtons(Boolean(selectedId));
-            }
-        })
-        .catch(err => {
-            alert('Erro ao deletar produto: ' + err.message);
-            setActionButtons(Boolean(selectedId));
-        })
-        .finally(() => {
-            btnRemover.textContent = 'Remover';
-        });
+            })
+            .finally(() => {
+                btnRemover.textContent = 'Remover';
+            });
     }
 
     carregarProdutos();

@@ -83,7 +83,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
         setLoadingState(false);
     }).catch(err => {
-        showError('Erro ao obter transferência: ' + err.message);
         alert('Erro ao obter transferência: ' + err.message);
         setTimeout(() => {
             document.location.href = 'list.html';

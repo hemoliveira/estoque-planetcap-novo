@@ -79,10 +79,7 @@ function toBigIntId(val) {
     hash = hash ^ code;
     hash = (hash * prime) & 0xffffffffffffffffn;
   }
-  if (hash >= 0x8000000000000000n) {
-    hash = hash - 0x10000000000000000n;
-  }
-  return hash;
+  return hash & 0x7fffffffffffffffn; // Always positive and fits in signed BIGINT
 }
 
 function toInt32Id(val) {
@@ -96,7 +93,7 @@ function toInt32Id(val) {
     hash ^= s.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return hash;
+  return hash & 0x7fffffff; // Always positive and fits in signed INT
 }
 
 async function inserir(tabela, docs, mapper, opcoes = {}) {
@@ -251,8 +248,17 @@ async function migrarEstoque() {
 
 async function migrarMovimento() {
   const docs = await readAll("movimentacoes");
+
+  // Load products to map code -> id
+  const prodRows = await sql`SELECT id, codigo FROM produto`;
+  const prodMap = {};
+  prodRows.forEach(p => { prodMap[p.codigo] = p.id; });
+
   await inserir("movimento", docs, async doc => {
     const d = doc.data();
+    const parentId = toBigIntId(doc.id);
+    const idLoja = toBigIntId(d.idLoja);
+
     await sql`
       INSERT INTO movimento (
         id, id_loja, data, usuario, data_atualizacao,
@@ -261,10 +267,10 @@ async function migrarMovimento() {
         amex_credito, hipercard_credito,
         deposito_dinheiro, deposito_cheque,
         qtde_bones_bordados, qtde_bones_lisos,
-        despesas, observacoes, itens
+        despesas, observacoes
       )
       VALUES (
-        ${toBigIntId(doc.id)}, ${toBigIntId(d.idLoja)}, ${vdate(d.data)},
+        ${parentId}, ${idLoja}, ${vdate(d.data)},
         ${v(d.usuario)}, ${vdate(d.dataAtualizacao)},
         ${vf(d.movimentoTotal)}, ${vf(d.planos)}, ${vf(d.criacoes)},
         ${vf(d.acessorios)}, ${vf(d.costuras)}, ${vf(d.modaPraia)},
@@ -273,11 +279,38 @@ async function migrarMovimento() {
         ${vf(d.amexCredito)}, ${vf(d.hipercardCredito)},
         ${vf(d.depositoDinheiro)}, ${vf(d.depositoCheque)},
         ${vi(d.qtdeBonesBordados)}, ${vi(d.qtdeBonesLisos)},
-        ${v(d.despesas) || ""}, ${v(d.observacoes) || ""},
-        ${vjson(d.itens)}::jsonb
+        ${v(d.despesas) || ""}, ${v(d.observacoes) || ""}
       )
       ON CONFLICT (id) DO NOTHING
     `;
+
+    // Insert child items
+    const itens = Array.isArray(d.itens) ? d.itens : [];
+    if (itens.length > 0) {
+      const validItens = [];
+      for (const item of itens) {
+        const idProduto = prodMap[item.codigo];
+        if (idProduto && vi(item.quantidade) > 0) {
+          validItens.push({ idProduto, quantidade: vi(item.quantidade) });
+        }
+      }
+
+      if (validItens.length > 0) {
+        const valueStrings = [];
+        const params = [];
+        let paramIndex = 1;
+        for (const item of validItens) {
+          valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+          params.push(parentId, item.idProduto, item.quantidade);
+          paramIndex += 3;
+        }
+        await sql(`
+          INSERT INTO movimento_produto (id_movimento, id_produto, quantidade) 
+          VALUES ${valueStrings.join(", ")}
+          ON CONFLICT (id_movimento, id_produto) DO NOTHING
+        `, params);
+      }
+    }
   });
 }
 
@@ -329,8 +362,15 @@ async function migrarTroca() {
 
 async function migrarColecaoComItens(colecaoFirestore, tabelaSql) {
   const docs = await readAll(colecaoFirestore);
+
+  // Load products to map code -> id
+  const prodRows = await sql`SELECT id, codigo FROM produto`;
+  const prodMap = {};
+  prodRows.forEach(p => { prodMap[p.codigo] = p.id; });
+
   await inserir(tabelaSql, docs, async doc => {
     const d = doc.data();
+    const parentId = toBigIntId(doc.id);
 
     if (tabelaSql === "transferencia") {
       await sql`
@@ -338,20 +378,56 @@ async function migrarColecaoComItens(colecaoFirestore, tabelaSql) {
           id, id_loja_origem, id_loja_destino, data, usuario, itens
         )
         VALUES (
-          ${toBigIntId(doc.id)}, ${toBigIntId(d.idLojaOrigem)}, ${toBigIntId(d.idLojaDestino)},
+          ${parentId}, ${toBigIntId(d.idLojaOrigem)}, ${toBigIntId(d.idLojaDestino)},
           ${vdate(d.data)}, ${v(d.usuario)},
           ${vjson(d.itens)}::jsonb
         )
         ON CONFLICT (id) DO NOTHING
       `;
     } else {
-      // sql() não suporta nomes de tabela dinâmicos via template — usa chamada direta
+      // For normalized tables: contagem, danificado, entrada
+      // Insert parent record (without the "itens" column)
       await sql(
-        `INSERT INTO ${tabelaSql} (id, id_loja, data, usuario, itens)
-         VALUES ($1, $2, $3, $4, $5::jsonb)
+        `INSERT INTO ${tabelaSql} (id, id_loja, data, usuario)
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT (id) DO NOTHING`,
-        [toBigIntId(doc.id), toBigIntId(d.idLoja), vdate(d.data), v(d.usuario), vjson(d.itens)]
+        [parentId, toBigIntId(d.idLoja), vdate(d.data), v(d.usuario)]
       );
+
+      // Insert child records
+      const itens = Array.isArray(d.itens) ? d.itens : [];
+      if (itens.length > 0) {
+        const childTable = `${tabelaSql}_produto`;
+        const parentIdColumn = `id_${tabelaSql}`;
+        const validItens = [];
+        for (const item of itens) {
+          const idProduto = prodMap[item.codigo];
+          if (idProduto) {
+            const qty = vi(item.quantidade);
+            // contagem permits any quantity (including negative corrections), others require > 0
+            if (tabelaSql === "contagem" || qty > 0) {
+              validItens.push({ idProduto, quantidade: qty });
+            }
+          }
+        }
+
+        if (validItens.length > 0) {
+          const valueStrings = [];
+          const params = [];
+          let paramIndex = 1;
+          for (const item of validItens) {
+            valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+            params.push(parentId, item.idProduto, item.quantidade);
+            paramIndex += 3;
+          }
+          await sql(
+            `INSERT INTO ${childTable} (${parentIdColumn}, id_produto, quantidade) 
+             VALUES ${valueStrings.join(", ")}
+             ON CONFLICT (${parentIdColumn}, id_produto) DO NOTHING`,
+            params
+          );
+        }
+      }
     }
   }, { label: `${tabelaSql} (← ${colecaoFirestore})` });
 }
@@ -373,6 +449,43 @@ const ETAPAS = [
   { nome: "transferencia",   fn: () => migrarColecaoComItens("transferencias","transferencia") },
   { nome: "contagem",        fn: () => migrarColecaoComItens("contagens",     "contagem")     },
 ];
+
+async function resetSequences() {
+  console.log('\n[sequence_reset]');
+  console.log('Resetting database auto-increment sequences...');
+
+  const identityColumns = await sql`
+    SELECT table_name, column_name 
+    FROM information_schema.columns 
+    WHERE table_schema = 'public' 
+      AND kcu.table_name IS NULL -- wait, actually just using our standard query
+  `;
+  // Let's use the exact robust query from reset_sequences.js!
+  const identityCols = await sql`
+    SELECT table_name, column_name 
+    FROM information_schema.columns 
+    WHERE table_schema = 'public' 
+      AND is_identity = 'YES'
+  `;
+
+  for (const col of identityCols) {
+    const table = col.table_name;
+    const column = col.column_name;
+    try {
+      const query = `
+        SELECT setval(
+          pg_get_serial_sequence('${table}', '${column}'), 
+          COALESCE(MAX(${column}), 0) + 1, 
+          false
+        ) FROM ${table}
+      `;
+      const res = await sql([query]);
+      console.log(`  Reset sequence for "${table}"."${column}". Next value: ${res[0].setval}`);
+    } catch (e) {
+      console.error(`  Error resetting sequence for table "${table}": ${e.message}`);
+    }
+  }
+}
 
 async function main() {
   const inicio = Date.now();
@@ -399,6 +512,10 @@ async function main() {
     } catch (e) {
       console.error(`  ERRO fatal em [${etapa.nome}]: ${e.message}`);
     }
+  }
+
+  if (!DRY_RUN) {
+    await resetSequences();
   }
 
   const seg = ((Date.now() - inicio) / 1000).toFixed(1);

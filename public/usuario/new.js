@@ -3,7 +3,6 @@
     const submitBtn = document.getElementById('submit-btn');
     const btnCancelar = document.getElementById('btn-cancelar');
     const errorMsg = document.getElementById('error-message');
-    const successMsg = document.getElementById('success-message');
 
     const btnAdd = document.getElementById('btn-add-loja');
     const btnRemove = document.getElementById('btn-remove-loja');
@@ -46,16 +45,6 @@
         errorMsg.style.display = 'none';
     }
 
-    function showSuccess(msg) {
-        successMsg.textContent = msg;
-        successMsg.style.display = 'block';
-    }
-
-    function hideSuccess() {
-        successMsg.textContent = '';
-        successMsg.style.display = 'none';
-    }
-
     // Carrega lojas disponíveis
     fetch('/api/lojas')
         .then(res => {
@@ -92,7 +81,6 @@
         submitBtn.disabled = true;
         submitBtn.textContent = 'Salvando...';
         hideError();
-        hideSuccess();
 
         fetch('/api/usuarios/novo', {
             method: 'POST',
@@ -112,19 +100,16 @@
         })
         .then(data => {
             if (data.success) {
-                showSuccess('Usuário cadastrado com sucesso! Redirecionando...');
                 alert('Usuário salvo com sucesso!');
                 document.location.href = 'list.html';
             } else {
                 const reason = EstoqueDOM.getErrorReason(data, 'Erro desconhecido');
-                showError(reason);
                 alert('Erro: ' + reason);
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Salvar';
             }
         })
         .catch(err => {
-            showError('Servidor inacessível: ' + err.message);
             alert('Erro: Servidor inacessível: ' + err.message);
             submitBtn.disabled = false;
             submitBtn.textContent = 'Salvar';
