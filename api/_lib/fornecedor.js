@@ -49,13 +49,14 @@ router.get("/", async (req, res) => {
 router.post("/novo", async (req, res) => {
     const nome = normalizeNome(req.body && req.body.nome);
     const ordemRaw = req.body && req.body.ordem;
+    const username = req.user?.username || null;
     if (!nome || ordemRaw === undefined) return res.json({ success: false, errors: { reason: "Nome e Ordem são obrigatórios" } });
     const ordemInt = parseOrdem(ordemRaw);
     if (ordemInt === null) return res.json({ success: false, errors: { reason: "Ordem deve ser um número maior ou igual a 0" } });
     try {
         const rows = await sql`
-      INSERT INTO fornecedor (nome, ordem)
-      VALUES (${nome}, ${ordemInt})
+      INSERT INTO fornecedor (nome, ordem, usuario)
+      VALUES (${nome}, ${ordemInt}, ${username})
       ON CONFLICT (LOWER(trim(nome))) DO NOTHING
       RETURNING id
     `;
@@ -73,6 +74,7 @@ router.post("/editar", async (req, res) => {
     const id = req.body && req.body.id;
     const nome = normalizeNome(req.body && req.body.nome);
     const ordemRaw = req.body && req.body.ordem;
+    const username = req.user?.username || null;
     if (!id || !nome || ordemRaw === undefined) return res.json({ success: false, errors: { reason: "ID, Nome e Ordem são obrigatórios" } });
     const numericId = Number.parseInt(id, 10);
     if (Number.isNaN(numericId)) {
@@ -82,7 +84,7 @@ router.post("/editar", async (req, res) => {
     if (ordemInt === null) return res.json({ success: false, errors: { reason: "Ordem deve ser um número maior ou igual a 0" } });
     try {
         const rows = await sql`
-      UPDATE fornecedor SET nome = ${nome}, ordem = ${ordemInt}
+      UPDATE fornecedor SET nome = ${nome}, ordem = ${ordemInt}, usuario = ${username}
       WHERE id = ${numericId}
       RETURNING id
     `;

@@ -80,6 +80,7 @@ router.get("/:id", async (req, res) => {
 
 router.post("/novo", async (req, res) => {
     const { codigo, descricao, valorCusto, valorVenda, categoria, fornecedor } = req.body;
+    const username = req.user?.username || null;
     if (!codigo || !descricao) {
         return res.json({ success: false, errors: { reason: "Código e Descrição são obrigatórios" } });
     }
@@ -94,10 +95,9 @@ router.post("/novo", async (req, res) => {
 
         const idCategoria = categoria ? (Object.keys(catMap).find(id => catMap[id] === categoria) || null) : null;
         const idFornecedor = fornecedor ? (Object.keys(fornMap).find(id => fornMap[id] === fornecedor) || null) : null;
-        const hoje = new Date().toISOString().split("T")[0];
 
         const rows = await sql`
-      INSERT INTO produto (codigo, descricao, valor_custo, valor_venda, id_categoria, id_fornecedor, data_atualizacao)
+      INSERT INTO produto (codigo, descricao, valor_custo, valor_venda, id_categoria, id_fornecedor, usuario)
       VALUES (
         ${codigo.toUpperCase().trim()},
         ${descricao},
@@ -105,7 +105,7 @@ router.post("/novo", async (req, res) => {
         ${venda},
         ${idCategoria},
         ${idFornecedor},
-        ${hoje}
+        ${username}
       )
       ON CONFLICT DO NOTHING
       RETURNING id
@@ -122,6 +122,7 @@ router.post("/novo", async (req, res) => {
 
 router.post("/editar", async (req, res) => {
     const { id, codigo, descricao, valorCusto, valorVenda, categoria, fornecedor } = req.body;
+    const username = req.user?.username || null;
     if (!id || !codigo || !descricao) {
         return res.json({ success: false, errors: { reason: "ID, Código e Descrição são obrigatórios" } });
     }
@@ -145,7 +146,6 @@ router.post("/editar", async (req, res) => {
 
         const idCategoria = categoria ? (Object.keys(catMap).find(cid => catMap[cid] === categoria) || null) : null;
         const idFornecedor = fornecedor ? (Object.keys(fornMap).find(fid => fornMap[fid] === fornecedor) || null) : null;
-        const hoje = new Date().toISOString().split("T")[0];
 
         const rows = await sql`
       UPDATE produto SET
@@ -155,7 +155,7 @@ router.post("/editar", async (req, res) => {
         valor_venda      = ${venda},
         id_categoria     = ${idCategoria},
         id_fornecedor    = ${idFornecedor},
-        data_atualizacao = ${hoje}
+        usuario          = ${username}
       WHERE id = ${numericId}
       RETURNING id
     `;

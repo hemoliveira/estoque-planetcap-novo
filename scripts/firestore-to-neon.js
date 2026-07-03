@@ -454,61 +454,55 @@ async function migrarColecaoComItens(colecaoFirestore, tabelaSql) {
     const d = doc.data();
     const parentId = toBigIntId(doc.id);
 
+    // Insert parent record
     if (tabelaSql === "transferencia") {
-      await sql`
-        INSERT INTO transferencia (
-          id, id_loja_origem, id_loja_destino, data, usuario, itens
-        )
-        VALUES (
-          ${parentId}, ${toBigIntId(d.idLojaOrigem)}, ${toBigIntId(d.idLojaDestino)},
-          ${vdate(d.data)}, ${v(d.usuario)},
-          ${vjson(d.itens)}::jsonb
-        )
-        ON CONFLICT (id) DO NOTHING
-      `;
+      await sql(
+        `INSERT INTO transferencia (id, id_loja_origem, id_loja_destino, data, usuario)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (id) DO NOTHING`,
+        [parentId, toBigIntId(d.idLojaOrigem), toBigIntId(d.idLojaDestino), vdate(d.data), v(d.usuario)]
+      );
     } else {
-      // For normalized tables: contagem, danificado, entrada
-      // Insert parent record (without the "itens" column)
       await sql(
         `INSERT INTO ${tabelaSql} (id, id_loja, data, usuario)
          VALUES ($1, $2, $3, $4)
          ON CONFLICT (id) DO NOTHING`,
         [parentId, toBigIntId(d.idLoja), vdate(d.data), v(d.usuario)]
       );
+    }
 
-      // Insert child records
-      const itens = Array.isArray(d.itens) ? d.itens : [];
-      if (itens.length > 0) {
-        const childTable = `${tabelaSql}_produto`;
-        const parentIdColumn = `id_${tabelaSql}`;
-        const validItens = [];
-        for (const item of itens) {
-          const idProduto = prodMap[item.codigo];
-          if (idProduto) {
-            const qty = vi(item.quantidade);
-            // contagem permits any quantity (including negative corrections), others require > 0
-            if (tabelaSql === "contagem" || qty > 0) {
-              validItens.push({ idProduto, quantidade: qty });
-            }
+    // Insert child records (transferencia_produto, entrada_produto, etc.)
+    const itens = Array.isArray(d.itens) ? d.itens : [];
+    if (itens.length > 0) {
+      const childTable = `${tabelaSql}_produto`;
+      const parentIdColumn = `id_${tabelaSql}`;
+      const validItens = [];
+      for (const item of itens) {
+        const idProduto = prodMap[item.codigo];
+        if (idProduto) {
+          const qty = vi(item.quantidade);
+          // contagem permite qualquer quantidade (inclusive correções negativas), outros exigem > 0
+          if (tabelaSql === "contagem" || qty > 0) {
+            validItens.push({ idProduto, quantidade: qty });
           }
         }
+      }
 
-        if (validItens.length > 0) {
-          const valueStrings = [];
-          const params = [];
-          let paramIndex = 1;
-          for (const item of validItens) {
-            valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-            params.push(parentId, item.idProduto, item.quantidade);
-            paramIndex += 3;
-          }
-          await sql(
-            `INSERT INTO ${childTable} (${parentIdColumn}, id_produto, quantidade) 
-             VALUES ${valueStrings.join(", ")}
-             ON CONFLICT (${parentIdColumn}, id_produto) DO NOTHING`,
-            params
-          );
+      if (validItens.length > 0) {
+        const valueStrings = [];
+        const params = [];
+        let paramIndex = 1;
+        for (const item of validItens) {
+          valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
+          params.push(parentId, item.idProduto, item.quantidade);
+          paramIndex += 3;
         }
+        await sql(
+          `INSERT INTO ${childTable} (${parentIdColumn}, id_produto, quantidade)
+           VALUES ${valueStrings.join(", ")}
+           ON CONFLICT (${parentIdColumn}, id_produto) DO NOTHING`,
+          params
+        );
       }
     }
   }, { label: `${tabelaSql} (← ${colecaoFirestore})` });

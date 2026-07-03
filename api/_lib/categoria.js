@@ -45,6 +45,7 @@ router.get("/", async (req, res) => {
 
 router.post("/nova", async (req, res) => {
     const nome = normalizeNome(req.body && req.body.nome);
+    const username = req.user?.username || null;
     if (!nome)
         return res.json({
             success: false,
@@ -52,8 +53,8 @@ router.post("/nova", async (req, res) => {
         });
     try {
         const rows = await sql`
-      INSERT INTO categoria (nome)
-      VALUES (${nome})
+      INSERT INTO categoria (nome, usuario)
+      VALUES (${nome}, ${username})
       ON CONFLICT (LOWER(trim(nome))) DO NOTHING
       RETURNING id
     `;
@@ -73,6 +74,7 @@ router.post("/nova", async (req, res) => {
 router.post("/editar", async (req, res) => {
     const id = req.body && req.body.id;
     const nome = normalizeNome(req.body && req.body.nome);
+    const username = req.user?.username || null;
     if (!id || !nome)
         return res.json({
             success: false,
@@ -87,7 +89,7 @@ router.post("/editar", async (req, res) => {
     }
     try {
         const rows = await sql`
-      UPDATE categoria SET nome = ${nome}
+      UPDATE categoria SET nome = ${nome}, usuario = ${username}
       WHERE id = ${numericId}
       RETURNING id
     `;
