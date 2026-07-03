@@ -4,12 +4,12 @@ const { sql } = require("./db");
 
 const {
     getMapeamentosRelatorios,
-    applyStockDeltas,
+    buildStockDeltaQuery,
+    buildChildrenInsertQuery,
     handleCollectionList,
     salvarHistorico,
     getOne,
-    checkDup,
-    crudNova
+    checkDup
 } = require("./helpers");
 
 const {
@@ -36,23 +36,31 @@ router.post("/entradas/nova", async (req, res) => {
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const { id: idLoja } = storeVal; const itens = itemVal.items;
-        const id = await crudNova("entradas", idLoja, dateVal.date, username, itens);
-        if (!id) return res.json({ success: false, errors: { reason: "Já existe uma Entrada para esta loja com esta data!" } });
 
-        if (itens.length > 0) {
-            const valueStrings = [];
-            const params = [];
-            let paramIndex = 1;
-            for (const item of itens) {
-                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-                params.push(id, item.idProduto, item.quantidade);
-                paramIndex += 3;
+        // Registro pai + itens filhos + ajuste de estoque em 1 transação
+        // atômica: tudo aplica ou nada aplica. A duplicata (mesma loja+data)
+        // é detectada pela própria UNIQUE constraint da tabela, sem precisar
+        // de uma query de checagem separada antes.
+        const statements = [
+            sql(`INSERT INTO entrada (id_loja, data, usuario) VALUES ($1::bigint, $2::date, $3) RETURNING id`,
+                [idLoja, dateVal.date, username || "sistema"])
+        ];
+        const childrenQuery = buildChildrenInsertQuery("entrada", "entrada_produto", "id_entrada", idLoja, dateVal.date, itens);
+        if (childrenQuery) statements.push(childrenQuery);
+        const stockQuery = buildStockDeltaQuery(itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: i.quantidade })));
+        if (stockQuery) statements.push(stockQuery);
+
+        let results;
+        try {
+            results = await sql.transaction(statements);
+        } catch (e) {
+            if (e.code === "23505") {
+                return res.json({ success: false, errors: { reason: "Já existe uma Entrada para esta loja com esta data!" } });
             }
-            await sql(`INSERT INTO entrada_produto (id_entrada, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
+            throw e;
         }
 
-        await applyStockDeltas(itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: i.quantidade })));
-        res.json({ success: true, id });
+        res.json({ success: true, id: results[0][0].id });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
@@ -73,15 +81,10 @@ router.post("/entradas/editar", async (req, res) => {
         const old = oldRows[0]; const { id: idLoja } = storeVal; const itens = itemVal.items;
         if (await checkDup("entradas", "id_loja", idLoja, dateVal.date, id))
             return res.json({ success: false, errors: { reason: "Já existe uma Entrada para esta loja com esta data!" } });
-        await Promise.all([
-            salvarHistorico("entradas", id, old, username),
-            applyStockDeltas([
-                ...(oldItensRows || []).map(i => ({ idLoja: old.id_loja, idProduto: i.idProduto, delta: -i.quantidade })),
-                ...itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: i.quantidade }))
-            ])
-        ]);
-        // DELETE + INSERT dos itens filhos e UPDATE do registro pai em 1 único
-        // round-trip atômico (tudo aplica ou nada aplica).
+        salvarHistorico("entradas", id, old, username);
+
+        // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
+        // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).
         const statements = [sql(`DELETE FROM entrada_produto WHERE id_entrada = $1`, [id])];
         if (itens.length > 0) {
             const valueStrings = [];
@@ -96,6 +99,11 @@ router.post("/entradas/editar", async (req, res) => {
         }
         statements.push(sql(`UPDATE entrada SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
             [idLoja, dateVal.date, username || "sistema", id]));
+        const stockQuery = buildStockDeltaQuery([
+            ...(oldItensRows || []).map(i => ({ idLoja: old.id_loja, idProduto: i.idProduto, delta: -i.quantidade })),
+            ...itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: i.quantidade }))
+        ]);
+        if (stockQuery) statements.push(stockQuery);
         await sql.transaction(statements);
 
         res.json({ success: true });
@@ -108,9 +116,15 @@ router.post("/entradas/deletar", async (req, res) => {
             sql(`SELECT * FROM entrada WHERE id = $1 LIMIT 1`, [req.body.id]),
             sql(`SELECT id_produto AS "idProduto", quantidade FROM entrada_produto WHERE id_entrada = $1`, [req.body.id])
         ]);
-        if (rows.length > 0 && itemRows.length > 0)
-            await applyStockDeltas(itemRows.map(i => ({ idLoja: rows[0].id_loja, idProduto: i.idProduto, delta: -i.quantidade })));
-        await sql`DELETE FROM entrada WHERE id = ${req.body.id}`;
+        if (rows.length === 0) return res.json({ success: true });
+
+        // DELETE (que já faz CASCADE nos itens filhos via FK) + reversão do
+        // estoque em 1 transação atômica.
+        const statements = [sql`DELETE FROM entrada WHERE id = ${req.body.id}`];
+        const stockQuery = buildStockDeltaQuery(itemRows.map(i => ({ idLoja: rows[0].id_loja, idProduto: i.idProduto, delta: -i.quantidade })));
+        if (stockQuery) statements.push(stockQuery);
+        await sql.transaction(statements);
+
         res.json({ success: true });
     } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
 });

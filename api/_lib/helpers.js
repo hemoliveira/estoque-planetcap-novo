@@ -142,7 +142,12 @@ function invalidateMapeamentosRelatorios() {
 
 // ── Estoque ───────────────────────────────────────────────────────────────────
 
-async function applyStockDeltas(updates) {
+// Monta (sem executar) a query de upsert em lote de estoque. Retorna null
+// se não houver nada a fazer. Retorna a query "crua" (sem await) para poder
+// entrar como um statement dentro de um sql.transaction([...]) — ex.: nas
+// rotas /nova e /editar, onde registro pai + itens filhos + estoque
+// precisam ser atômicos.
+function buildStockDeltaQuery(updates) {
     const grouped = new Map();
     updates.forEach(u => {
         if (!u || !u.idLoja || !u.idProduto) return;
@@ -155,7 +160,7 @@ async function applyStockDeltas(updates) {
     });
 
     const items = [...grouped.values()];
-    if (items.length === 0) return;
+    if (items.length === 0) return null;
 
     // Upsert em lote (1 round-trip HTTP ao Neon em vez de N em paralelo).
     // O CTE `v` guarda o delta bruto de cada linha para o cálculo do UPDATE
@@ -170,7 +175,7 @@ async function applyStockDeltas(updates) {
         paramIndex += 3;
     }
 
-    await sql(
+    return sql(
         `WITH v(id_loja, id_produto, delta) AS (VALUES ${valueStrings.join(", ")})
      INSERT INTO estoque (id_loja, id_produto, quantidade)
      SELECT id_loja, id_produto, GREATEST(0, delta) FROM v
@@ -178,6 +183,32 @@ async function applyStockDeltas(updates) {
      SET quantidade = GREATEST(0, estoque.quantidade + (
        SELECT delta FROM v WHERE v.id_loja = EXCLUDED.id_loja AND v.id_produto = EXCLUDED.id_produto
      ))`,
+        params
+    );
+}
+
+// Monta (sem executar) o INSERT dos itens filhos de uma criação em lojas
+// keyed por (id_loja, data) — entrada/danificado/contagem/movimento
+// compartilham essa forma. Localiza o registro pai recém-criado via
+// id_loja+data em vez de receber o id diretamente, para poder entrar como
+// statement de um sql.transaction([...]) junto com o INSERT do pai (cujo id,
+// gerado pelo banco, não está disponível no momento em que os statements do
+// lote são montados).
+function buildChildrenInsertQuery(parentTable, childTable, parentFkCol, idLoja, dataStr, itens) {
+    if (itens.length === 0) return null;
+    const valueStrings = [];
+    const params = [idLoja, dataStr];
+    let paramIndex = 3;
+    for (const item of itens) {
+        valueStrings.push(`($${paramIndex}::bigint, $${paramIndex + 1}::int)`);
+        params.push(item.idProduto, item.quantidade);
+        paramIndex += 2;
+    }
+    return sql(
+        `INSERT INTO ${childTable} (${parentFkCol}, id_produto, quantidade)
+     SELECT p.id, v.id_produto, v.quantidade
+     FROM ${parentTable} p, (VALUES ${valueStrings.join(", ")}) AS v(id_produto, quantidade)
+     WHERE p.id_loja = $1::bigint AND p.data = $2::date`,
         params
     );
 }
@@ -379,26 +410,9 @@ async function checkDup(tabela, campo, idLoja, data, excludeId = null) {
     return rows.length > 0;
 }
 
-async function crudNova(tabela, idLoja, data, username, itens, extra = {}) {
-    const singularTable = COLLECTION_TABLE_MAP[tabela] || tabela;
-    const campos = ["id_loja", "data", "usuario"];
-    const params = [idLoja, data, username || "sistema"];
-    const valores = ["$1", "$2::date", "$3"];
-
-    Object.keys(extra).forEach((k) => {
-        campos.push(k);
-        params.push(extra[k]);
-        valores.push(`$${params.length}`);
-    });
-    const rows = await sql(
-        `INSERT INTO ${singularTable} (${campos.join(",")}) VALUES (${valores.join(",")}) ON CONFLICT (id_loja, data) DO NOTHING RETURNING id`,
-        params
-    );
-    return rows[0]?.id || null;
-}
-
 module.exports = {
-    applyStockDeltas,
+    buildStockDeltaQuery,
+    buildChildrenInsertQuery,
     floatVal,
     normalizeFiltroId,
     normalizeNome,
@@ -418,6 +432,5 @@ module.exports = {
     salvarHistorico,
     getOne,
     checkDup,
-    crudNova,
     COLLECTION_TABLE_MAP
 };

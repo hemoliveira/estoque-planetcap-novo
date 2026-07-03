@@ -6,7 +6,7 @@ const {
     resolveDateRange,
     resolveLojaIdByNomeOuId,
     getMapeamentosRelatorios,
-    applyStockDeltas,
+    buildStockDeltaQuery,
     salvarHistorico,
     getLojaAccessFromUser,
     parseQtdField
@@ -111,7 +111,8 @@ router.post("/trocas/nova", async (req, res) => {
         if (qtdE === null || qtdS === null) return res.json({ success: false, errors: { reason: "Quantidade deve ser um número válido." } });
         if (qtdE < 0 || qtdS < 0) return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
 
-        const rows = await sql`
+        // Registro + ajuste de estoque em 1 transação atômica.
+        const statements = [sql`
       INSERT INTO troca (
         id_loja, data,
         id_produto_entrada, codigo_entrada, quantidade_entrada,
@@ -125,13 +126,15 @@ router.post("/trocas/nova", async (req, res) => {
         ${hoje()}, ${username || "sistema"}
       )
       RETURNING id
-    `;
-
-        await applyStockDeltas([
+    `];
+        const stockQuery = buildStockDeltaQuery([
             { idLoja, idProduto: peRows[0].id, delta: qtdE },
             { idLoja, idProduto: psRows[0].id, delta: -qtdS }
         ]);
-        res.json({ success: true, id: rows[0].id });
+        if (stockQuery) statements.push(stockQuery);
+
+        const results = await sql.transaction(statements);
+        res.json({ success: true, id: results[0][0].id });
     } catch (error) {
         res.json({ success: false, errors: { reason: error.toString() } });
     }
@@ -165,24 +168,27 @@ router.post("/trocas/editar", async (req, res) => {
         if (qtdE === null || qtdS === null) return res.json({ success: false, errors: { reason: "Quantidade deve ser um número válido." } });
         if (qtdE < 0 || qtdS < 0) return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
 
-        await Promise.all([
-            salvarHistorico("trocas", id, old, username),
-            applyStockDeltas([
-                { idLoja: old.id_loja, idProduto: old.id_produto_entrada, delta: -old.quantidade_entrada },
-                { idLoja: old.id_loja, idProduto: old.id_produto_saida, delta: old.quantidade_saida },
-                { idLoja, idProduto: peRows[0].id, delta: qtdE },
-                { idLoja, idProduto: psRows[0].id, delta: -qtdS }
-            ])
-        ]);
+        salvarHistorico("trocas", id, old, username);
 
-        await sql`
+        // UPDATE + ajuste de estoque (reverte o delta antigo e aplica o novo)
+        // em 1 transação atômica.
+        const statements = [sql`
       UPDATE troca SET
         id_loja = ${idLoja}, data = ${dateVal.date},
         id_produto_entrada = ${peRows[0].id}, codigo_entrada = ${codE}, quantidade_entrada = ${qtdE},
         id_produto_saida   = ${psRows[0].id}, codigo_saida   = ${codS}, quantidade_saida   = ${qtdS},
         data_atualizacao = ${hoje()}, usuario = ${username || "sistema"}
       WHERE id = ${id}
-    `;
+    `];
+        const stockQuery = buildStockDeltaQuery([
+            { idLoja: old.id_loja, idProduto: old.id_produto_entrada, delta: -old.quantidade_entrada },
+            { idLoja: old.id_loja, idProduto: old.id_produto_saida, delta: old.quantidade_saida },
+            { idLoja, idProduto: peRows[0].id, delta: qtdE },
+            { idLoja, idProduto: psRows[0].id, delta: -qtdS }
+        ]);
+        if (stockQuery) statements.push(stockQuery);
+        await sql.transaction(statements);
+
         res.json({ success: true });
     } catch (error) {
         res.json({ success: false, errors: { reason: error.toString() } });
@@ -192,14 +198,18 @@ router.post("/trocas/editar", async (req, res) => {
 router.post("/trocas/deletar", async (req, res) => {
     try {
         const rows = await sql`SELECT * FROM troca WHERE id = ${req.body.id} LIMIT 1`;
-        if (rows.length > 0) {
-            const d = rows[0];
-            await applyStockDeltas([
-                { idLoja: d.id_loja, idProduto: d.id_produto_saida, delta: d.quantidade_saida },
-                { idLoja: d.id_loja, idProduto: d.id_produto_entrada, delta: -d.quantidade_entrada }
-            ]);
-        }
-        await sql`DELETE FROM troca WHERE id = ${req.body.id}`;
+        if (rows.length === 0) return res.json({ success: true });
+        const d = rows[0];
+
+        // DELETE + reversão do estoque em 1 transação atômica.
+        const statements = [sql`DELETE FROM troca WHERE id = ${req.body.id}`];
+        const stockQuery = buildStockDeltaQuery([
+            { idLoja: d.id_loja, idProduto: d.id_produto_saida, delta: d.quantidade_saida },
+            { idLoja: d.id_loja, idProduto: d.id_produto_entrada, delta: -d.quantidade_entrada }
+        ]);
+        if (stockQuery) statements.push(stockQuery);
+        await sql.transaction(statements);
+
         res.json({ success: true });
     } catch (error) {
         res.json({ success: false, errors: { reason: error.toString() } });

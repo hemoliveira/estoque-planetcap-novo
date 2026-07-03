@@ -7,7 +7,8 @@ const {
     resolveLojaIdByNomeOuId,
     getMapeamentosRelatorios,
     floatVal,
-    applyStockDeltas,
+    buildStockDeltaQuery,
+    buildChildrenInsertQuery,
     salvarHistorico,
     getLojaAccessFromUser,
     mapMovimentoValores,
@@ -164,7 +165,11 @@ router.post("/movimentacoes/nova", async (req, res) => {
             return res.json({ success: false, errors: { reason: "Quantidade de bonés não pode ser negativa." } });
         }
 
-        const rows = await sql`
+        // Registro pai + itens filhos + ajuste de estoque em 1 transação
+        // atômica: tudo aplica ou nada aplica. A duplicata (mesma loja+data)
+        // é detectada pela própria UNIQUE constraint da tabela, sem precisar
+        // de uma query de checagem separada antes.
+        const statements = [sql`
       INSERT INTO movimento (
         id_loja, data, usuario, data_atualizacao,
         movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
@@ -183,29 +188,24 @@ router.post("/movimentacoes/nova", async (req, res) => {
         ${qtdBordados}, ${qtdLisos},
         ${despesas || ""}, ${observacoes || ""}
       )
-      ON CONFLICT (id_loja, data) DO NOTHING
       RETURNING id
-    `;
+    `];
+        const childrenQuery = buildChildrenInsertQuery("movimento", "movimento_produto", "id_movimento", idLoja, formattedDate, itens);
+        if (childrenQuery) statements.push(childrenQuery);
+        const stockQuery = buildStockDeltaQuery(itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
+        if (stockQuery) statements.push(stockQuery);
 
-        if (rows.length === 0) {
-            return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
-        }
-
-        const idMovimento = rows[0].id;
-        if (itens.length > 0) {
-            const valueStrings = [];
-            const params = [];
-            let paramIndex = 1;
-            for (const item of itens) {
-                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-                params.push(idMovimento, item.idProduto, item.quantidade);
-                paramIndex += 3;
+        let results;
+        try {
+            results = await sql.transaction(statements);
+        } catch (e) {
+            if (e.code === "23505") {
+                return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
             }
-            await sql(`INSERT INTO movimento_produto (id_movimento, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params);
+            throw e;
         }
 
-        await applyStockDeltas(itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade })));
-        res.json({ success: true, id: idMovimento });
+        res.json({ success: true, id: results[0][0].id });
     } catch (error) {
         res.json({ success: false, errors: { reason: error.toString() } });
     }
@@ -259,16 +259,10 @@ router.post("/movimentacoes/editar", async (req, res) => {
             return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
         }
 
-        await Promise.all([
-            salvarHistorico("movimentacoes", numericId, old, username),
-            applyStockDeltas([
-                ...(oldItensRows || []).map(item => ({ idLoja: old.id_loja, idProduto: item.idProduto, delta: item.quantidade })),
-                ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
-            ])
-        ]);
+        salvarHistorico("movimentacoes", numericId, old, username);
 
-        // DELETE + INSERT dos itens filhos e UPDATE do registro pai em 1 único
-        // round-trip atômico (tudo aplica ou nada aplica).
+        // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
+        // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).
         const statements = [sql`DELETE FROM movimento_produto WHERE id_movimento = ${numericId}`];
         if (itens.length > 0) {
             const valueStrings = [];
@@ -296,6 +290,11 @@ router.post("/movimentacoes/editar", async (req, res) => {
         despesas = ${despesas || ""}, observacoes = ${observacoes || ""}
       WHERE id = ${numericId}
     `);
+        const stockQuery = buildStockDeltaQuery([
+            ...(oldItensRows || []).map(item => ({ idLoja: old.id_loja, idProduto: item.idProduto, delta: item.quantidade })),
+            ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
+        ]);
+        if (stockQuery) statements.push(stockQuery);
         await sql.transaction(statements);
         res.json({ success: true });
     } catch (error) {
@@ -311,13 +310,15 @@ router.post("/movimentacoes/deletar", async (req, res) => {
             sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${id} LIMIT 1`,
             sql`SELECT id_produto AS "idProduto", quantidade FROM movimento_produto WHERE id_movimento = ${id}`
         ]);
-        if (rows.length > 0) {
-            const d = rows[0];
-            if (itemRows.length > 0) {
-                await applyStockDeltas(itemRows.map(item => ({ idLoja: d.id_loja, idProduto: item.idProduto, delta: item.quantidade })));
-            }
-        }
-        await sql`DELETE FROM movimento WHERE id = ${id}`;
+        if (rows.length === 0) return res.json({ success: true });
+
+        // DELETE (que já faz CASCADE nos itens filhos via FK) + reversão do
+        // estoque em 1 transação atômica.
+        const statements = [sql`DELETE FROM movimento WHERE id = ${id}`];
+        const stockQuery = buildStockDeltaQuery(itemRows.map(item => ({ idLoja: rows[0].id_loja, idProduto: item.idProduto, delta: item.quantidade })));
+        if (stockQuery) statements.push(stockQuery);
+        await sql.transaction(statements);
+
         res.json({ success: true });
     } catch (error) {
         res.json({ success: false, errors: { reason: error.toString() } });
