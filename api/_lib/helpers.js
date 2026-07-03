@@ -81,6 +81,17 @@ async function getUserLojaAccess(username) {
     return { exists: true, isAdmin, lojaIds: isAdmin ? null : (lojas || []) };
 }
 
+// Mesmo formato de retorno de getUserLojaAccess, mas síncrono e sem consulta
+// ao banco: usa perfil/lojas já anexados a req.user pelo middleware de auth
+// (que busca essa mesma linha de `usuario` uma vez por requisição). Preferir
+// esta função sempre que já se tiver req.user disponível, para não repetir
+// a consulta que o middleware já fez.
+function getLojaAccessFromUser(user) {
+    if (!user || !user.username) return { exists: false, isAdmin: false, lojaIds: null };
+    const isAdmin = user.perfil === "ADMINISTRADOR";
+    return { exists: true, isAdmin, lojaIds: isAdmin ? null : (user.lojas || []) };
+}
+
 // ── Cache de mapeamentos ──────────────────────────────────────────────────────
 
 let cacheMapeamentosPromise = null;
@@ -250,10 +261,8 @@ const handleCollectionList = async (tabelaSql, req, res) => {
     try {
         const { DATA_INICIAL, DATA_FINAL, LOJA } = req.query;
         const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
-        const [{ lojaMap }, { lojaIds: userLojas }] = await Promise.all([
-            getMapeamentosRelatorios(),
-            getUserLojaAccess(req.user.username)
-        ]);
+        const { lojaMap } = await getMapeamentosRelatorios();
+        const { lojaIds: userLojas } = getLojaAccessFromUser(req.user);
 
         if (userLojas && userLojas.length === 0 && tabelaSql !== "previsoes") {
             return res.json({ total: 0, results: [] });
@@ -398,6 +407,7 @@ module.exports = {
     resolveDateRange,
     resolveLojaIdByNomeOuId,
     getUserLojaAccess,
+    getLojaAccessFromUser,
     buscarEstoquesPorProdutos,
     buscarProdutosPorIds,
     getMapeamentosRelatorios,

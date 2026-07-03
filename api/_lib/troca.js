@@ -8,7 +8,7 @@ const {
     getMapeamentosRelatorios,
     applyStockDeltas,
     salvarHistorico,
-    getUserLojaAccess,
+    getLojaAccessFromUser,
     parseQtdField
 } = require("./helpers");
 
@@ -23,10 +23,8 @@ router.get("/trocas", async (req, res) => {
     try {
         const { DATA_INICIAL, DATA_FINAL, LOJA } = req.query;
         const { dataIStr, dataFStr } = resolveDateRange(DATA_INICIAL, DATA_FINAL);
-        const [{ lojaMap }, { lojaIds: userLojas }] = await Promise.all([
-            getMapeamentosRelatorios(),
-            getUserLojaAccess(req.user.username)
-        ]);
+        const { lojaMap } = await getMapeamentosRelatorios();
+        const { lojaIds: userLojas } = getLojaAccessFromUser(req.user);
 
         if (userLojas && userLojas.length === 0) return res.json({ total: 0, results: [] });
 

@@ -2,8 +2,8 @@ const express = require("express");
 const router = express.Router();
 const bcrypt = require("bcryptjs");
 const { sql } = require("./db");
-const { resolveDateRange, getMapeamentosRelatorios, getUserLojaAccess } = require("./helpers");
-const { ensureAuthSchema, createAuthToken, validateAuthToken } = require("./auth");
+const { resolveDateRange, getMapeamentosRelatorios, getLojaAccessFromUser } = require("./helpers");
+const { createAuthToken, validateAuthToken } = require("./auth");
 
 const SALT_ROUNDS = 10;
 
@@ -98,8 +98,6 @@ router.post("/login", async (req, res) => {
         return res.json({ success: false, errors: { reason: "Usuário e senha são obrigatórios." } });
     }
     try {
-        await ensureAuthSchema();
-
         const rows = await sql`
       SELECT id, username, password, perfil, session_version FROM usuario
       WHERE username = ${username} LIMIT 1
@@ -146,7 +144,6 @@ router.post("/login", async (req, res) => {
 
 router.post("/logout", async (req, res) => {
     try {
-        await ensureAuthSchema();
         const sessionUser = await validateAuthToken(req.body && req.body.token);
         const username = sessionUser && sessionUser.username;
         if (!username) {
@@ -272,10 +269,8 @@ router.post("/usuarios/deletar", async (req, res) => {
 
 router.get("/usuario/lojas", async (req, res) => {
     try {
-        const [{ exists, lojaIds }, { lojasList }] = await Promise.all([
-            getUserLojaAccess(req.user.username),
-            getMapeamentosRelatorios()
-        ]);
+        const { exists, lojaIds } = getLojaAccessFromUser(req.user);
+        const { lojasList } = await getMapeamentosRelatorios();
         if (!exists) return res.json({ total: 0, results: [] });
 
         const permitidos = lojaIds ? new Set(lojaIds.map(String)) : null;

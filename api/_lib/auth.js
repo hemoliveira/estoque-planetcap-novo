@@ -2,13 +2,6 @@ const crypto = require("crypto");
 const { sql } = require("./db");
 
 const AUTH_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
-let authSchemaReady = false;
-
-async function ensureAuthSchema() {
-    if (authSchemaReady) return;
-    await sql`ALTER TABLE usuario ADD COLUMN IF NOT EXISTS session_version INTEGER DEFAULT 0`;
-    authSchemaReady = true;
-}
 
 function base64UrlEncode(value) {
     return Buffer.from(value).toString("base64url");
@@ -48,10 +41,8 @@ async function validateAuthToken(token) {
     if (!data.username || !data.exp || Date.now() > Number(data.exp)) return null;
     if (!Number.isInteger(data.sv)) return null;
 
-    await ensureAuthSchema();
-
     const rows = await sql`
-    SELECT username, password, perfil, session_version FROM usuario
+    SELECT username, password, perfil, session_version, lojas FROM usuario
     WHERE username = ${data.username} LIMIT 1
   `;
     if (rows.length === 0) return null;
@@ -63,11 +54,12 @@ async function validateAuthToken(token) {
     if (expectedBuffer.length !== actualBuffer.length || !crypto.timingSafeEqual(expectedBuffer, actualBuffer)) return null;
     if (Number(user.session_version || 0) !== data.sv) return null;
 
-    return { username: user.username, perfil: user.perfil };
+    // lojas/perfil vêm da mesma consulta já feita acima — evita que rotas
+    // com getLojaAccessFromUser(req.user) precisem buscar de novo no banco.
+    return { username: user.username, perfil: user.perfil, lojas: user.lojas || [] };
 }
 
 module.exports = {
-    ensureAuthSchema,
     createAuthToken,
     validateAuthToken
 };
