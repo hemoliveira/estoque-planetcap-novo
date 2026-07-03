@@ -8,13 +8,13 @@
 require("dotenv").config({ path: require("path").join(__dirname, "../.env.local") });
 
 const path  = require("path");
-const admin = require("firebase-admin");
+const { initializeApp, cert } = require("firebase-admin/app");
+const { getFirestore, FieldPath } = require("firebase-admin/firestore");
 const { neon } = require("@neondatabase/serverless");
 
-const keyPath = path.join(__dirname, "../estoque-planetcap-firebase-adminsdk-fbsvc-c314e622c7.json");
-process.env.GOOGLE_APPLICATION_CREDENTIALS = keyPath;
-admin.initializeApp();
-const db = admin.firestore();
+const keyPath = path.join(__dirname, "../estoque-planetcap-firebase-adminsdk-fbsvc-6fbf17e71d.json");
+initializeApp({ credential: cert(keyPath) });
+const db = getFirestore();
 
 if (!process.env.DATABASE_URL) {
   console.error("ERRO: DATABASE_URL não encontrada.");
@@ -23,20 +23,9 @@ if (!process.env.DATABASE_URL) {
 const sql = neon(process.env.DATABASE_URL);
 
 async function countFirestore(collection) {
-  // Firestore não tem COUNT — lê todos e conta
-  let total = 0;
-  let lastSnap = null;
-  while (true) {
-    let q = db.collection(collection)
-      .orderBy(admin.firestore.FieldPath.documentId());
-    if (lastSnap) q = q.startAfter(lastSnap);
-    const snap = await q.get();
-    if (snap.empty) break;
-    total += snap.size;
-    lastSnap = snap.docs[snap.docs.length - 1];
-    if (snap.size < 500) break;
-  }
-  return total;
+  // Usa aggregation query count() — não consome cota de leitura por documento
+  const snap = await db.collection(collection).count().get();
+  return snap.data().count;
 }
 
 async function countNeon(table) {

@@ -7,23 +7,23 @@
 -- -------------------------------------------------------------
 -- Drop all tables (reverse dependency order)
 -- -------------------------------------------------------------
-DROP TABLE IF EXISTS contagem_produto    CASCADE;
-DROP TABLE IF EXISTS contagem            CASCADE;
-DROP TABLE IF EXISTS transferencia       CASCADE;
-DROP TABLE IF EXISTS entrada_produto     CASCADE;
-DROP TABLE IF EXISTS entrada             CASCADE;
-DROP TABLE IF EXISTS danificado_produto  CASCADE;
-DROP TABLE IF EXISTS danificado          CASCADE;
-DROP TABLE IF EXISTS troca               CASCADE;
-DROP TABLE IF EXISTS movimento_produto   CASCADE;
-DROP TABLE IF EXISTS movimento           CASCADE;
-DROP TABLE IF EXISTS estoque             CASCADE;
-DROP TABLE IF EXISTS produto             CASCADE;
-DROP TABLE IF EXISTS usuario_acesso      CASCADE;
-DROP TABLE IF EXISTS usuario             CASCADE;
-DROP TABLE IF EXISTS loja                CASCADE;
-DROP TABLE IF EXISTS fornecedor          CASCADE;
-DROP TABLE IF EXISTS categoria           CASCADE;
+-- DROP TABLE IF EXISTS contagem_produto    CASCADE;
+-- DROP TABLE IF EXISTS contagem            CASCADE;
+-- DROP TABLE IF EXISTS transferencia       CASCADE;
+-- DROP TABLE IF EXISTS entrada_produto     CASCADE;
+-- DROP TABLE IF EXISTS entrada             CASCADE;
+-- DROP TABLE IF EXISTS danificado_produto  CASCADE;
+-- DROP TABLE IF EXISTS danificado          CASCADE;
+-- DROP TABLE IF EXISTS troca               CASCADE;
+-- DROP TABLE IF EXISTS movimento_produto   CASCADE;
+-- DROP TABLE IF EXISTS movimento           CASCADE;
+-- DROP TABLE IF EXISTS estoque             CASCADE;
+-- DROP TABLE IF EXISTS produto             CASCADE;
+-- DROP TABLE IF EXISTS usuario_acesso      CASCADE;
+-- DROP TABLE IF EXISTS usuario             CASCADE;
+-- DROP TABLE IF EXISTS loja                CASCADE;
+-- DROP TABLE IF EXISTS fornecedor          CASCADE;
+-- DROP TABLE IF EXISTS categoria           CASCADE;
 -- -------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS categoria (
@@ -297,3 +297,7 @@ CREATE INDEX IF NOT EXISTS idx_troca_loja               ON troca (id_loja);
 
 -- Índice de cobertura para a tabela de acessos
 CREATE INDEX IF NOT EXISTS idx_usuario_acesso_data_desc ON usuario_acesso (data_hora DESC) INCLUDE (id, username, ip);
+
+-- Otimiza buscas de produtos por categoria e fornecedor
+CREATE INDEX IF NOT EXISTS idx_produto_categoria ON produto (id_categoria);
+CREATE INDEX IF NOT EXISTS idx_produto_fornecedor ON produto (id_fornecedor);
