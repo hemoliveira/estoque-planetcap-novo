@@ -37,7 +37,9 @@ const MONEY_FIELDS = [
     ["amexCredito", "AMEX Crédito"],
     ["hipercardCredito", "HIPERCARD Crédito"],
     ["depositoDinheiro", "Dinheiro p/Depósito"],
-    ["depositoCheque", "Cheque p/Depósito"]
+    ["depositoCheque", "Cheque p/Depósito"],
+    ["pixTed", "PIX / TED"],
+    ["boleto", "Boleto"]
 ];
 
 // Converte os campos financeiros com floatVal e rejeita valores não numéricos
@@ -78,6 +80,7 @@ router.get("/movimentacoes", async (req, res) => {
               movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
               visa_credito, visa_debito, master_credito, master_debito,
               amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
+              pix_ted, boleto,
               qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes
        FROM movimento
        WHERE data >= $1::date AND data <= $2::date ${extra}
@@ -175,6 +178,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
         movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
         visa_credito, visa_debito, master_credito, master_debito,
         amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
+        pix_ted, boleto,
         qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes
       )
       VALUES (
@@ -185,6 +189,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
         ${m.masterCredito}, ${m.masterDebito},
         ${m.amexCredito}, ${m.hipercardCredito},
         ${m.depositoDinheiro}, ${m.depositoCheque},
+        ${m.pixTed}, ${m.boleto},
         ${qtdBordados}, ${qtdLisos},
         ${despesas || ""}, ${observacoes || ""}
       )
@@ -286,6 +291,7 @@ router.post("/movimentacoes/editar", async (req, res) => {
         master_credito = ${m.masterCredito}, master_debito = ${m.masterDebito},
         amex_credito = ${m.amexCredito}, hipercard_credito = ${m.hipercardCredito},
         deposito_dinheiro = ${m.depositoDinheiro}, deposito_cheque = ${m.depositoCheque},
+        pix_ted = ${m.pixTed}, boleto = ${m.boleto},
         qtde_bones_bordados = ${qtdBordados}, qtde_bones_lisos = ${qtdLisos},
         despesas = ${despesas || ""}, observacoes = ${observacoes || ""}
       WHERE id = ${numericId}
