@@ -7,7 +7,6 @@ const {
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
     handleCollectionList,
-    salvarHistorico,
     getOne,
     checkDup
 } = require("./helpers");
@@ -23,10 +22,15 @@ const { logRouteError } = require("./logger");
 router.get("/contagens", (req, res) => handleCollectionList("contagens", req, res));
 
 router.get("/contagens/:id", async (req, res) => {
-    const { lojaMap } = await getMapeamentosRelatorios();
-    const r = await getOne("contagens", req.params.id, lojaMap);
-    if (!r) return res.status(404).send("Não encontrado");
-    res.json(r);
+    try {
+        const { lojaMap } = await getMapeamentosRelatorios();
+        const r = await getOne("contagens", req.params.id, lojaMap);
+        if (!r) return res.status(404).json({ success: false, errors: { reason: "Contagem não encontrada!" } });
+        res.json(r);
+    } catch (error) {
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
+    }
 });
 
 router.post("/contagens/nova", async (req, res) => {
@@ -78,7 +82,7 @@ router.post("/contagens/editar", async (req, res) => {
             sql(`SELECT id_produto AS "idProduto", quantidade FROM contagem_produto WHERE id_contagem = $1`, [id]),
             validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true })
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Contagem não encontrada" } });
+        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Contagem não encontrada!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const old = oldRows[0]; const { id: idLoja } = storeVal; const itens = itemVal.items;
@@ -100,8 +104,6 @@ router.post("/contagens/editar", async (req, res) => {
                 delta: (novaQtdPorChave.get(chave) || 0) - (oldQtdPorChave.get(chave) || 0)
             };
         });
-
-        salvarHistorico("contagens", id, old, username);
 
         // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
         // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).

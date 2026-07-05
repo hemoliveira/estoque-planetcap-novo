@@ -9,10 +9,10 @@ const {
     floatVal,
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
-    salvarHistorico,
     getLojaAccessFromUser,
     mapMovimentoValores,
-    parseQtdField
+    parseQtdField,
+    checkDup
 } = require("./helpers");
 
 const {
@@ -99,20 +99,20 @@ router.get("/movimentacoes", async (req, res) => {
         });
     } catch (error) {
         await logRouteError(req, error);
-        res.status(500).send(error.toString());
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
 router.get("/movimentacoes/:id", async (req, res) => {
     try {
         const numericId = Number.parseInt(req.params.id, 10);
-        if (Number.isNaN(numericId)) return res.status(404).send("Não encontrado");
+        if (Number.isNaN(numericId)) return res.status(404).json({ success: false, errors: { reason: "Movimento não encontrado!" } });
 
         const [rows, { lojaMap }] = await Promise.all([
             sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${numericId} LIMIT 1`,
             getMapeamentosRelatorios()
         ]);
-        if (rows.length === 0) return res.status(404).send("Não encontrado");
+        if (rows.length === 0) return res.status(404).json({ success: false, errors: { reason: "Movimento não encontrado!" } });
         const r = rows[0];
 
         const itensRows = await sql`
@@ -131,7 +131,7 @@ router.get("/movimentacoes/:id", async (req, res) => {
         });
     } catch (error) {
         await logRouteError(req, error);
-        res.status(500).send(error.toString());
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
@@ -235,7 +235,7 @@ router.post("/movimentacoes/editar", async (req, res) => {
             validateStoreByName(loja),
             validateProductsAndQuantities(codigo, quantidade)
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Registro não encontrado" } });
+        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Movimento não encontrado!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
 
@@ -257,14 +257,9 @@ router.post("/movimentacoes/editar", async (req, res) => {
             return res.json({ success: false, errors: { reason: "Quantidade de bonés não pode ser negativa." } });
         }
 
-        const dup = await sql`
-      SELECT id FROM movimento WHERE id_loja = ${idLoja} AND data = ${formattedDate}::date AND id != ${numericId} LIMIT 1
-    `;
-        if (dup.length > 0) {
+        if (await checkDup("movimentacoes", "id_loja", idLoja, formattedDate, numericId)) {
             return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
         }
-
-        salvarHistorico("movimentacoes", numericId, old, username);
 
         // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
         // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).

@@ -7,7 +7,6 @@ const {
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
     handleCollectionList,
-    salvarHistorico,
     getOne,
     checkDup
 } = require("./helpers");
@@ -23,10 +22,15 @@ const { logRouteError } = require("./logger");
 router.get("/danificados", (req, res) => handleCollectionList("danificados", req, res));
 
 router.get("/danificados/:id", async (req, res) => {
-    const { lojaMap } = await getMapeamentosRelatorios();
-    const r = await getOne("danificados", req.params.id, lojaMap);
-    if (!r) return res.status(404).send("Não encontrado");
-    res.json(r);
+    try {
+        const { lojaMap } = await getMapeamentosRelatorios();
+        const r = await getOne("danificados", req.params.id, lojaMap);
+        if (!r) return res.status(404).json({ success: false, errors: { reason: "Danificado não encontrado!" } });
+        res.json(r);
+    } catch (error) {
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
+    }
 });
 
 router.post("/danificados/nova", async (req, res) => {
@@ -78,13 +82,12 @@ router.post("/danificados/editar", async (req, res) => {
             sql(`SELECT id_produto AS "idProduto", quantidade FROM danificado_produto WHERE id_danificado = $1`, [id]),
             validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Registro não encontrado" } });
+        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Danificado não encontrado!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const old = oldRows[0]; const { id: idLoja } = storeVal; const itens = itemVal.items;
         if (await checkDup("danificados", "id_loja", idLoja, dateVal.date, id))
             return res.json({ success: false, errors: { reason: "Já existe um registro para esta loja com esta data!" } });
-        salvarHistorico("danificados", id, old, username);
 
         // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
         // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).

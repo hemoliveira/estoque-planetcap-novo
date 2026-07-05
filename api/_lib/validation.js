@@ -1,4 +1,4 @@
-const { getMapeamentosRelatorios } = require("./helpers");
+const { getMapeamentosRelatorios, hojeSaoPauloStr } = require("./helpers");
 const { sql } = require("./db");
 const { logErro } = require("./logger");
 
@@ -29,7 +29,7 @@ function validateAndFormatDate(dateStr) {
         return { success: false, reason: "Data informada é inválida." };
     }
 
-    const hojeSp = new Intl.DateTimeFormat("fr-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    const hojeSp = hojeSaoPauloStr();
     if (formatted > hojeSp) {
         return { success: false, reason: "Data não pode ser no futuro." };
     }

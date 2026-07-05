@@ -7,7 +7,6 @@ const {
     resolveLojaIdByNomeOuId,
     getMapeamentosRelatorios,
     buildStockDeltaQuery,
-    salvarHistorico,
     getLojaAccessFromUser,
     parseQtdField
 } = require("./helpers");
@@ -41,7 +40,7 @@ router.get("/trocas", async (req, res) => {
             `SELECT id, data::text AS data, id_loja,
               codigo_entrada, quantidade_entrada, codigo_saida, quantidade_saida
        FROM troca WHERE data >= $1::date AND data <= $2::date ${extra}
-       ORDER BY data DESC LIMIT 200`,
+       ORDER BY data DESC`,
             params
         );
 
@@ -60,17 +59,20 @@ router.get("/trocas", async (req, res) => {
         });
     } catch (error) {
         await logRouteError(req, error);
-        res.status(500).send(error.toString());
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
 router.get("/trocas/:id", async (req, res) => {
     try {
+        const numericId = Number.parseInt(req.params.id, 10);
+        if (Number.isNaN(numericId)) return res.status(404).json({ success: false, errors: { reason: "Troca não encontrada!" } });
+
         const [rows, { lojaMap }] = await Promise.all([
-            sql`SELECT *, data::text AS data_str FROM troca WHERE id = ${req.params.id} LIMIT 1`,
+            sql`SELECT *, data::text AS data_str FROM troca WHERE id = ${numericId} LIMIT 1`,
             getMapeamentosRelatorios()
         ]);
-        if (rows.length === 0) return res.status(404).send("Não encontrado");
+        if (rows.length === 0) return res.status(404).json({ success: false, errors: { reason: "Troca não encontrada!" } });
         const r = rows[0];
         res.json({
             id: r.id, idLoja: r.id_loja, data: r.data_str,
@@ -84,7 +86,7 @@ router.get("/trocas/:id", async (req, res) => {
         });
     } catch (error) {
         await logRouteError(req, error);
-        res.status(500).send(error.toString());
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
@@ -161,7 +163,7 @@ router.post("/trocas/editar", async (req, res) => {
             sql`SELECT id FROM produto WHERE codigo = ${codE} LIMIT 1`,
             sql`SELECT id FROM produto WHERE codigo = ${codS} LIMIT 1`
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Troca não encontrada" } });
+        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Troca não encontrada!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (peRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
         if (psRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
@@ -172,8 +174,6 @@ router.post("/trocas/editar", async (req, res) => {
         const qtdS = parseQtdField(qtdeDestino);
         if (qtdE === null || qtdS === null) return res.json({ success: false, errors: { reason: "Quantidade deve ser um número válido." } });
         if (qtdE < 0 || qtdS < 0) return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
-
-        salvarHistorico("trocas", id, old, username);
 
         // UPDATE + ajuste de estoque (reverte o delta antigo e aplica o novo)
         // em 1 transação atômica.

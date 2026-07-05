@@ -7,7 +7,6 @@ const {
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
     handleCollectionList,
-    salvarHistorico,
     getOne,
     checkDup
 } = require("./helpers");
@@ -23,10 +22,15 @@ const { logRouteError } = require("./logger");
 router.get("/entradas", (req, res) => handleCollectionList("entradas", req, res));
 
 router.get("/entradas/:id", async (req, res) => {
-    const { lojaMap } = await getMapeamentosRelatorios();
-    const r = await getOne("entradas", req.params.id, lojaMap);
-    if (!r) return res.status(404).send("Não encontrado");
-    res.json(r);
+    try {
+        const { lojaMap } = await getMapeamentosRelatorios();
+        const r = await getOne("entradas", req.params.id, lojaMap);
+        if (!r) return res.status(404).json({ success: false, errors: { reason: "Entrada não encontrada!" } });
+        res.json(r);
+    } catch (error) {
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
+    }
 });
 
 router.post("/entradas/nova", async (req, res) => {
@@ -79,13 +83,12 @@ router.post("/entradas/editar", async (req, res) => {
             validateStoreByName(loja),
             validateProductsAndQuantities(codigo, quantidade)
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Entrada não encontrada" } });
+        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Entrada não encontrada!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const old = oldRows[0]; const { id: idLoja } = storeVal; const itens = itemVal.items;
         if (await checkDup("entradas", "id_loja", idLoja, dateVal.date, id))
             return res.json({ success: false, errors: { reason: "Já existe uma Entrada para esta loja com esta data!" } });
-        salvarHistorico("entradas", id, old, username);
 
         // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
         // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).

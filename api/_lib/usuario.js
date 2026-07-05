@@ -100,7 +100,7 @@ router.post("/login", async (req, res) => {
     }
     try {
         const rows = await sql`
-      SELECT id, username, password, perfil, session_version FROM usuario
+      SELECT id, username, password, perfil, session_version, lojas FROM usuario
       WHERE username = ${username} LIMIT 1
     `;
         if (rows.length === 0) {
@@ -136,7 +136,7 @@ router.post("/login", async (req, res) => {
             await logRouteError(req, e);
         }
 
-        res.json({ success: true, user: { username: user.username, perfil: user.perfil }, token: createAuthToken(user) });
+        res.json({ success: true, user: { username: user.username, perfil: user.perfil, lojas: user.lojas || [] }, token: createAuthToken(user) });
     } catch (error) {
         await logRouteError(req, error);
         res.json({ success: false, errors: { reason: "Erro interno ao processar login. Tente novamente." } });
@@ -188,7 +188,7 @@ router.get("/usuarios", async (req, res) => {
         });
     } catch (error) {
         await logRouteError(req, error);
-        res.status(500).send(error.toString());
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
@@ -286,7 +286,7 @@ router.get("/usuario/lojas", async (req, res) => {
         res.json({ total: list.length, results: list });
     } catch (error) {
         await logRouteError(req, error);
-        res.status(500).send(error.toString());
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
@@ -300,7 +300,7 @@ router.post("/usuarios/alterar-senha", async (req, res) => {
     try {
         const rows = await sql`SELECT id, password FROM usuario WHERE username = ${username} LIMIT 1`;
         if (rows.length === 0) {
-            return res.json({ success: false, errors: { reason: "Usuário não encontrado." } });
+            return res.json({ success: false, errors: { reason: "Usuário não encontrado!" } });
         }
 
         const { id, password: stored } = rows[0];
@@ -349,7 +349,7 @@ router.get("/usuarios/acessos", async (req, res) => {
         });
     } catch (error) {
         await logRouteError(req, error);
-        res.status(500).send(error.toString());
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
