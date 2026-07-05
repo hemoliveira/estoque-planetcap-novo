@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { sql } = require("./db");
 const { invalidateMapeamentosRelatorios, normalizeNome } = require("./helpers");
+const { logRouteError } = require("./logger");
 
 function mapCategoria(row) {
     return { id: row.id, nome: row.nome };
@@ -37,6 +38,7 @@ router.get("/", async (req, res) => {
 
         res.json({ total: rows.length, results: rows.map(mapCategoria) });
     } catch (error) {
+        await logRouteError(req, error);
         res
             .status(500)
             .json({ success: false, errors: { reason: error.toString() } });
@@ -67,6 +69,7 @@ router.post("/nova", async (req, res) => {
         invalidateMapeamentosRelatorios();
         res.json({ success: true, id: rows[0].id });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -102,6 +105,7 @@ router.post("/editar", async (req, res) => {
         invalidateMapeamentosRelatorios();
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         if (
             error.message.includes("unique") ||
             error.message.includes("duplicate")
@@ -131,6 +135,7 @@ router.post("/deletar", async (req, res) => {
         invalidateMapeamentosRelatorios();
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         if (error.message.includes("foreign key")) {
             return res.json({
                 success: false,

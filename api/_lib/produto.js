@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { sql } = require("./db");
 const { getMapeamentosRelatorios, floatVal } = require("./helpers");
+const { logRouteError } = require("./logger");
 
 function mapProduto(r) {
     return {
@@ -46,6 +47,7 @@ router.get("/", async (req, res) => {
             results: rows.map(mapProduto)
         });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -74,6 +76,7 @@ router.get("/:id", async (req, res) => {
             data: mapProduto(rows[0])
         });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -116,6 +119,7 @@ router.post("/novo", async (req, res) => {
         }
         res.json({ success: true, id: rows[0].id });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -165,6 +169,7 @@ router.post("/editar", async (req, res) => {
         }
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -180,6 +185,7 @@ router.post("/deletar", async (req, res) => {
         await sql`DELETE FROM produto WHERE id = ${numericId}`;
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         if (error.message.includes("foreign key") || error.message.includes("violates")) {
             return res.json({ success: false, errors: { reason: "Produto não pôde ser removido, está sendo referenciado no estoque!" } });
         }

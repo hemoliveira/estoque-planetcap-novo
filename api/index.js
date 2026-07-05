@@ -5,6 +5,7 @@ if (process.env.NODE_ENV !== "production") {
 const express = require("express");
 const cors = require("cors");
 const { validateAuthToken } = require("./_lib/auth");
+const { logger, logRouteError } = require("./_lib/logger");
 
 function getCookieFromHeader(header, name) {
   if (!header) return null;
@@ -48,6 +49,26 @@ app.use((req, res, next) => {
   next();
 });
 
+// Log técnico de cada requisição (método, rota, usuário, status, duração).
+// Registrado no "finish" para já incluir req.user (setado pelo middleware de
+// auth abaixo) e o status code final da resposta.
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on("finish", () => {
+    logger.info(
+      {
+        method: req.method,
+        path: req.originalUrl,
+        status: res.statusCode,
+        durationMs: Date.now() - start,
+        user: req.user?.username || null
+      },
+      "request"
+    );
+  });
+  next();
+});
+
 // Rotas públicas de autenticação ficam fora deste bloqueio.
 app.use(async (req, res, next) => {
   if (
@@ -68,7 +89,7 @@ app.use(async (req, res, next) => {
     req.user = user;
     next();
   } catch (error) {
-    console.error("Erro ao validar autenticação:", error);
+    await logRouteError(req, error);
     res.status(500).json({ success: false, errors: { reason: "Erro interno ao validar autenticação." } });
   }
 });
@@ -84,5 +105,13 @@ app.use("/", entradaRouter);
 app.use("/", danificadoRouter);
 app.use("/", contagemRouter);
 app.use("/relatorios", relatoriosRouter);
+
+// Rede de segurança: captura o que escapar dos try/catch de cada rota
+// (erro síncrono, next(err) explícito, etc.) para nunca falhar sem log.
+app.use(async (err, req, res, next) => {
+  await logRouteError(req, err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ success: false, errors: { reason: "Erro interno no servidor." } });
+});
 
 module.exports = app;

@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const { sql } = require("./db");
 const { resolveDateRange, getMapeamentosRelatorios, getLojaAccessFromUser } = require("./helpers");
 const { createAuthToken, validateAuthToken } = require("./auth");
+const { logRouteError } = require("./logger");
 
 const SALT_ROUNDS = 10;
 
@@ -132,12 +133,12 @@ router.post("/login", async (req, res) => {
         VALUES (${user.username}, NOW() AT TIME ZONE 'America/Sao_Paulo', ${ip})
       `;
         } catch (e) {
-            console.error("Erro ao gravar histórico de acesso:", e);
+            await logRouteError(req, e);
         }
 
         res.json({ success: true, user: { username: user.username, perfil: user.perfil }, token: createAuthToken(user) });
     } catch (error) {
-        console.error("Erro ao processar login:", error);
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: "Erro interno ao processar login. Tente novamente." } });
     }
 });
@@ -157,7 +158,7 @@ router.post("/logout", async (req, res) => {
     `;
         res.json({ success: true });
     } catch (error) {
-        console.error("Erro ao encerrar sessão:", error);
+        await logRouteError(req, error);
         res.status(500).json({ success: false, errors: { reason: "Erro interno ao encerrar sessão." } });
     }
 });
@@ -170,7 +171,7 @@ router.post("/session/validate", async (req, res) => {
         }
         res.json({ success: true, user });
     } catch (error) {
-        console.error("Erro ao validar sessão:", error);
+        await logRouteError(req, error);
         res.status(500).json({ success: false, errors: { reason: "Erro interno ao validar sessão." } });
     }
 });
@@ -186,6 +187,7 @@ router.get("/usuarios", async (req, res) => {
             results: rows.map(r => ({ id: r.id, username: r.username, perfil: r.perfil, lojas: r.lojas || [] }))
         });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });
@@ -208,6 +210,7 @@ router.post("/usuarios/novo", async (req, res) => {
         }
         res.json({ success: true, id: rows[0].id });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -243,6 +246,7 @@ router.post("/usuarios/editar", async (req, res) => {
 
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         if (error.message.includes("unique") || error.message.includes("duplicate")) {
             return res.json({ success: false, errors: { reason: "Nome de Usuário já está sendo utilizado!" } });
         }
@@ -261,6 +265,7 @@ router.post("/usuarios/deletar", async (req, res) => {
         await sql`DELETE FROM usuario WHERE id = ${numericId}`;
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -280,6 +285,7 @@ router.get("/usuario/lojas", async (req, res) => {
 
         res.json({ total: list.length, results: list });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });
@@ -311,6 +317,7 @@ router.post("/usuarios/alterar-senha", async (req, res) => {
         await sql`UPDATE usuario SET password = ${hash} WHERE id = ${id}`;
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -341,6 +348,7 @@ router.get("/usuarios/acessos", async (req, res) => {
             }))
         });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });

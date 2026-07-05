@@ -13,6 +13,7 @@ const {
     getLojaAccessFromUser,
     COLLECTION_TABLE_MAP
 } = require("./helpers");
+const { logRouteError } = require("./logger");
 
 // ── Permissões por usuário ────────────────────────────────────────────────────
 
@@ -139,6 +140,7 @@ const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
 
         res.json({ lojas: lojasRelatorio, results });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 };
@@ -245,6 +247,7 @@ router.post("/estoque-geral", async (req, res) => {
 
         res.json({ lojas: lojasFiltered, results });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });
@@ -281,6 +284,7 @@ router.post("/resumo-mensal", async (req, res) => {
 
         res.json({ lojas: lojasPermitidas, results });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });
@@ -325,6 +329,7 @@ router.post("/resumo-mensal-loja", async (req, res) => {
             }))
         });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });
@@ -352,6 +357,7 @@ router.post("/cartoes", async (req, res) => {
 
         res.json({ lojas: lojasPermitidas, results });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });
@@ -393,6 +399,7 @@ router.post("/cartoes-loja", async (req, res) => {
             }))
         });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });

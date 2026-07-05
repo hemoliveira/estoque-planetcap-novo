@@ -1,5 +1,6 @@
 const { getMapeamentosRelatorios } = require("./helpers");
 const { sql } = require("./db");
+const { logErro } = require("./logger");
 
 /**
  * Normaliza e valida uma data para o formato YYYY-MM-DD.
@@ -52,6 +53,7 @@ async function validateStoreByName(storeName) {
         }
         return { success: true, id, nome: lojaMap[id] };
     } catch (error) {
+        await logErro(error, "validateStoreByName");
         return { success: false, reason: "Erro ao validar loja: " + error.message };
     }
 }
@@ -121,6 +123,7 @@ async function validateProductsAndQuantities(codes, quantities, options = {}) {
 
         return { success: true, items };
     } catch (error) {
+        await logErro(error, "validateProductsAndQuantities");
         return { success: false, reason: "Erro ao validar lista de produtos: " + error.message };
     }
 }

@@ -1,4 +1,5 @@
 const { sql } = require("./db");
+const { logger, logRouteError } = require("./logger");
 
 // ── Utilitários puros ─────────────────────────────────────────────────────────
 
@@ -348,6 +349,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
 
         res.json({ total: list.length, results: list });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 };
@@ -355,7 +357,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
 // ── CRUD genérico de coleções com itens (danificados, entradas, contagens) ────
 
 async function salvarHistorico(colecao, docId, dados, username) {
-    console.log(`[HISTORICO] Coleção: ${colecao}, ID: ${docId}, Salvo por: ${username || "sistema"}`);
+    logger.info({ colecao, docId, user: username || "sistema" }, "historico");
 }
 
 async function getOne(tabela, id, lojaMap) {

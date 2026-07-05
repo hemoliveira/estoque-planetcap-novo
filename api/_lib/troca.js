@@ -17,6 +17,8 @@ const {
     validateStoreByName
 } = require("./validation");
 
+const { logRouteError } = require("./logger");
+
 const hoje = () => new Date().toISOString().split("T")[0];
 
 router.get("/trocas", async (req, res) => {
@@ -59,6 +61,7 @@ router.get("/trocas", async (req, res) => {
             }))
         });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });
@@ -82,6 +85,7 @@ router.get("/trocas/:id", async (req, res) => {
             usuario: r.usuario || ""
         });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).send(error.toString());
     }
 });
@@ -136,6 +140,7 @@ router.post("/trocas/nova", async (req, res) => {
         const results = await sql.transaction(statements);
         res.json({ success: true, id: results[0][0].id });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -191,6 +196,7 @@ router.post("/trocas/editar", async (req, res) => {
 
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -212,6 +218,7 @@ router.post("/trocas/deletar", async (req, res) => {
 
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });

@@ -18,6 +18,8 @@ const {
     validateProductsAndQuantities
 } = require("./validation");
 
+const { logRouteError } = require("./logger");
+
 router.get("/contagens", (req, res) => handleCollectionList("contagens", req, res));
 
 router.get("/contagens/:id", async (req, res) => {
@@ -61,7 +63,7 @@ router.post("/contagens/nova", async (req, res) => {
         }
 
         res.json({ success: true, id: results[0][0].id });
-    } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
+    } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 router.post("/contagens/editar", async (req, res) => {
@@ -119,7 +121,7 @@ router.post("/contagens/editar", async (req, res) => {
         if (stockQuery) statements.push(stockQuery);
         await sql.transaction(statements);
         res.json({ success: true });
-    } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
+    } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 router.post("/contagens/deletar", async (req, res) => {
@@ -138,7 +140,7 @@ router.post("/contagens/deletar", async (req, res) => {
         await sql.transaction(statements);
 
         res.json({ success: true });
-    } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
+    } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 module.exports = router;
