@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (filtroDescricaoInput.value.trim()) params.set('descricao', filtroDescricaoInput.value.trim());
         if (filtroCategoriaSelect.value) params.set('categoriaId', filtroCategoriaSelect.value);
         if (filtroFornecedorSelect.value) params.set('fornecedorId', filtroFornecedorSelect.value);
-        if (filtroStatusSelect.value) params.set('status', filtroStatusSelect.value);
+        params.set('status', filtroStatusSelect.value);
 
         const qs = params.toString();
         fetch('/api/produtos' + (qs ? '?' + qs : ''), { signal: activeController.signal })

@@ -30,6 +30,19 @@ function textoContem(valor, filtro) {
     return String(valor || "").toLowerCase().includes(String(filtro).toLowerCase());
 }
 
+// Resolve o filtro de soft-delete (?status=ativo|inativo|'') para tabelas com
+// coluna `ativo`. Ausência do parâmetro (combos que ainda não conhecem o
+// campo) cai no padrão "só ativos"; string vazia ('Selecione...' nas telas
+// de listagem) significa "todos"; qualquer outro valor não reconhecido
+// também cai no padrão seguro (só ativos).
+// Retorno: true (filtra ativo=true), false (filtra ativo=false) ou null (sem filtro).
+function parseStatusAtivo(status) {
+    if (status === undefined) return true;
+    if (status === "inativo") return false;
+    if (status === "") return null;
+    return true;
+}
+
 // Data de hoje (YYYY-MM-DD) no fuso America/Sao_Paulo — fonte única de
 // "hoje" usada em toda validação/cálculo de intervalo de datas. Evita que
 // cada lugar recalcule "hoje" à sua própria maneira (new Date() local do
@@ -397,6 +410,7 @@ module.exports = {
     normalizeNome,
     parseQtdField,
     textoContem,
+    parseStatusAtivo,
     hojeSaoPauloStr,
     addDaysToDateStr,
     addMonthsToDateStr,

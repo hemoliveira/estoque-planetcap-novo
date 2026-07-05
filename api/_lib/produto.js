@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { sql } = require("./db");
-const { getMapeamentosRelatorios, floatVal } = require("./helpers");
+const { getMapeamentosRelatorios, floatVal, parseStatusAtivo } = require("./helpers");
 const { logRouteError } = require("./logger");
 
 function mapProduto(r) {
@@ -25,9 +25,10 @@ router.get("/", async (req, res) => {
         const params = [];
         let p = 1;
 
-        if (status === "ativo" || status === "inativo") {
+        const statusAtivo = parseStatusAtivo(status);
+        if (statusAtivo !== null) {
             conditions.push(`p.ativo = $${p++}`);
-            params.push(status === "ativo");
+            params.push(statusAtivo);
         }
         if (categoriaId && categoriaId.trim()) { conditions.push(`p.id_categoria = $${p++}`); params.push(categoriaId.trim()); }
         if (fornecedorId && fornecedorId.trim()) { conditions.push(`p.id_fornecedor = $${p++}`); params.push(fornecedorId.trim()); }

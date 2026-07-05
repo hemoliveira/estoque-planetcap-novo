@@ -213,6 +213,40 @@ WHERE p.ativo = TRUE
 --   );
 
 
+-- -------------------------------------------------------------
+-- 11) Categorias e fornecedores sem nenhum produto ativo —
+--     desativamos em vez de apagar, pois produto tem FK RESTRICT
+--     em id_categoria/id_fornecedor (requer schema_update4.sql).
+-- -------------------------------------------------------------
+SELECT c.*
+FROM categoria c
+WHERE c.ativo = TRUE
+  AND NOT EXISTS (
+    SELECT 1 FROM produto p WHERE p.id_categoria = c.id AND p.ativo = TRUE
+  );
+
+-- UPDATE categoria c
+-- SET ativo = FALSE
+-- WHERE c.ativo = TRUE
+--   AND NOT EXISTS (
+--     SELECT 1 FROM produto p WHERE p.id_categoria = c.id AND p.ativo = TRUE
+--   );
+
+SELECT f.*
+FROM fornecedor f
+WHERE f.ativo = TRUE
+  AND NOT EXISTS (
+    SELECT 1 FROM produto p WHERE p.id_fornecedor = f.id AND p.ativo = TRUE
+  );
+
+-- UPDATE fornecedor f
+-- SET ativo = FALSE
+-- WHERE f.ativo = TRUE
+--   AND NOT EXISTS (
+--     SELECT 1 FROM produto p WHERE p.id_fornecedor = f.id AND p.ativo = TRUE
+--   );
+
+
 -- Revise os resultados dos SELECTs acima antes de prosseguir.
 -- Depois de descomentar os DELETEs/UPDATEs desejados e rodar, finalize com:
 -- COMMIT;

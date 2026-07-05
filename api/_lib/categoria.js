@@ -1,16 +1,16 @@
 const express = require("express");
 const router = express.Router();
 const { sql } = require("./db");
-const { invalidateMapeamentosRelatorios, normalizeNome } = require("./helpers");
+const { invalidateMapeamentosRelatorios, normalizeNome, parseStatusAtivo } = require("./helpers");
 const { logRouteError } = require("./logger");
 
 function mapCategoria(row) {
-    return { id: row.id, nome: row.nome };
+    return { id: row.id, nome: row.nome, ativo: row.ativo !== false };
 }
 
 router.get("/", async (req, res) => {
     try {
-        const { id, q } = req.query;
+        const { id, q, status } = req.query;
 
         if (id) {
             const numericId = Number.parseInt(id, 10);
@@ -18,23 +18,29 @@ router.get("/", async (req, res) => {
                 return res.json({ total: 0, results: [] });
             }
             const rows =
-                await sql`SELECT id, nome FROM categoria WHERE id = ${numericId} LIMIT 1`;
+                await sql`SELECT id, nome, ativo FROM categoria WHERE id = ${numericId} LIMIT 1`;
             return res.json({ total: rows.length, results: rows.map(mapCategoria) });
         }
 
+        const conditions = [];
+        const params = [];
+        let p = 1;
+        const statusAtivo = parseStatusAtivo(status);
+        if (statusAtivo !== null) {
+            conditions.push(`ativo = $${p++}`);
+            params.push(statusAtivo);
+        }
         const filtro = String(q || "").trim();
-        const rows = filtro
-            ? await sql`
-          SELECT id, nome
-          FROM categoria
-          WHERE nome ILIKE ${"%" + filtro + "%"}
-          ORDER BY nome
-        `
-            : await sql`
-          SELECT id, nome
-          FROM categoria
-          ORDER BY nome
-        `;
+        if (filtro) {
+            conditions.push(`nome ILIKE $${p++}`);
+            params.push(`%${filtro}%`);
+        }
+        const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
+
+        const rows = await sql(
+            `SELECT id, nome, ativo FROM categoria ${where} ORDER BY nome`,
+            params
+        );
 
         res.json({ total: rows.length, results: rows.map(mapCategoria) });
     } catch (error) {
@@ -135,16 +141,56 @@ router.post("/deletar", async (req, res) => {
         invalidateMapeamentosRelatorios();
         res.json({ success: true });
     } catch (error) {
-        await logRouteError(req, error);
-        if (error.message.includes("foreign key")) {
+        if (error.code === "23503") {
             return res.json({
                 success: false,
                 errors: {
-                    reason:
-                        "Categoria não pôde ser removida, está sendo referenciada em um produto!",
+                    reason: "Categoria possui produtos vinculados e não pode ser removida.",
+                    temHistorico: true,
                 },
             });
         }
+        await logRouteError(req, error);
+        res.json({ success: false, errors: { reason: error.toString() } });
+    }
+});
+
+router.post("/desativar", async (req, res) => {
+    const { id } = req.body;
+    if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
+    const numericId = Number.parseInt(id, 10);
+    if (Number.isNaN(numericId)) {
+        return res.json({ success: false, errors: { reason: "ID inválido" } });
+    }
+    try {
+        const rows = await sql`UPDATE categoria SET ativo = FALSE WHERE id = ${numericId} RETURNING id`;
+        if (rows.length === 0) {
+            return res.json({ success: false, errors: { reason: "Categoria não encontrada!" } });
+        }
+        invalidateMapeamentosRelatorios();
+        res.json({ success: true });
+    } catch (error) {
+        await logRouteError(req, error);
+        res.json({ success: false, errors: { reason: error.toString() } });
+    }
+});
+
+router.post("/reativar", async (req, res) => {
+    const { id } = req.body;
+    if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
+    const numericId = Number.parseInt(id, 10);
+    if (Number.isNaN(numericId)) {
+        return res.json({ success: false, errors: { reason: "ID inválido" } });
+    }
+    try {
+        const rows = await sql`UPDATE categoria SET ativo = TRUE WHERE id = ${numericId} RETURNING id`;
+        if (rows.length === 0) {
+            return res.json({ success: false, errors: { reason: "Categoria não encontrada!" } });
+        }
+        invalidateMapeamentosRelatorios();
+        res.json({ success: true });
+    } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });

@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { sql } = require("./db");
-const { invalidateMapeamentosRelatorios, normalizeNome } = require("./helpers");
+const { invalidateMapeamentosRelatorios, normalizeNome, parseStatusAtivo } = require("./helpers");
 const { logRouteError } = require("./logger");
 
 function parseOrdem(value) {
@@ -11,35 +11,41 @@ function parseOrdem(value) {
 }
 
 function mapFornecedor(row) {
-    return { id: row.id, nome: row.nome, ordem: row.ordem };
+    return { id: row.id, nome: row.nome, ordem: row.ordem, ativo: row.ativo !== false };
 }
 
 router.get("/", async (req, res) => {
     try {
-        const { id, q } = req.query;
+        const { id, q, status } = req.query;
 
         if (id) {
             const numericId = Number.parseInt(id, 10);
             if (Number.isNaN(numericId)) {
                 return res.json({ total: 0, results: [] });
             }
-            const rows = await sql`SELECT id, nome, ordem FROM fornecedor WHERE id = ${numericId} LIMIT 1`;
+            const rows = await sql`SELECT id, nome, ordem, ativo FROM fornecedor WHERE id = ${numericId} LIMIT 1`;
             return res.json({ total: rows.length, results: rows.map(mapFornecedor) });
         }
 
+        const conditions = [];
+        const params = [];
+        let p = 1;
+        const statusAtivo = parseStatusAtivo(status);
+        if (statusAtivo !== null) {
+            conditions.push(`ativo = $${p++}`);
+            params.push(statusAtivo);
+        }
         const filtro = String(q || "").trim();
-        const rows = filtro
-            ? await sql`
-          SELECT id, nome, ordem
-          FROM fornecedor
-          WHERE nome ILIKE ${"%" + filtro + "%"}
-          ORDER BY ordem, nome
-        `
-            : await sql`
-          SELECT id, nome, ordem
-          FROM fornecedor
-          ORDER BY ordem, nome
-        `;
+        if (filtro) {
+            conditions.push(`nome ILIKE $${p++}`);
+            params.push(`%${filtro}%`);
+        }
+        const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
+
+        const rows = await sql(
+            `SELECT id, nome, ordem, ativo FROM fornecedor ${where} ORDER BY ordem, nome`,
+            params
+        );
 
         res.json({ total: rows.length, results: rows.map(mapFornecedor) });
     } catch (error) {
@@ -117,10 +123,50 @@ router.post("/deletar", async (req, res) => {
         invalidateMapeamentosRelatorios();
         res.json({ success: true });
     } catch (error) {
-        await logRouteError(req, error);
-        if (error.message.includes("foreign key")) {
-            return res.json({ success: false, errors: { reason: "Fornecedor não pôde ser removido, está sendo referenciado em um produto!" } });
+        if (error.code === "23503") {
+            return res.json({ success: false, errors: { reason: "Fornecedor possui produtos vinculados e não pode ser removido.", temHistorico: true } });
         }
+        await logRouteError(req, error);
+        res.json({ success: false, errors: { reason: error.toString() } });
+    }
+});
+
+router.post("/desativar", async (req, res) => {
+    const { id } = req.body;
+    if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
+    const numericId = Number.parseInt(id, 10);
+    if (Number.isNaN(numericId)) {
+        return res.json({ success: false, errors: { reason: "ID inválido" } });
+    }
+    try {
+        const rows = await sql`UPDATE fornecedor SET ativo = FALSE WHERE id = ${numericId} RETURNING id`;
+        if (rows.length === 0) {
+            return res.json({ success: false, errors: { reason: "Fornecedor não encontrado!" } });
+        }
+        invalidateMapeamentosRelatorios();
+        res.json({ success: true });
+    } catch (error) {
+        await logRouteError(req, error);
+        res.json({ success: false, errors: { reason: error.toString() } });
+    }
+});
+
+router.post("/reativar", async (req, res) => {
+    const { id } = req.body;
+    if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
+    const numericId = Number.parseInt(id, 10);
+    if (Number.isNaN(numericId)) {
+        return res.json({ success: false, errors: { reason: "ID inválido" } });
+    }
+    try {
+        const rows = await sql`UPDATE fornecedor SET ativo = TRUE WHERE id = ${numericId} RETURNING id`;
+        if (rows.length === 0) {
+            return res.json({ success: false, errors: { reason: "Fornecedor não encontrado!" } });
+        }
+        invalidateMapeamentosRelatorios();
+        res.json({ success: true });
+    } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });

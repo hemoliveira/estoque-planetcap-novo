@@ -2,6 +2,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const tbody = document.getElementById('categorias-tbody');
     const filtroForm = document.getElementById('filtro-form');
     const filtroNomeInput = document.getElementById('filtro-nome');
+    const filtroStatusSelect = document.getElementById('filtro-status');
     const btnLimpar = document.getElementById('btn-limpar');
     const btnAdicionar = document.getElementById('btn-adicionar');
     const btnEditar = document.getElementById('btn-editar');
@@ -9,6 +10,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let selectedId = null;
     let selectedRow = null;
+    let selectedAtivo = true;
     let activeController = null;
     let filterTimer = null;
 
@@ -38,6 +40,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     btnRemover.addEventListener('click', async function () {
         if (!selectedId) return;
+        if (selectedAtivo === false) {
+            if (await confirm('Reativar esta categoria?')) {
+                reativarCategoria(selectedId);
+            }
+            return;
+        }
         if (await confirm('Você tem certeza que quer remover o registro?')) {
             removerCategoria(selectedId);
         }
@@ -52,12 +60,14 @@ document.addEventListener('DOMContentLoaded', function () {
     function setActionButtons(hasSelection) {
         btnEditar.disabled = !hasSelection;
         btnRemover.disabled = !hasSelection;
+        btnRemover.textContent = hasSelection && selectedAtivo === false ? 'Reativar' : 'Remover';
     }
 
     function clearSelection() {
         if (selectedRow) selectedRow.classList.remove('selected-row');
         selectedId = null;
         selectedRow = null;
+        selectedAtivo = true;
         setActionButtons(false);
     }
 
@@ -70,6 +80,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (selectedRow) selectedRow.classList.remove('selected-row');
         selectedId = id;
         selectedRow = row;
+        selectedAtivo = row.dataset.ativo !== 'false';
         selectedRow.classList.add('selected-row');
         setActionButtons(true);
     }
@@ -78,6 +89,7 @@ document.addEventListener('DOMContentLoaded', function () {
         tbody.textContent = '';
         const tr = document.createElement('tr');
         const td = document.createElement('td');
+        td.colSpan = 2;
         td.className = 'no-data-msg';
         if (isError) td.style.color = '#dc2626';
         td.textContent = texto;
@@ -98,12 +110,17 @@ document.addEventListener('DOMContentLoaded', function () {
         categorias.forEach(categoria => {
             const tr = document.createElement('tr');
             const tdNome = document.createElement('td');
+            const tdStatus = document.createElement('td');
 
             tr.dataset.id = categoria.id;
+            tr.dataset.ativo = categoria.ativo === false ? 'false' : 'true';
             tr.className = 'clickable-row';
+            if (categoria.ativo === false) tr.style.opacity = '0.55';
             tdNome.textContent = categoria.nome || '';
+            tdStatus.textContent = categoria.ativo === false ? 'Inativo' : 'Ativo';
 
             tr.appendChild(tdNome);
+            tr.appendChild(tdStatus);
             fragment.appendChild(tr);
         });
 
@@ -117,10 +134,11 @@ document.addEventListener('DOMContentLoaded', function () {
         clearSelection();
         renderMensagem('Carregando categorias...', false);
 
-        const filtro = filtroNomeInput.value.trim();
-        const url = '/api/categorias' + (filtro ? '?q=' + encodeURIComponent(filtro) : '');
+        const params = new URLSearchParams();
+        if (filtroNomeInput.value.trim()) params.set('q', filtroNomeInput.value.trim());
+        params.set('status', filtroStatusSelect.value);
 
-        fetch(url, { signal: activeController.signal })
+        fetch('/api/categorias?' + params.toString(), { signal: activeController.signal })
             .then(res => {
                 if (!res.ok) throw new Error('Erro ao obter dados do servidor.');
                 return res.json();
@@ -147,15 +165,22 @@ document.addEventListener('DOMContentLoaded', function () {
             body: JSON.stringify({ id: id })
         })
             .then(res => res.json())
-            .then(result => {
+            .then(async result => {
                 if (result.success) {
                     alert('Categoria removida com sucesso!');
                     carregarCategorias();
-                } else {
-                    const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
-                    alert('Erro ao deletar categoria: ' + erroMsg);
-                    setActionButtons(Boolean(selectedId));
+                    return;
                 }
+                if (result.errors && result.errors.temHistorico) {
+                    if (await confirm('Esta categoria possui produtos vinculados e não pode ser removida. Deseja desativá-la (ela deixa de aparecer nas combos, mas os produtos vinculados continuam funcionando)?')) {
+                        return desativarCategoria(id);
+                    }
+                    setActionButtons(Boolean(selectedId));
+                    return;
+                }
+                const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
+                alert('Erro ao deletar categoria: ' + erroMsg);
+                setActionButtons(Boolean(selectedId));
             })
             .catch(err => {
                 alert('Erro ao deletar categoria: ' + err.message);
@@ -163,6 +188,56 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .finally(() => {
                 btnRemover.textContent = 'Remover';
+            });
+    }
+
+    function desativarCategoria(id) {
+        return fetch('/api/categorias/desativar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id })
+        })
+            .then(res => res.json())
+            .then(result => {
+                if (result.success) {
+                    alert('Categoria desativada com sucesso!');
+                    carregarCategorias();
+                } else {
+                    alert('Erro ao desativar categoria: ' + EstoqueDOM.getErrorReason(result, 'Erro desconhecido'));
+                    setActionButtons(Boolean(selectedId));
+                }
+            })
+            .catch(err => {
+                alert('Erro ao desativar categoria: ' + err.message);
+                setActionButtons(Boolean(selectedId));
+            });
+    }
+
+    function reativarCategoria(id) {
+        btnRemover.disabled = true;
+        btnRemover.textContent = 'Reativando...';
+
+        fetch('/api/categorias/reativar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id })
+        })
+            .then(res => res.json())
+            .then(result => {
+                if (result.success) {
+                    alert('Categoria reativada com sucesso!');
+                    carregarCategorias();
+                } else {
+                    alert('Erro ao reativar categoria: ' + EstoqueDOM.getErrorReason(result, 'Erro desconhecido'));
+                    setActionButtons(Boolean(selectedId));
+                }
+            })
+            .catch(err => {
+                alert('Erro ao reativar categoria: ' + err.message);
+                setActionButtons(Boolean(selectedId));
+            })
+            .finally(() => {
+                btnRemover.textContent = selectedAtivo === false ? 'Reativar' : 'Remover';
             });
     }
 
