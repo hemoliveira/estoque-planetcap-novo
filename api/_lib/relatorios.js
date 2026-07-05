@@ -275,6 +275,7 @@ router.post("/resumo-mensal", async (req, res) => {
                     movimentoTotal: 0, planos: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0,
                     visaCredito: 0, visaDebito: 0, masterCredito: 0, masterDebito: 0,
                     amexCredito: 0, hipercardCredito: 0, depositoDinheiro: 0, depositoCheque: 0,
+                    pixTed: 0, boleto: 0,
                     qtdeBonesBordados: 0, qtdeBonesLisos: 0
                 };
             });
@@ -304,7 +305,8 @@ router.post("/resumo-mensal-loja", async (req, res) => {
         const rows = await sql`
       SELECT data::text AS data,
              movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
-             qtde_bones_bordados, qtde_bones_lisos, deposito_dinheiro, deposito_cheque, observacoes
+             deposito_dinheiro, deposito_cheque, pix_ted, boleto,
+             qtde_bones_bordados, qtde_bones_lisos, observacoes
       FROM movimento
       WHERE id_loja = ${idLoja} AND data >= ${dataIStr}::date AND data <= ${dataFStr}::date
       ORDER BY data
@@ -324,6 +326,8 @@ router.post("/resumo-mensal-loja", async (req, res) => {
                 qtdeBonesLisos: parseInt(r.qtde_bones_lisos) || 0,
                 depositoDinheiro: parseFloat(r.deposito_dinheiro) || 0,
                 depositoCheque: parseFloat(r.deposito_cheque) || 0,
+                pixTed: parseFloat(r.pix_ted) || 0,
+                boleto: parseFloat(r.boleto) || 0,
                 observacoes: r.observacoes || ""
             }))
         });
