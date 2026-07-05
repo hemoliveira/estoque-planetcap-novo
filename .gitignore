@@ -1,6 +1,5 @@
 # Dependências e Pacotes
 node_modules/
-scripts/node_modules/
 backups/
 scripts/usuarios-export.txt
 jspm_packages/
@@ -23,9 +22,6 @@ service-account*.json
 .env.test.local
 .env.production.local
 .env.workspace
-
-# Vercel
-.vercel/
 
 # Dumps e backups de Banco de Dados
 *.backup

@@ -7,7 +7,6 @@ const {
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
     handleCollectionList,
-    salvarHistorico,
     getOne,
     checkDup
 } = require("./helpers");
@@ -18,21 +17,29 @@ const {
     validateProductsAndQuantities
 } = require("./validation");
 
+const { logRouteError } = require("./logger");
+
 router.get("/danificados", (req, res) => handleCollectionList("danificados", req, res));
 
 router.get("/danificados/:id", async (req, res) => {
-    const { lojaMap } = await getMapeamentosRelatorios();
-    const r = await getOne("danificados", req.params.id, lojaMap);
-    if (!r) return res.status(404).send("Não encontrado");
-    res.json(r);
+    try {
+        const { lojaMap } = await getMapeamentosRelatorios();
+        const r = await getOne("danificados", req.params.id, lojaMap);
+        if (!r) return res.status(404).json({ success: false, errors: { reason: "Danificado não encontrado!" } });
+        res.json(r);
+    } catch (error) {
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
+    }
 });
 
 router.post("/danificados/nova", async (req, res) => {
     try {
-        const { data, loja, codigo, quantidade, username } = req.body;
+        const { data, loja, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
-        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)]);
+        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { exigirAtivo: true })]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const { id: idLoja } = storeVal; const itens = itemVal.items;
@@ -43,7 +50,7 @@ router.post("/danificados/nova", async (req, res) => {
         // de uma query de checagem separada antes.
         const statements = [
             sql(`INSERT INTO danificado (id_loja, data, usuario) VALUES ($1::bigint, $2::date, $3) RETURNING id`,
-                [idLoja, dateVal.date, username || "sistema"])
+                [idLoja, dateVal.date, username])
         ];
         const childrenQuery = buildChildrenInsertQuery("danificado", "danificado_produto", "id_danificado", idLoja, dateVal.date, itens);
         if (childrenQuery) statements.push(childrenQuery);
@@ -61,12 +68,13 @@ router.post("/danificados/nova", async (req, res) => {
         }
 
         res.json({ success: true, id: results[0][0].id });
-    } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
+    } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 router.post("/danificados/editar", async (req, res) => {
     try {
-        const { id, data, loja, codigo, quantidade, username } = req.body;
+        const { id, data, loja, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
         const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
@@ -74,13 +82,12 @@ router.post("/danificados/editar", async (req, res) => {
             sql(`SELECT id_produto AS "idProduto", quantidade FROM danificado_produto WHERE id_danificado = $1`, [id]),
             validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Registro não encontrado" } });
+        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Danificado não encontrado!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const old = oldRows[0]; const { id: idLoja } = storeVal; const itens = itemVal.items;
         if (await checkDup("danificados", "id_loja", idLoja, dateVal.date, id))
             return res.json({ success: false, errors: { reason: "Já existe um registro para esta loja com esta data!" } });
-        salvarHistorico("danificados", id, old, username);
 
         // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
         // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).
@@ -97,7 +104,7 @@ router.post("/danificados/editar", async (req, res) => {
             statements.push(sql(`INSERT INTO danificado_produto (id_danificado, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params));
         }
         statements.push(sql(`UPDATE danificado SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
-            [idLoja, dateVal.date, username || "sistema", id]));
+            [idLoja, dateVal.date, username, id]));
         const stockQuery = buildStockDeltaQuery([
             ...(oldItensRows || []).map(i => ({ idLoja: old.id_loja, idProduto: i.idProduto, delta: i.quantidade })),
             ...itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: -i.quantidade }))
@@ -105,7 +112,7 @@ router.post("/danificados/editar", async (req, res) => {
         if (stockQuery) statements.push(stockQuery);
         await sql.transaction(statements);
         res.json({ success: true });
-    } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
+    } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 router.post("/danificados/deletar", async (req, res) => {
@@ -124,7 +131,7 @@ router.post("/danificados/deletar", async (req, res) => {
         await sql.transaction(statements);
 
         res.json({ success: true });
-    } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
+    } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 module.exports = router;

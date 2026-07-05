@@ -50,6 +50,20 @@ document.addEventListener('DOMContentLoaded', function() {
             .catch(() => {});
     }
 
+    // A combo só lista itens ativos; se o produto já usa uma categoria/fornecedor
+    // que foi desativada depois, ela precisa continuar aparecendo aqui (senão o
+    // campo fica em branco e salvar apaga essa referência do produto).
+    function ensureOptionPresent(select, value) {
+        if (!value) return;
+        const jaExiste = Array.from(select.options).some(opt => opt.value === value);
+        if (!jaExiste) {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = value + ' (inativo)';
+            select.appendChild(option);
+        }
+    }
+
     function setLoadingState(loading) {
         [codigoInput, descricaoInput, valorCustoInput, valorVendaInput, categoriaSelect, fornecedorSelect, submitBtn].forEach(el => {
             el.disabled = loading;
@@ -76,6 +90,8 @@ document.addEventListener('DOMContentLoaded', function() {
         descricaoInput.value = record.descricao || '';
         valorCustoInput.value = formatDecimal(record.valorCusto);
         valorVendaInput.value = formatDecimal(record.valorVenda);
+        ensureOptionPresent(categoriaSelect, record.categoria);
+        ensureOptionPresent(fornecedorSelect, record.fornecedor);
         categoriaSelect.value = record.categoria || '';
         fornecedorSelect.value = record.fornecedor || '';
 

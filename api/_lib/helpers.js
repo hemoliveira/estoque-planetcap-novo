@@ -1,4 +1,5 @@
 const { sql } = require("./db");
+const { logRouteError } = require("./logger");
 
 // ── Utilitários puros ─────────────────────────────────────────────────────────
 
@@ -29,11 +30,42 @@ function textoContem(valor, filtro) {
     return String(valor || "").toLowerCase().includes(String(filtro).toLowerCase());
 }
 
-function formatDateOnly(date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
+// Resolve o filtro de soft-delete (?status=ativo|inativo|'') para tabelas com
+// coluna `ativo`. Ausência do parâmetro (combos que ainda não conhecem o
+// campo) cai no padrão "só ativos"; string vazia ('Selecione...' nas telas
+// de listagem) significa "todos"; qualquer outro valor não reconhecido
+// também cai no padrão seguro (só ativos).
+// Retorno: true (filtra ativo=true), false (filtra ativo=false) ou null (sem filtro).
+function parseStatusAtivo(status) {
+    if (status === undefined) return true;
+    if (status === "inativo") return false;
+    if (status === "") return null;
+    return true;
+}
+
+// Data de hoje (YYYY-MM-DD) no fuso America/Sao_Paulo — fonte única de
+// "hoje" usada em toda validação/cálculo de intervalo de datas. Evita que
+// cada lugar recalcule "hoje" à sua própria maneira (new Date() local do
+// processo, toISOString() em UTC, etc.), o que gera resultados diferentes
+// entre 21h e meia-noite no horário de Brasília quando o processo roda em UTC
+// (ex.: Vercel).
+function hojeSaoPauloStr() {
+    return new Intl.DateTimeFormat("fr-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+
+// Soma/subtrai dias ou meses de uma data YYYY-MM-DD por aritmética pura de
+// calendário, ancorada em meio-dia UTC para nunca sofrer virada de dia por
+// fuso horário ou DST.
+function addDaysToDateStr(dateStr, days) {
+    const d = new Date(dateStr + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().split("T")[0];
+}
+
+function addMonthsToDateStr(dateStr, months) {
+    const d = new Date(dateStr + "T12:00:00Z");
+    d.setUTCMonth(d.getUTCMonth() + months);
+    return d.toISOString().split("T")[0];
 }
 
 function parseDateFilter(value) {
@@ -43,12 +75,10 @@ function parseDateFilter(value) {
 }
 
 function resolveDateRange(dataInicial, dataFinal) {
-    const hoje = new Date();
-    const trintaDiasAtras = new Date();
-    trintaDiasAtras.setDate(hoje.getDate() - 30);
+    const hoje = hojeSaoPauloStr();
     return {
-        dataIStr: parseDateFilter(dataInicial) || formatDateOnly(trintaDiasAtras),
-        dataFStr: parseDateFilter(dataFinal) || formatDateOnly(hoje)
+        dataIStr: parseDateFilter(dataInicial) || addDaysToDateStr(hoje, -30),
+        dataFStr: parseDateFilter(dataFinal) || hoje
     };
 }
 
@@ -67,25 +97,11 @@ const COLLECTION_TABLE_MAP = {
     contagens: "contagem"
 };
 
-// Resolve o acesso de um usuário às lojas: lojaIds === null significa "sem
-// restrição" (username não informado ou perfil ADMINISTRADOR); caso contrário,
-// é a lista (possivelmente vazia) de ids de loja permitidos. Um username que
-// não existe no banco é tratado como "sem acesso" (lojaIds: []), nunca como
-// irrestrito.
-async function getUserLojaAccess(username) {
-    if (!username) return { exists: false, isAdmin: false, lojaIds: null };
-    const rows = await sql`SELECT perfil, lojas FROM usuario WHERE username = ${username} LIMIT 1`;
-    if (rows.length === 0) return { exists: false, isAdmin: false, lojaIds: [] };
-    const { perfil, lojas } = rows[0];
-    const isAdmin = perfil === "ADMINISTRADOR";
-    return { exists: true, isAdmin, lojaIds: isAdmin ? null : (lojas || []) };
-}
-
-// Mesmo formato de retorno de getUserLojaAccess, mas síncrono e sem consulta
-// ao banco: usa perfil/lojas já anexados a req.user pelo middleware de auth
-// (que busca essa mesma linha de `usuario` uma vez por requisição). Preferir
-// esta função sempre que já se tiver req.user disponível, para não repetir
-// a consulta que o middleware já fez.
+// Resolve o acesso de um usuário às lojas a partir do req.user já anexado
+// pelo middleware de auth (que busca perfil/lojas do banco uma vez por
+// requisição): lojaIds === null significa "sem restrição" (perfil
+// ADMINISTRADOR); caso contrário, é a lista (possivelmente vazia) de ids de
+// loja permitidos.
 function getLojaAccessFromUser(user) {
     if (!user || !user.username) return { exists: false, isAdmin: false, lojaIds: null };
     const isAdmin = user.perfil === "ADMINISTRADOR";
@@ -295,48 +311,27 @@ const handleCollectionList = async (tabelaSql, req, res) => {
         const { lojaMap } = await getMapeamentosRelatorios();
         const { lojaIds: userLojas } = getLojaAccessFromUser(req.user);
 
-        if (userLojas && userLojas.length === 0 && tabelaSql !== "previsoes") {
+        if (userLojas && userLojas.length === 0) {
             return res.json({ total: 0, results: [] });
         }
 
         const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
-        let rows;
-
-        if (tabelaSql === "entradas") {
-            const params = [dataIStr, dataFStr];
-            let extra = "";
-            if (lojaIdFiltro) {
-                params.push(lojaIdFiltro);
-                extra = `AND e.id_loja = $${params.length}`;
-            } else if (userLojas) {
-                params.push(userLojas);
-                extra = `AND e.id_loja = ANY($${params.length})`;
-            }
-            rows = await sql(
-                `SELECT e.id, e.data::text AS data, e.id_loja
-         FROM entrada e
-         WHERE e.data >= $1::date AND e.data <= $2::date ${extra}
-         ORDER BY e.data DESC`,
-                params
-            );
-        } else {
-            const singularTable = COLLECTION_TABLE_MAP[tabelaSql] || tabelaSql;
-            const params = [dataIStr, dataFStr];
-            let extra = "";
-            if (lojaIdFiltro) {
-                params.push(lojaIdFiltro);
-                extra = `AND id_loja = $${params.length}`;
-            } else if (userLojas) {
-                params.push(userLojas);
-                extra = `AND id_loja = ANY($${params.length})`;
-            }
-            rows = await sql(
-                `SELECT id, data::text AS data, id_loja
-         FROM ${singularTable} WHERE data >= $1::date AND data <= $2::date ${extra}
-         ORDER BY data DESC`,
-                params
-            );
+        const singularTable = COLLECTION_TABLE_MAP[tabelaSql] || tabelaSql;
+        const params = [dataIStr, dataFStr];
+        let extra = "";
+        if (lojaIdFiltro) {
+            params.push(lojaIdFiltro);
+            extra = `AND id_loja = $${params.length}`;
+        } else if (userLojas) {
+            params.push(userLojas);
+            extra = `AND id_loja = ANY($${params.length})`;
         }
+        const rows = await sql(
+            `SELECT id, data::text AS data, id_loja
+       FROM ${singularTable} WHERE data >= $1::date AND data <= $2::date ${extra}
+       ORDER BY data DESC`,
+            params
+        );
 
         const list = rows.map(r => ({
             id: r.id,
@@ -348,15 +343,12 @@ const handleCollectionList = async (tabelaSql, req, res) => {
 
         res.json({ total: list.length, results: list });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 };
 
 // ── CRUD genérico de coleções com itens (danificados, entradas, contagens) ────
-
-async function salvarHistorico(colecao, docId, dados, username) {
-    console.log(`[HISTORICO] Coleção: ${colecao}, ID: ${docId}, Salvo por: ${username || "sistema"}`);
-}
 
 async function getOne(tabela, id, lojaMap) {
     const singularTable = COLLECTION_TABLE_MAP[tabela] || tabela;
@@ -418,9 +410,12 @@ module.exports = {
     normalizeNome,
     parseQtdField,
     textoContem,
+    parseStatusAtivo,
+    hojeSaoPauloStr,
+    addDaysToDateStr,
+    addMonthsToDateStr,
     resolveDateRange,
     resolveLojaIdByNomeOuId,
-    getUserLojaAccess,
     getLojaAccessFromUser,
     buscarEstoquesPorProdutos,
     buscarProdutosPorIds,
@@ -429,7 +424,6 @@ module.exports = {
     obterResumoFinanceiro,
     mapMovimentoValores,
     handleCollectionList,
-    salvarHistorico,
     getOne,
     checkDup,
     COLLECTION_TABLE_MAP

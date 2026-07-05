@@ -1,5 +1,6 @@
-const { getMapeamentosRelatorios } = require("./helpers");
+const { getMapeamentosRelatorios, hojeSaoPauloStr } = require("./helpers");
 const { sql } = require("./db");
+const { logErro } = require("./logger");
 
 /**
  * Normaliza e valida uma data para o formato YYYY-MM-DD.
@@ -28,7 +29,7 @@ function validateAndFormatDate(dateStr) {
         return { success: false, reason: "Data informada é inválida." };
     }
 
-    const hojeSp = new Intl.DateTimeFormat("fr-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    const hojeSp = hojeSaoPauloStr();
     if (formatted > hojeSp) {
         return { success: false, reason: "Data não pode ser no futuro." };
     }
@@ -52,6 +53,7 @@ async function validateStoreByName(storeName) {
         }
         return { success: true, id, nome: lojaMap[id] };
     } catch (error) {
+        await logErro(error, "validateStoreByName");
         return { success: false, reason: "Erro ao validar loja: " + error.message };
     }
 }
@@ -61,9 +63,14 @@ async function validateStoreByName(storeName) {
  * Por padrão rejeita quantidade não numérica ou negativa; passe
  * { allowNegative: true } para telas como contagem, onde uma quantidade
  * negativa é um ajuste válido (não uma entrada/saída de estoque).
+ *
+ * Passe { exigirAtivo: true } apenas em rotas de criação de novo registro,
+ * para impedir lançar um produto inativo (soft-deleted). Rotas de edição
+ * devem manter o padrão (false), pois um registro antigo pode referenciar
+ * um produto que já foi desativado.
  */
 async function validateProductsAndQuantities(codes, quantities, options = {}) {
-    const { allowNegative = false } = options;
+    const { allowNegative = false, exigirAtivo = false } = options;
 
     if (!codes) {
         return { success: true, items: [] };
@@ -97,12 +104,12 @@ async function validateProductsAndQuantities(codes, quantities, options = {}) {
     try {
         const uniqueCods = [...new Set(cleanCods)];
         const rows = await sql`
-      SELECT id, codigo, descricao FROM produto
+      SELECT id, codigo, descricao, ativo FROM produto
       WHERE codigo = ANY(${uniqueCods})
     `;
 
         const prodMap = {};
-        rows.forEach(r => { prodMap[r.codigo] = { id: r.id, descricao: r.descricao || "" }; });
+        rows.forEach(r => { prodMap[r.codigo] = { id: r.id, descricao: r.descricao || "", ativo: r.ativo }; });
 
         const items = [];
         for (let i = 0; i < cleanCods.length; i++) {
@@ -110,6 +117,9 @@ async function validateProductsAndQuantities(codes, quantities, options = {}) {
             const prodInfo = prodMap[c];
             if (!prodInfo) {
                 return { success: false, reason: `Código de Produto inexistente: ${c}` };
+            }
+            if (exigirAtivo && !prodInfo.ativo) {
+                return { success: false, reason: `Produto inativo: ${c}` };
             }
             items.push({
                 idProduto: prodInfo.id,
@@ -121,6 +131,7 @@ async function validateProductsAndQuantities(codes, quantities, options = {}) {
 
         return { success: true, items };
     } catch (error) {
+        await logErro(error, "validateProductsAndQuantities");
         return { success: false, reason: "Erro ao validar lista de produtos: " + error.message };
     }
 }

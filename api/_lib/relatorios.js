@@ -7,12 +7,15 @@ const {
     textoContem,
     buscarEstoquesPorProdutos,
     buscarProdutosPorIds,
+    hojeSaoPauloStr,
+    addMonthsToDateStr,
     resolveDateRange,
     resolveLojaIdByNomeOuId,
     obterResumoFinanceiro,
     getLojaAccessFromUser,
     COLLECTION_TABLE_MAP
 } = require("./helpers");
+const { logRouteError } = require("./logger");
 
 // ── Permissões por usuário ────────────────────────────────────────────────────
 
@@ -139,6 +142,7 @@ const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
 
         res.json({ lojas: lojasRelatorio, results });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 };
@@ -193,11 +197,8 @@ router.post("/estoque-geral", async (req, res) => {
         const promises = [buscarEstoquesPorProdutos(produtos.map(p => p.id))];
         if (periodo) {
             const meses = parseInt(periodo) || 3;
-            const dataF = new Date();
-            const dataI = new Date();
-            dataI.setMonth(dataI.getMonth() - meses);
-            const dataIStr = dataI.toISOString().split("T")[0];
-            const dataFStr = dataF.toISOString().split("T")[0];
+            const dataFStr = hojeSaoPauloStr();
+            const dataIStr = addMonthsToDateStr(dataFStr, -meses);
             const mParams = [dataIStr, dataFStr];
             let mExtra = "";
             if (lojaIdVal) { mParams.push(lojaIdVal); mExtra = `AND id_loja = $${mParams.length}`; }
@@ -245,7 +246,8 @@ router.post("/estoque-geral", async (req, res) => {
 
         res.json({ lojas: lojasFiltered, results });
     } catch (error) {
-        res.status(500).send(error.toString());
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
@@ -281,7 +283,8 @@ router.post("/resumo-mensal", async (req, res) => {
 
         res.json({ lojas: lojasPermitidas, results });
     } catch (error) {
-        res.status(500).send(error.toString());
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
@@ -325,7 +328,8 @@ router.post("/resumo-mensal-loja", async (req, res) => {
             }))
         });
     } catch (error) {
-        res.status(500).send(error.toString());
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
@@ -352,7 +356,8 @@ router.post("/cartoes", async (req, res) => {
 
         res.json({ lojas: lojasPermitidas, results });
     } catch (error) {
-        res.status(500).send(error.toString());
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
@@ -393,7 +398,8 @@ router.post("/cartoes-loja", async (req, res) => {
             }))
         });
     } catch (error) {
-        res.status(500).send(error.toString());
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 

@@ -7,7 +7,6 @@ const {
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
     handleCollectionList,
-    salvarHistorico,
     getOne,
     checkDup
 } = require("./helpers");
@@ -18,21 +17,29 @@ const {
     validateProductsAndQuantities
 } = require("./validation");
 
+const { logRouteError } = require("./logger");
+
 router.get("/contagens", (req, res) => handleCollectionList("contagens", req, res));
 
 router.get("/contagens/:id", async (req, res) => {
-    const { lojaMap } = await getMapeamentosRelatorios();
-    const r = await getOne("contagens", req.params.id, lojaMap);
-    if (!r) return res.status(404).send("Não encontrado");
-    res.json(r);
+    try {
+        const { lojaMap } = await getMapeamentosRelatorios();
+        const r = await getOne("contagens", req.params.id, lojaMap);
+        if (!r) return res.status(404).json({ success: false, errors: { reason: "Contagem não encontrada!" } });
+        res.json(r);
+    } catch (error) {
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
+    }
 });
 
 router.post("/contagens/nova", async (req, res) => {
     try {
-        const { data, loja, codigo, quantidade, username } = req.body;
+        const { data, loja, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
-        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true })]);
+        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true, exigirAtivo: true })]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const { id: idLoja } = storeVal; const itens = itemVal.items;
@@ -43,7 +50,7 @@ router.post("/contagens/nova", async (req, res) => {
         // de uma query de checagem separada antes.
         const statements = [
             sql(`INSERT INTO contagem (id_loja, data, usuario) VALUES ($1::bigint, $2::date, $3) RETURNING id`,
-                [idLoja, dateVal.date, username || "sistema"])
+                [idLoja, dateVal.date, username])
         ];
         const childrenQuery = buildChildrenInsertQuery("contagem", "contagem_produto", "id_contagem", idLoja, dateVal.date, itens);
         if (childrenQuery) statements.push(childrenQuery);
@@ -61,12 +68,13 @@ router.post("/contagens/nova", async (req, res) => {
         }
 
         res.json({ success: true, id: results[0][0].id });
-    } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
+    } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 router.post("/contagens/editar", async (req, res) => {
     try {
-        const { id, data, loja, codigo, quantidade, username } = req.body;
+        const { id, data, loja, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
         const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
@@ -74,7 +82,7 @@ router.post("/contagens/editar", async (req, res) => {
             sql(`SELECT id_produto AS "idProduto", quantidade FROM contagem_produto WHERE id_contagem = $1`, [id]),
             validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true })
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Contagem não encontrada" } });
+        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Contagem não encontrada!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const old = oldRows[0]; const { id: idLoja } = storeVal; const itens = itemVal.items;
@@ -97,8 +105,6 @@ router.post("/contagens/editar", async (req, res) => {
             };
         });
 
-        salvarHistorico("contagens", id, old, username);
-
         // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
         // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).
         const statements = [sql(`DELETE FROM contagem_produto WHERE id_contagem = $1`, [id])];
@@ -114,12 +120,12 @@ router.post("/contagens/editar", async (req, res) => {
             statements.push(sql(`INSERT INTO contagem_produto (id_contagem, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params));
         }
         statements.push(sql(`UPDATE contagem SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
-            [idLoja, dateVal.date, username || "sistema", id]));
+            [idLoja, dateVal.date, username, id]));
         const stockQuery = buildStockDeltaQuery(deltas);
         if (stockQuery) statements.push(stockQuery);
         await sql.transaction(statements);
         res.json({ success: true });
-    } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
+    } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 router.post("/contagens/deletar", async (req, res) => {
@@ -138,7 +144,7 @@ router.post("/contagens/deletar", async (req, res) => {
         await sql.transaction(statements);
 
         res.json({ success: true });
-    } catch (e) { res.json({ success: false, errors: { reason: e.toString() } }); }
+    } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });
 
 module.exports = router;

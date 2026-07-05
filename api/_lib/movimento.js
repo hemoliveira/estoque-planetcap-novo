@@ -9,10 +9,10 @@ const {
     floatVal,
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
-    salvarHistorico,
     getLojaAccessFromUser,
     mapMovimentoValores,
-    parseQtdField
+    parseQtdField,
+    checkDup
 } = require("./helpers");
 
 const {
@@ -21,7 +21,7 @@ const {
     validateProductsAndQuantities
 } = require("./validation");
 
-const hoje = () => new Date().toISOString().split("T")[0];
+const { logRouteError } = require("./logger");
 
 const MONEY_FIELDS = [
     ["movimentoTotal", "Movimento TOTAL"],
@@ -101,20 +101,21 @@ router.get("/movimentacoes", async (req, res) => {
             }))
         });
     } catch (error) {
-        res.status(500).send(error.toString());
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
 router.get("/movimentacoes/:id", async (req, res) => {
     try {
         const numericId = Number.parseInt(req.params.id, 10);
-        if (Number.isNaN(numericId)) return res.status(404).send("Não encontrado");
+        if (Number.isNaN(numericId)) return res.status(404).json({ success: false, errors: { reason: "Movimento não encontrado!" } });
 
         const [rows, { lojaMap }] = await Promise.all([
             sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${numericId} LIMIT 1`,
             getMapeamentosRelatorios()
         ]);
-        if (rows.length === 0) return res.status(404).send("Não encontrado");
+        if (rows.length === 0) return res.status(404).json({ success: false, errors: { reason: "Movimento não encontrado!" } });
         const r = rows[0];
 
         const itensRows = await sql`
@@ -132,21 +133,23 @@ router.get("/movimentacoes/:id", async (req, res) => {
             itens: itensRows, usuario: r.usuario || ""
         });
     } catch (error) {
-        res.status(500).send(error.toString());
+        await logRouteError(req, error);
+        res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });
 
 router.post("/movimentacoes/nova", async (req, res) => {
     try {
         const { data, loja, qtdeBonesBordados, qtdeBonesLisos,
-            despesas, observacoes, codigo, quantidade, username } = req.body;
+            despesas, observacoes, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
 
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
 
         const [storeVal, itemVal] = await Promise.all([
             validateStoreByName(loja),
-            validateProductsAndQuantities(codigo, quantidade)
+            validateProductsAndQuantities(codigo, quantidade, { exigirAtivo: true })
         ]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
@@ -174,7 +177,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
         // de uma query de checagem separada antes.
         const statements = [sql`
       INSERT INTO movimento (
-        id_loja, data, usuario, data_atualizacao,
+        id_loja, data, usuario,
         movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
         visa_credito, visa_debito, master_credito, master_debito,
         amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
@@ -182,7 +185,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
         qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes
       )
       VALUES (
-        ${idLoja}, ${formattedDate}, ${username || "sistema"}, ${hoje()},
+        ${idLoja}, ${formattedDate}, ${username || "sistema"},
         ${m.movimentoTotal}, ${m.planos}, ${m.criacoes},
         ${m.acessorios}, ${m.costuras}, ${m.modaPraia},
         ${m.visaCredito}, ${m.visaDebito},
@@ -212,6 +215,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
 
         res.json({ success: true, id: results[0][0].id });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -219,7 +223,8 @@ router.post("/movimentacoes/nova", async (req, res) => {
 router.post("/movimentacoes/editar", async (req, res) => {
     try {
         const { id, data, loja, qtdeBonesBordados, qtdeBonesLisos,
-            despesas, observacoes, codigo, quantidade, username } = req.body;
+            despesas, observacoes, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
 
         const numericId = Number.parseInt(id, 10);
         if (Number.isNaN(numericId)) {
@@ -235,7 +240,7 @@ router.post("/movimentacoes/editar", async (req, res) => {
             validateStoreByName(loja),
             validateProductsAndQuantities(codigo, quantidade)
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Registro não encontrado" } });
+        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Movimento não encontrado!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
 
@@ -257,14 +262,9 @@ router.post("/movimentacoes/editar", async (req, res) => {
             return res.json({ success: false, errors: { reason: "Quantidade de bonés não pode ser negativa." } });
         }
 
-        const dup = await sql`
-      SELECT id FROM movimento WHERE id_loja = ${idLoja} AND data = ${formattedDate}::date AND id != ${numericId} LIMIT 1
-    `;
-        if (dup.length > 0) {
+        if (await checkDup("movimentacoes", "id_loja", idLoja, formattedDate, numericId)) {
             return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
         }
-
-        salvarHistorico("movimentacoes", numericId, old, username);
 
         // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
         // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).
@@ -283,7 +283,6 @@ router.post("/movimentacoes/editar", async (req, res) => {
         statements.push(sql`
       UPDATE movimento SET
         id_loja = ${idLoja}, data = ${formattedDate}, usuario = ${username || "sistema"},
-        data_atualizacao = ${hoje()},
         movimento_total = ${m.movimentoTotal}, planos = ${m.planos},
         criacoes = ${m.criacoes}, acessorios = ${m.acessorios},
         costuras = ${m.costuras}, moda_praia = ${m.modaPraia},
@@ -304,6 +303,7 @@ router.post("/movimentacoes/editar", async (req, res) => {
         await sql.transaction(statements);
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });
@@ -327,6 +327,7 @@ router.post("/movimentacoes/deletar", async (req, res) => {
 
         res.json({ success: true });
     } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });

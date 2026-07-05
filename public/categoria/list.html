@@ -32,6 +32,14 @@
                         <label for="filtro-nome" class="form-label">Nome</label>
                         <input type="text" id="filtro-nome" name="nome" class="form-control" placeholder="Buscar por nome...">
                     </div>
+                    <div class="form-group">
+                        <label for="filtro-status" class="form-label">Status</label>
+                        <select id="filtro-status" name="status" class="form-control">
+                            <option value="">Selecione...</option>
+                            <option value="ativo" selected>Ativo</option>
+                            <option value="inativo">Inativo</option>
+                        </select>
+                    </div>
                     <div class="flex-gap-10">
                         <button type="submit" class="btn-submit">Buscar</button>
                         <button type="button" id="btn-limpar" class="menu-link">Cancelar</button>
@@ -66,11 +74,12 @@
                         <thead>
                             <tr>
                                 <th>Nome</th>
+                                <th>Status</th>
                             </tr>
                         </thead>
                         <tbody id="categorias-tbody">
                             <tr>
-                                <td class="no-data-msg">Carregando categorias...</td>
+                                <td colspan="2" class="no-data-msg">Carregando categorias...</td>
                             </tr>
                         </tbody>
                     </table>

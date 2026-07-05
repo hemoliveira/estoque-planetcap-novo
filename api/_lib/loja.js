@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { getMapeamentosRelatorios } = require("./helpers");
+const { logRouteError } = require("./logger");
 
 router.get("/", async (req, res) => {
     try {
@@ -13,6 +14,7 @@ router.get("/", async (req, res) => {
         }));
         res.json({ total: list.length, results: list });
     } catch (error) {
+        await logRouteError(req, error);
         res.status(500).json({ success: false, errors: { reason: error.toString() } });
     }
 });

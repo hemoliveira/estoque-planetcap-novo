@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const filtroDescricaoInput = document.getElementById('filtro-descricao');
     const filtroCategoriaSelect = document.getElementById('filtro-categoria');
     const filtroFornecedorSelect = document.getElementById('filtro-fornecedor');
+    const filtroStatusSelect = document.getElementById('filtro-status');
     const btnLimpar = document.getElementById('btn-limpar');
     const btnAdicionar = document.getElementById('btn-adicionar');
     const btnEditar = document.getElementById('btn-editar');
@@ -12,6 +13,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let selectedId = null;
     let selectedRow = null;
+    let selectedAtivo = true;
     let activeController = null;
 
     populateCombo('/api/categorias', filtroCategoriaSelect, 'Selecione...');
@@ -47,6 +49,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     btnRemover.addEventListener('click', async function () {
         if (!selectedId) return;
+        if (selectedAtivo === false) {
+            if (await confirm('Reativar este produto?')) {
+                reativarProduto(selectedId);
+            }
+            return;
+        }
         if (await confirm('Você tem certeza que quer remover o registro?')) {
             removerProduto(selectedId);
         }
@@ -61,12 +69,14 @@ document.addEventListener('DOMContentLoaded', function () {
     function setActionButtons(hasSelection) {
         btnEditar.disabled = !hasSelection;
         btnRemover.disabled = !hasSelection;
+        btnRemover.textContent = hasSelection && selectedAtivo === false ? 'Reativar' : 'Remover';
     }
 
     function clearSelection() {
         if (selectedRow) selectedRow.classList.remove('selected-row');
         selectedId = null;
         selectedRow = null;
+        selectedAtivo = true;
         setActionButtons(false);
     }
 
@@ -79,6 +89,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (selectedRow) selectedRow.classList.remove('selected-row');
         selectedId = id;
         selectedRow = row;
+        selectedAtivo = row.dataset.ativo !== 'false';
         selectedRow.classList.add('selected-row');
         setActionButtons(true);
     }
@@ -87,7 +98,7 @@ document.addEventListener('DOMContentLoaded', function () {
         tbody.textContent = '';
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 6;
+        td.colSpan = 7;
         td.className = 'no-data-msg';
         if (isError) td.style.color = '#dc2626';
         td.textContent = texto;
@@ -108,7 +119,9 @@ document.addEventListener('DOMContentLoaded', function () {
         produtos.forEach(produto => {
             const tr = document.createElement('tr');
             tr.dataset.id = produto.id;
+            tr.dataset.ativo = produto.ativo === false ? 'false' : 'true';
             tr.className = 'clickable-row';
+            if (produto.ativo === false) tr.style.opacity = '0.55';
 
             const tdCodigo = document.createElement('td');
             tdCodigo.textContent = produto.codigo || '';
@@ -123,6 +136,8 @@ document.addEventListener('DOMContentLoaded', function () {
             tdCategoria.textContent = produto.categoria || '';
             const tdFornecedor = document.createElement('td');
             tdFornecedor.textContent = produto.fornecedor || '';
+            const tdStatus = document.createElement('td');
+            tdStatus.textContent = produto.ativo === false ? 'Inativo' : 'Ativo';
 
             tr.appendChild(tdCodigo);
             tr.appendChild(tdDescricao);
@@ -130,6 +145,7 @@ document.addEventListener('DOMContentLoaded', function () {
             tr.appendChild(tdVenda);
             tr.appendChild(tdCategoria);
             tr.appendChild(tdFornecedor);
+            tr.appendChild(tdStatus);
             fragment.appendChild(tr);
         });
 
@@ -148,6 +164,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (filtroDescricaoInput.value.trim()) params.set('descricao', filtroDescricaoInput.value.trim());
         if (filtroCategoriaSelect.value) params.set('categoriaId', filtroCategoriaSelect.value);
         if (filtroFornecedorSelect.value) params.set('fornecedorId', filtroFornecedorSelect.value);
+        params.set('status', filtroStatusSelect.value);
 
         const qs = params.toString();
         fetch('/api/produtos' + (qs ? '?' + qs : ''), { signal: activeController.signal })
@@ -177,15 +194,22 @@ document.addEventListener('DOMContentLoaded', function () {
             body: JSON.stringify({ id: id })
         })
             .then(res => res.json())
-            .then(result => {
+            .then(async result => {
                 if (result.success) {
                     alert('Produto removido com sucesso!');
                     carregarProdutos();
-                } else {
-                    const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
-                    alert('Erro ao deletar produto: ' + erroMsg);
-                    setActionButtons(Boolean(selectedId));
+                    return;
                 }
+                if (result.errors && result.errors.temHistorico) {
+                    if (await confirm('Este produto possui histórico e não pode ser removido. Deseja desativá-lo (ele deixa de aparecer nas listagens, mas o histórico é preservado)?')) {
+                        return desativarProduto(id);
+                    }
+                    setActionButtons(Boolean(selectedId));
+                    return;
+                }
+                const erroMsg = EstoqueDOM.getErrorReason(result, 'Erro desconhecido');
+                alert('Erro ao deletar produto: ' + erroMsg);
+                setActionButtons(Boolean(selectedId));
             })
             .catch(err => {
                 alert('Erro ao deletar produto: ' + err.message);
@@ -193,6 +217,56 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .finally(() => {
                 btnRemover.textContent = 'Remover';
+            });
+    }
+
+    function desativarProduto(id) {
+        return fetch('/api/produtos/desativar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id })
+        })
+            .then(res => res.json())
+            .then(result => {
+                if (result.success) {
+                    alert('Produto desativado com sucesso!');
+                    carregarProdutos();
+                } else {
+                    alert('Erro ao desativar produto: ' + EstoqueDOM.getErrorReason(result, 'Erro desconhecido'));
+                    setActionButtons(Boolean(selectedId));
+                }
+            })
+            .catch(err => {
+                alert('Erro ao desativar produto: ' + err.message);
+                setActionButtons(Boolean(selectedId));
+            });
+    }
+
+    function reativarProduto(id) {
+        btnRemover.disabled = true;
+        btnRemover.textContent = 'Reativando...';
+
+        fetch('/api/produtos/reativar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id })
+        })
+            .then(res => res.json())
+            .then(result => {
+                if (result.success) {
+                    alert('Produto reativado com sucesso!');
+                    carregarProdutos();
+                } else {
+                    alert('Erro ao reativar produto: ' + EstoqueDOM.getErrorReason(result, 'Erro desconhecido'));
+                    setActionButtons(Boolean(selectedId));
+                }
+            })
+            .catch(err => {
+                alert('Erro ao reativar produto: ' + err.message);
+                setActionButtons(Boolean(selectedId));
+            })
+            .finally(() => {
+                btnRemover.textContent = selectedAtivo === false ? 'Reativar' : 'Remover';
             });
     }
 
