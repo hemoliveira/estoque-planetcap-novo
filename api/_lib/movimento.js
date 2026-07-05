@@ -23,8 +23,6 @@ const {
 
 const { logRouteError } = require("./logger");
 
-const hoje = () => new Date().toISOString().split("T")[0];
-
 const MONEY_FIELDS = [
     ["movimentoTotal", "Movimento TOTAL"],
     ["planos", "Planos"],
@@ -140,7 +138,8 @@ router.get("/movimentacoes/:id", async (req, res) => {
 router.post("/movimentacoes/nova", async (req, res) => {
     try {
         const { data, loja, qtdeBonesBordados, qtdeBonesLisos,
-            despesas, observacoes, codigo, quantidade, username } = req.body;
+            despesas, observacoes, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
 
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
@@ -175,14 +174,14 @@ router.post("/movimentacoes/nova", async (req, res) => {
         // de uma query de checagem separada antes.
         const statements = [sql`
       INSERT INTO movimento (
-        id_loja, data, usuario, data_atualizacao,
+        id_loja, data, usuario,
         movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
         visa_credito, visa_debito, master_credito, master_debito,
         amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
         qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes
       )
       VALUES (
-        ${idLoja}, ${formattedDate}, ${username || "sistema"}, ${hoje()},
+        ${idLoja}, ${formattedDate}, ${username || "sistema"},
         ${m.movimentoTotal}, ${m.planos}, ${m.criacoes},
         ${m.acessorios}, ${m.costuras}, ${m.modaPraia},
         ${m.visaCredito}, ${m.visaDebito},
@@ -219,7 +218,8 @@ router.post("/movimentacoes/nova", async (req, res) => {
 router.post("/movimentacoes/editar", async (req, res) => {
     try {
         const { id, data, loja, qtdeBonesBordados, qtdeBonesLisos,
-            despesas, observacoes, codigo, quantidade, username } = req.body;
+            despesas, observacoes, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
 
         const numericId = Number.parseInt(id, 10);
         if (Number.isNaN(numericId)) {
@@ -283,7 +283,6 @@ router.post("/movimentacoes/editar", async (req, res) => {
         statements.push(sql`
       UPDATE movimento SET
         id_loja = ${idLoja}, data = ${formattedDate}, usuario = ${username || "sistema"},
-        data_atualizacao = ${hoje()},
         movimento_total = ${m.movimentoTotal}, planos = ${m.planos},
         criacoes = ${m.criacoes}, acessorios = ${m.acessorios},
         costuras = ${m.costuras}, moda_praia = ${m.modaPraia},

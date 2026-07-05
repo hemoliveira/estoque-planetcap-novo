@@ -19,8 +19,6 @@ const {
 
 const { logRouteError } = require("./logger");
 
-const hoje = () => new Date().toISOString().split("T")[0];
-
 router.get("/trocas", async (req, res) => {
     try {
         const { DATA_INICIAL, DATA_FINAL, LOJA } = req.query;
@@ -92,7 +90,8 @@ router.get("/trocas/:id", async (req, res) => {
 
 router.post("/trocas/nova", async (req, res) => {
     try {
-        const { data, loja, codigoOrigem, qtdeOrigem, codigoDestino, qtdeDestino, username } = req.body;
+        const { data, loja, codigoOrigem, qtdeOrigem, codigoDestino, qtdeDestino } = req.body;
+        const username = req.user?.username || "sistema";
 
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
@@ -121,13 +120,13 @@ router.post("/trocas/nova", async (req, res) => {
         id_loja, data,
         id_produto_entrada, codigo_entrada, quantidade_entrada,
         id_produto_saida,   codigo_saida,   quantidade_saida,
-        data_atualizacao, usuario
+        usuario
       )
       VALUES (
         ${idLoja}, ${dateVal.date},
         ${peRows[0].id}, ${codE}, ${qtdE},
         ${psRows[0].id}, ${codS}, ${qtdS},
-        ${hoje()}, ${username || "sistema"}
+        ${username}
       )
       RETURNING id
     `];
@@ -147,7 +146,8 @@ router.post("/trocas/nova", async (req, res) => {
 
 router.post("/trocas/editar", async (req, res) => {
     try {
-        const { id, data, loja, codigoOrigem, qtdeOrigem, codigoDestino, qtdeDestino, username } = req.body;
+        const { id, data, loja, codigoOrigem, qtdeOrigem, codigoDestino, qtdeDestino } = req.body;
+        const username = req.user?.username || "sistema";
 
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
@@ -182,7 +182,7 @@ router.post("/trocas/editar", async (req, res) => {
         id_loja = ${idLoja}, data = ${dateVal.date},
         id_produto_entrada = ${peRows[0].id}, codigo_entrada = ${codE}, quantidade_entrada = ${qtdE},
         id_produto_saida   = ${psRows[0].id}, codigo_saida   = ${codS}, quantidade_saida   = ${qtdS},
-        data_atualizacao = ${hoje()}, usuario = ${username || "sistema"}
+        usuario = ${username}
       WHERE id = ${id}
     `];
         const stockQuery = buildStockDeltaQuery([

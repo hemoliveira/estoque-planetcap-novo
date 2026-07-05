@@ -31,7 +31,8 @@ router.get("/danificados/:id", async (req, res) => {
 
 router.post("/danificados/nova", async (req, res) => {
     try {
-        const { data, loja, codigo, quantidade, username } = req.body;
+        const { data, loja, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
         const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)]);
@@ -45,7 +46,7 @@ router.post("/danificados/nova", async (req, res) => {
         // de uma query de checagem separada antes.
         const statements = [
             sql(`INSERT INTO danificado (id_loja, data, usuario) VALUES ($1::bigint, $2::date, $3) RETURNING id`,
-                [idLoja, dateVal.date, username || "sistema"])
+                [idLoja, dateVal.date, username])
         ];
         const childrenQuery = buildChildrenInsertQuery("danificado", "danificado_produto", "id_danificado", idLoja, dateVal.date, itens);
         if (childrenQuery) statements.push(childrenQuery);
@@ -68,7 +69,8 @@ router.post("/danificados/nova", async (req, res) => {
 
 router.post("/danificados/editar", async (req, res) => {
     try {
-        const { id, data, loja, codigo, quantidade, username } = req.body;
+        const { id, data, loja, codigo, quantidade } = req.body;
+        const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
         const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
@@ -99,7 +101,7 @@ router.post("/danificados/editar", async (req, res) => {
             statements.push(sql(`INSERT INTO danificado_produto (id_danificado, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params));
         }
         statements.push(sql(`UPDATE danificado SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
-            [idLoja, dateVal.date, username || "sistema", id]));
+            [idLoja, dateVal.date, username, id]));
         const stockQuery = buildStockDeltaQuery([
             ...(oldItensRows || []).map(i => ({ idLoja: old.id_loja, idProduto: i.idProduto, delta: i.quantidade })),
             ...itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: -i.quantidade }))
