@@ -12,18 +12,23 @@ function mapProduto(r) {
         valorCusto: parseFloat(Number(r.valor_custo).toFixed(2)) || 0,
         valorVenda: parseFloat(Number(r.valor_venda).toFixed(2)) || 0,
         categoria: r.categoria || "",
-        fornecedor: r.fornecedor || ""
+        fornecedor: r.fornecedor || "",
+        ativo: r.ativo !== false
     };
 }
 
 router.get("/", async (req, res) => {
     try {
-        const { codigo, descricao, categoriaId, fornecedorId } = req.query;
+        const { codigo, descricao, categoriaId, fornecedorId, status } = req.query;
 
         const conditions = [];
         const params = [];
         let p = 1;
 
+        if (status === "ativo" || status === "inativo") {
+            conditions.push(`p.ativo = $${p++}`);
+            params.push(status === "ativo");
+        }
         if (categoriaId && categoriaId.trim()) { conditions.push(`p.id_categoria = $${p++}`); params.push(categoriaId.trim()); }
         if (fornecedorId && fornecedorId.trim()) { conditions.push(`p.id_fornecedor = $${p++}`); params.push(fornecedorId.trim()); }
         if (codigo && codigo.trim()) { conditions.push(`p.codigo ILIKE $${p++}`); params.push(`%${codigo.trim()}%`); }
@@ -32,7 +37,7 @@ router.get("/", async (req, res) => {
         const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
 
         const rows = await sql(
-            `SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda,
+            `SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda, p.ativo,
               c.nome AS categoria, f.nome AS fornecedor
        FROM produto p
        LEFT JOIN categoria c ON c.id = p.id_categoria
@@ -59,7 +64,7 @@ router.get("/:id", async (req, res) => {
             return res.status(404).json({ success: false, errors: { reason: "Produto não encontrado!" } });
         }
         const rows = await sql`
-      SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda,
+      SELECT p.id, p.codigo, p.descricao, p.valor_custo, p.valor_venda, p.ativo,
              p.id_categoria, p.id_fornecedor,
              c.nome AS categoria, f.nome AS fornecedor
       FROM produto p
@@ -185,10 +190,48 @@ router.post("/deletar", async (req, res) => {
         await sql`DELETE FROM produto WHERE id = ${numericId}`;
         res.json({ success: true });
     } catch (error) {
-        await logRouteError(req, error);
-        if (error.message.includes("foreign key") || error.message.includes("violates")) {
-            return res.json({ success: false, errors: { reason: "Produto não pôde ser removido, está sendo referenciado no estoque!" } });
+        if (error.code === "23503") {
+            return res.json({ success: false, errors: { reason: "Produto possui histórico vinculado e não pode ser removido.", temHistorico: true } });
         }
+        await logRouteError(req, error);
+        res.json({ success: false, errors: { reason: error.toString() } });
+    }
+});
+
+router.post("/desativar", async (req, res) => {
+    const { id } = req.body;
+    if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
+    const numericId = Number.parseInt(id, 10);
+    if (Number.isNaN(numericId)) {
+        return res.json({ success: false, errors: { reason: "ID inválido" } });
+    }
+    try {
+        const rows = await sql`UPDATE produto SET ativo = FALSE WHERE id = ${numericId} RETURNING id`;
+        if (rows.length === 0) {
+            return res.json({ success: false, errors: { reason: "Produto não encontrado!" } });
+        }
+        res.json({ success: true });
+    } catch (error) {
+        await logRouteError(req, error);
+        res.json({ success: false, errors: { reason: error.toString() } });
+    }
+});
+
+router.post("/reativar", async (req, res) => {
+    const { id } = req.body;
+    if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
+    const numericId = Number.parseInt(id, 10);
+    if (Number.isNaN(numericId)) {
+        return res.json({ success: false, errors: { reason: "ID inválido" } });
+    }
+    try {
+        const rows = await sql`UPDATE produto SET ativo = TRUE WHERE id = ${numericId} RETURNING id`;
+        if (rows.length === 0) {
+            return res.json({ success: false, errors: { reason: "Produto não encontrado!" } });
+        }
+        res.json({ success: true });
+    } catch (error) {
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });

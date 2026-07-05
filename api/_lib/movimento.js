@@ -146,7 +146,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
 
         const [storeVal, itemVal] = await Promise.all([
             validateStoreByName(loja),
-            validateProductsAndQuantities(codigo, quantidade)
+            validateProductsAndQuantities(codigo, quantidade, { exigirAtivo: true })
         ]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });

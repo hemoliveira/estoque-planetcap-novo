@@ -103,12 +103,14 @@ router.post("/trocas/nova", async (req, res) => {
 
         const [storeVal, peRows, psRows] = await Promise.all([
             validateStoreByName(loja),
-            sql`SELECT id, codigo FROM produto WHERE codigo = ${codE} LIMIT 1`,
-            sql`SELECT id, codigo FROM produto WHERE codigo = ${codS} LIMIT 1`
+            sql`SELECT id, codigo, ativo FROM produto WHERE codigo = ${codE} LIMIT 1`,
+            sql`SELECT id, codigo, ativo FROM produto WHERE codigo = ${codS} LIMIT 1`
         ]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (peRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
         if (psRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
+        if (!peRows[0].ativo) return res.json({ success: false, errors: { reason: "Produto Entrou inativo: " + codigoOrigem } });
+        if (!psRows[0].ativo) return res.json({ success: false, errors: { reason: "Produto Saiu inativo: " + codigoDestino } });
 
         const idLoja = storeVal.id;
         const qtdE = parseQtdField(qtdeOrigem);

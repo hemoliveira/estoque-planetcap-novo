@@ -138,6 +138,8 @@ CREATE TABLE IF NOT EXISTS produto (
   id_categoria     INT REFERENCES categoria(id) ON DELETE RESTRICT,
   id_fornecedor    BIGINT REFERENCES fornecedor(id) ON DELETE RESTRICT,
 
+  ativo            BOOLEAN NOT NULL DEFAULT TRUE,
+
   usuario          VARCHAR(25),
   data_criacao     TIMESTAMP NOT NULL DEFAULT (NOW() AT TIME ZONE 'America/Sao_Paulo'),
   data_atualizacao TIMESTAMP NOT NULL DEFAULT (NOW() AT TIME ZONE 'America/Sao_Paulo'),
@@ -148,6 +150,8 @@ CREATE TABLE IF NOT EXISTS produto (
   CONSTRAINT chk_produto_venda CHECK (valor_venda >= 0),
   CONSTRAINT chk_produto_usuario CHECK (usuario IS NULL OR char_length(trim(usuario)) > 0)
 );
+
+CREATE INDEX IF NOT EXISTS idx_produto_ativo ON produto (ativo);
 
 DROP TRIGGER IF EXISTS trg_produto_atualizacao ON produto;
 CREATE TRIGGER trg_produto_atualizacao
