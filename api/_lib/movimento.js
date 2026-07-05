@@ -38,7 +38,7 @@ const MONEY_FIELDS = [
     ["hipercardCredito", "HIPERCARD Crédito"],
     ["depositoDinheiro", "Dinheiro p/Depósito"],
     ["depositoCheque", "Cheque p/Depósito"],
-    ["pixTed", "PIX / TED"],
+    ["pixTed", "PIX/TED"],
     ["boleto", "Boleto"]
 ];
 
