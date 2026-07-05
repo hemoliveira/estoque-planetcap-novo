@@ -22,7 +22,9 @@ document.addEventListener('DOMContentLoaded', function() {
         amexCredito: document.getElementById('mov-amexCredito'),
         hipercardCredito: document.getElementById('mov-hipercardCredito'),
         depositoDinheiro: document.getElementById('mov-depositoDinheiro'),
-        depositoCheque: document.getElementById('mov-depositoCheque')
+        depositoCheque: document.getElementById('mov-depositoCheque'),
+        pixTed: document.getElementById('mov-pixTed'),
+        boleto: document.getElementById('mov-boleto')
     };
     const intFields = {
         qtdeBonesBordados: document.getElementById('mov-bonesBordados'),

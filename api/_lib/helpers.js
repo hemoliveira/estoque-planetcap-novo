@@ -273,6 +273,8 @@ function mapMovimentoValores(r) {
         hipercardCredito: parseFloat(r.hipercard_credito) || 0,
         depositoDinheiro: parseFloat(r.deposito_dinheiro) || 0,
         depositoCheque: parseFloat(r.deposito_cheque) || 0,
+        pixTed: parseFloat(r.pix_ted) || 0,
+        boleto: parseFloat(r.boleto) || 0,
         qtdeBonesBordados: parseInt(r.qtde_bones_bordados) || 0,
         qtdeBonesLisos: parseInt(r.qtde_bones_lisos) || 0
     };
@@ -286,7 +288,7 @@ const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
            movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
            visa_credito, visa_debito, master_credito, master_debito,
            amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
-           qtde_bones_bordados, qtde_bones_lisos
+           pix_ted, boleto, qtde_bones_bordados, qtde_bones_lisos
     FROM movimento
     WHERE data >= ${dataIStr}::date AND data <= ${dataFStr}::date
   `;

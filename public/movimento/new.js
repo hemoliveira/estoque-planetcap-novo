@@ -17,6 +17,8 @@ document.addEventListener('DOMContentLoaded', function() {
         hipercardCredito: document.getElementById('mov-hipercardCredito'),
         depositoDinheiro: document.getElementById('mov-depositoDinheiro'),
         depositoCheque: document.getElementById('mov-depositoCheque'),
+        pixTed: document.getElementById('mov-pixTed'),
+        boleto: document.getElementById('mov-boleto'),
         qtdeBonesBordados: document.getElementById('mov-bonesBordados'),
         qtdeBonesLisos: document.getElementById('mov-bonesLisos'),
         despesas: document.getElementById('mov-despesas'),
