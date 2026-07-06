@@ -352,7 +352,7 @@ router.post("/cartoes", async (req, res) => {
             const row = { data: d, lojas: {} };
             lojasPermitidas.forEach(l => {
                 row.lojas[l.nome] = financeiro[d][l.id] || {
-                    visaCredito: 0, visaDebito: 0, masterCredito: 0, masterDebito: 0, amexCredito: 0, hipercardCredito: 0
+                    visaCredito: 0, visaDebito: 0, masterCredito: 0, masterDebito: 0, amexCredito: 0, hipercardCredito: 0, pixTed: 0, boleto: 0
                 };
             });
             return row;
@@ -380,7 +380,8 @@ router.post("/cartoes-loja", async (req, res) => {
         const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
         const rows = await sql`
       SELECT data::text AS data,
-             visa_credito, visa_debito, master_credito, master_debito, amex_credito, hipercard_credito
+             visa_credito, visa_debito, master_credito, master_debito, amex_credito, hipercard_credito,
+             pix_ted, boleto
       FROM movimento
       WHERE id_loja = ${idLoja} AND data >= ${dataIStr}::date AND data <= ${dataFStr}::date
       ORDER BY data
@@ -396,9 +397,12 @@ router.post("/cartoes-loja", async (req, res) => {
                 masterDebito: parseFloat(r.master_debito) || 0,
                 amexCredito: parseFloat(r.amex_credito) || 0,
                 hipercardCredito: parseFloat(r.hipercard_credito) || 0,
+                pixTed: parseFloat(r.pix_ted) || 0,
+                boleto: parseFloat(r.boleto) || 0,
                 total: (parseFloat(r.visa_credito) || 0) + (parseFloat(r.visa_debito) || 0)
                     + (parseFloat(r.master_credito) || 0) + (parseFloat(r.master_debito) || 0)
                     + (parseFloat(r.amex_credito) || 0) + (parseFloat(r.hipercard_credito) || 0)
+                    + (parseFloat(r.pix_ted) || 0) + (parseFloat(r.boleto) || 0)
             }))
         });
     } catch (error) {

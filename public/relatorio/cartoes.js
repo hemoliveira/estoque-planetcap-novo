@@ -64,7 +64,7 @@
             html += '<tr>';
             html += '<th rowspan="2" style="vertical-align: middle;">Data</th>';
             data.lojas.forEach(l => {
-                html += `<th colspan="6" style="text-align: center;">${l.nome}</th>`;
+                html += `<th colspan="8" style="text-align: center;">${l.nome}</th>`;
             });
             html += '<th rowspan="2" style="vertical-align: middle;" nowrap>Total</th>';
             html += '</tr>';
@@ -78,14 +78,16 @@
                 html += '<th style="text-align: right; font-size: 11px;" nowrap>Master Cred</th>';
                 html += '<th style="text-align: right; font-size: 11px;" nowrap>Master Deb</th>';
                 html += '<th style="text-align: right; font-size: 11px;" nowrap>Amex</th>';
-                html += `<th style="text-align: right; font-size: 11px;${isLast ? ' border-right: 1px solid var(--card-border);' : ''}" nowrap>Hiper</th>`;
+                html += '<th style="text-align: right; font-size: 11px;" nowrap>Hiper</th>';
+                html += '<th style="text-align: right; font-size: 11px;" nowrap>PIX/TED</th>';
+                html += `<th style="text-align: right; font-size: 11px;${isLast ? ' border-right: 1px solid var(--card-border);' : ''}" nowrap>Boleto</th>`;
             });
             html += '</tr>';
 
             const totaisLojas = {};
             data.lojas.forEach(l => {
                 totaisLojas[l.nome] = {
-                    visaCredito: 0, visaDebito: 0, masterCredito: 0, masterDebito: 0, amexCredito: 0, hipercardCredito: 0
+                    visaCredito: 0, visaDebito: 0, masterCredito: 0, masterDebito: 0, amexCredito: 0, hipercardCredito: 0, pixTed: 0, boleto: 0
                 };
             });
 
@@ -106,6 +108,8 @@
                     html += `<td style="text-align: right;">${ljInfo.masterDebito ? formatDecimal(ljInfo.masterDebito) : '-'}</td>`;
                     html += `<td style="text-align: right;">${ljInfo.amexCredito ? formatDecimal(ljInfo.amexCredito) : '-'}</td>`;
                     html += `<td style="text-align: right;">${ljInfo.hipercardCredito ? formatDecimal(ljInfo.hipercardCredito) : '-'}</td>`;
+                    html += `<td style="text-align: right;">${ljInfo.pixTed ? formatDecimal(ljInfo.pixTed) : '-'}</td>`;
+                    html += `<td style="text-align: right;">${ljInfo.boleto ? formatDecimal(ljInfo.boleto) : '-'}</td>`;
 
                     totaisLojas[l.nome].visaCredito += (ljInfo.visaCredito || 0);
                     totaisLojas[l.nome].visaDebito += (ljInfo.visaDebito || 0);
@@ -113,10 +117,13 @@
                     totaisLojas[l.nome].masterDebito += (ljInfo.masterDebito || 0);
                     totaisLojas[l.nome].amexCredito += (ljInfo.amexCredito || 0);
                     totaisLojas[l.nome].hipercardCredito += (ljInfo.hipercardCredito || 0);
+                    totaisLojas[l.nome].pixTed += (ljInfo.pixTed || 0);
+                    totaisLojas[l.nome].boleto += (ljInfo.boleto || 0);
 
                     totalLinha += (ljInfo.visaCredito || 0) + (ljInfo.visaDebito || 0)
                         + (ljInfo.masterCredito || 0) + (ljInfo.masterDebito || 0)
-                        + (ljInfo.amexCredito || 0) + (ljInfo.hipercardCredito || 0);
+                        + (ljInfo.amexCredito || 0) + (ljInfo.hipercardCredito || 0)
+                        + (ljInfo.pixTed || 0) + (ljInfo.boleto || 0);
                 });
 
                 html += `<td style="text-align: right; font-weight: bold;">${formatDecimal(totalLinha)}</td>`;
@@ -134,6 +141,8 @@
                 html += `<td style="text-align: right;">${formatDecimal(tot.masterDebito)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(tot.amexCredito)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(tot.hipercardCredito)}</td>`;
+                html += `<td style="text-align: right;">${formatDecimal(tot.pixTed)}</td>`;
+                html += `<td style="text-align: right;">${formatDecimal(tot.boleto)}</td>`;
             });
             html += `<td style="text-align: right;">${formatDecimal(totalGeral)}</td>`;
             html += '</tr>';

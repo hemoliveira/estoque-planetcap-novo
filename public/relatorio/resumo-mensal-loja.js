@@ -109,11 +109,9 @@
             html += '<th style="text-align: center;">Acessórios</th>';
             html += '<th style="text-align: center;">Costuras</th>';
             html += '<th style="text-align: center;">Moda Praia</th>';
-            html += '<th style="text-align: center;">PIX/TED</th>';
-            html += '<th style="text-align: center;">Boleto</th>';
             html += '</tr>';
 
-            let totMov = 0, totBB = 0, totBL = 0, totPl = 0, totCr = 0, totAc = 0, totCo = 0, totMp = 0, totDepD = 0, totDepC = 0, totPixTed = 0, totBoleto = 0;
+            let totMov = 0, totBB = 0, totBL = 0, totPl = 0, totCr = 0, totAc = 0, totCo = 0, totMp = 0;
 
             data.results.forEach(rec => {
                 const formattedDate = EstoqueDOM.formatDateBR(rec.data);
@@ -127,8 +125,6 @@
                 html += `<td style="text-align: right;">${formatDecimal(rec.acessorios)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(rec.costuras)}</td>`;
                 html += `<td style="text-align: right;">${formatDecimal(rec.modaPraia)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.pixTed)}</td>`;
-                html += `<td style="text-align: right;">${formatDecimal(rec.boleto)}</td>`;
                 html += '</tr>';
 
                 totMov += (rec.movimentoTotal || 0);
@@ -139,8 +135,6 @@
                 totAc += (rec.acessorios || 0);
                 totCo += (rec.costuras || 0);
                 totMp += (rec.modaPraia || 0);
-                totPixTed += (rec.pixTed || 0);
-                totBoleto += (rec.boleto || 0);
             });
 
             html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
@@ -153,8 +147,6 @@
             html += `<td style="text-align: right;">${formatDecimal(totAc)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totCo)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totMp)}</td>`;
-            html += `<td style="text-align: right;">${formatDecimal(totPixTed)}</td>`;
-            html += `<td style="text-align: right;">${formatDecimal(totBoleto)}</td>`;
             html += '</tr>';
             html += '</tbody>';
             html += '</table>';
@@ -169,9 +161,7 @@
                 ['TOTAL CRIACOES', formatDecimal(totCr)],
                 ['TOTAL ACESSORIOS', formatDecimal(totAc)],
                 ['TOTAL COSTURAS', formatDecimal(totCo)],
-                ['TOTAL MODA PRAIA', formatDecimal(totMp)],
-                ['TOTAL PIX/TED', formatDecimal(totPixTed)],
-                ['TOTAL BOLETO', formatDecimal(totBoleto)]
+                ['TOTAL MODA PRAIA', formatDecimal(totMp)]
             ];
             let totaisHtml = '';
             totaisItens.forEach(([label, valor]) => {
