@@ -11,7 +11,7 @@ require("dotenv").config({ path: ".env" });
 
 const http = require("http");
 const path = require("path");
-const fs = require("fs");
+const fs = require("fs/promises");
 const app = require("./api/index");
 
 const PORT = process.env.PORT || 3000;
@@ -30,36 +30,69 @@ const MIME = {
   ".woff2": "font/woff2",
 };
 
+const publicRoot = path.join(__dirname, "public");
+const fallbackFile = path.join(publicRoot, "index.html");
+
+async function resolveStaticPath(reqUrl) {
+  const rawPath = decodeURIComponent((reqUrl || "/").split("?")[0]);
+  let filePath = path.normalize(path.join(publicRoot, rawPath));
+
+  if (!filePath.startsWith(publicRoot + path.sep) && filePath !== publicRoot) {
+    return fallbackFile;
+  }
+
+  let stat;
+  try {
+    stat = await fs.stat(filePath);
+  } catch (e) {
+    if (e.code === "ENOENT") return fallbackFile;
+    throw e;
+  }
+
+  if (stat.isFile()) return filePath;
+
+  if (stat.isDirectory()) {
+    const indexPath = path.join(filePath, "index.html");
+    try {
+      const indexStat = await fs.stat(indexPath);
+      if (indexStat.isFile()) return indexPath;
+    } catch (e) {
+      if (e.code !== "ENOENT") throw e;
+    }
+  }
+
+  return fallbackFile;
+}
+
+async function serveStatic(req, res) {
+  const filePath = await resolveStaticPath(req.url);
+  const ext = path.extname(filePath);
+  const contentType = MIME[ext] || "application/octet-stream";
+  const data = await fs.readFile(filePath);
+  res.writeHead(200, { "Content-Type": contentType });
+  res.end(data);
+}
+
 const server = http.createServer((req, res) => {
   // Rotas da API vão para o handler Express
   if (req.url.startsWith("/api")) {
     return app(req, res);
   }
 
-  // Servir arquivos estáticos da pasta /public
-  let filePath = path.join(__dirname, "public", req.url.split("?")[0]);
-
-  // Se for uma pasta, tenta index.html
-  if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
-    filePath = path.join(filePath, "index.html");
-  }
-
-  if (!fs.existsSync(filePath)) {
-    // Fallback para index.html (SPA)
-    filePath = path.join(__dirname, "public", "index.html");
-  }
-
-  const ext = path.extname(filePath);
-  const contentType = MIME[ext] || "application/octet-stream";
-
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
+  serveStatic(req, res).catch((err) => {
+    if (err instanceof URIError) {
+      res.writeHead(400);
+      res.end("Bad request");
+      return;
+    }
+    if (err && err.code === "ENOENT") {
       res.writeHead(404);
       res.end("Not found");
       return;
     }
-    res.writeHead(200, { "Content-Type": contentType });
-    res.end(data);
+    console.error(err);
+    res.writeHead(500);
+    res.end("Internal server error");
   });
 });
 

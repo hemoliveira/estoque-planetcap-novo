@@ -8,7 +8,8 @@ const {
     getMapeamentosRelatorios,
     buildStockDeltaQuery,
     getLojaAccessFromUser,
-    parseQtdField
+    parseQtdField,
+    parseIdOrRespond
 } = require("./helpers");
 
 const {
@@ -17,6 +18,15 @@ const {
 } = require("./validation");
 
 const { logRouteError } = require("./logger");
+
+async function buscarProdutosTroca(codEntrada, codSaida) {
+    const rows = await sql(
+        `SELECT id, codigo, ativo FROM produto WHERE codigo = ANY($1)`,
+        [[codEntrada, codSaida]]
+    );
+    const map = new Map(rows.map(row => [row.codigo, row]));
+    return { produtoEntrada: map.get(codEntrada), produtoSaida: map.get(codSaida) };
+}
 
 router.get("/trocas", async (req, res) => {
     try {
@@ -101,16 +111,17 @@ router.post("/trocas/nova", async (req, res) => {
         const codE = String(codigoOrigem).toUpperCase().trim();
         const codS = String(codigoDestino).toUpperCase().trim();
 
-        const [storeVal, peRows, psRows] = await Promise.all([
+        const [storeVal, produtos] = await Promise.all([
             validateStoreByName(loja),
-            sql`SELECT id, codigo, ativo FROM produto WHERE codigo = ${codE} LIMIT 1`,
-            sql`SELECT id, codigo, ativo FROM produto WHERE codigo = ${codS} LIMIT 1`
+            buscarProdutosTroca(codE, codS)
         ]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
-        if (peRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
-        if (psRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
-        if (!peRows[0].ativo) return res.json({ success: false, errors: { reason: "Produto Entrou inativo: " + codigoOrigem } });
-        if (!psRows[0].ativo) return res.json({ success: false, errors: { reason: "Produto Saiu inativo: " + codigoDestino } });
+        const pe = produtos.produtoEntrada;
+        const ps = produtos.produtoSaida;
+        if (!pe) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
+        if (!ps) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
+        if (!pe.ativo) return res.json({ success: false, errors: { reason: "Produto Entrou inativo: " + codigoOrigem } });
+        if (!ps.ativo) return res.json({ success: false, errors: { reason: "Produto Saiu inativo: " + codigoDestino } });
 
         const idLoja = storeVal.id;
         const qtdE = parseQtdField(qtdeOrigem);
@@ -128,15 +139,15 @@ router.post("/trocas/nova", async (req, res) => {
       )
       VALUES (
         ${idLoja}, ${dateVal.date},
-        ${peRows[0].id}, ${codE}, ${qtdE},
-        ${psRows[0].id}, ${codS}, ${qtdS},
+        ${pe.id}, ${codE}, ${qtdE},
+        ${ps.id}, ${codS}, ${qtdS},
         ${username}
       )
       RETURNING id
     `];
         const stockQuery = buildStockDeltaQuery([
-            { idLoja, idProduto: peRows[0].id, delta: qtdE },
-            { idLoja, idProduto: psRows[0].id, delta: -qtdS }
+            { idLoja, idProduto: pe.id, delta: qtdE },
+            { idLoja, idProduto: ps.id, delta: -qtdS }
         ]);
         if (stockQuery) statements.push(stockQuery);
 
@@ -159,16 +170,20 @@ router.post("/trocas/editar", async (req, res) => {
         const codE = String(codigoOrigem).toUpperCase().trim();
         const codS = String(codigoDestino).toUpperCase().trim();
 
-        const [oldRows, storeVal, peRows, psRows] = await Promise.all([
-            sql`SELECT * FROM troca WHERE id = ${id} LIMIT 1`,
+        const numericId = parseIdOrRespond(res, id);
+        if (!numericId) return;
+
+        const [oldRows, storeVal, produtos] = await Promise.all([
+            sql`SELECT * FROM troca WHERE id = ${numericId} LIMIT 1`,
             validateStoreByName(loja),
-            sql`SELECT id FROM produto WHERE codigo = ${codE} LIMIT 1`,
-            sql`SELECT id FROM produto WHERE codigo = ${codS} LIMIT 1`
+            buscarProdutosTroca(codE, codS)
         ]);
         if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Troca não encontrada!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
-        if (peRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
-        if (psRows.length === 0) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
+        const pe = produtos.produtoEntrada;
+        const ps = produtos.produtoSaida;
+        if (!pe) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
+        if (!ps) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
 
         const old = oldRows[0];
         const idLoja = storeVal.id;
@@ -182,16 +197,16 @@ router.post("/trocas/editar", async (req, res) => {
         const statements = [sql`
       UPDATE troca SET
         id_loja = ${idLoja}, data = ${dateVal.date},
-        id_produto_entrada = ${peRows[0].id}, codigo_entrada = ${codE}, quantidade_entrada = ${qtdE},
-        id_produto_saida   = ${psRows[0].id}, codigo_saida   = ${codS}, quantidade_saida   = ${qtdS},
+        id_produto_entrada = ${pe.id}, codigo_entrada = ${codE}, quantidade_entrada = ${qtdE},
+        id_produto_saida   = ${ps.id}, codigo_saida   = ${codS}, quantidade_saida   = ${qtdS},
         usuario = ${username}
-      WHERE id = ${id}
+      WHERE id = ${numericId}
     `];
         const stockQuery = buildStockDeltaQuery([
             { idLoja: old.id_loja, idProduto: old.id_produto_entrada, delta: -old.quantidade_entrada },
             { idLoja: old.id_loja, idProduto: old.id_produto_saida, delta: old.quantidade_saida },
-            { idLoja, idProduto: peRows[0].id, delta: qtdE },
-            { idLoja, idProduto: psRows[0].id, delta: -qtdS }
+            { idLoja, idProduto: pe.id, delta: qtdE },
+            { idLoja, idProduto: ps.id, delta: -qtdS }
         ]);
         if (stockQuery) statements.push(stockQuery);
         await sql.transaction(statements);
@@ -205,12 +220,14 @@ router.post("/trocas/editar", async (req, res) => {
 
 router.post("/trocas/deletar", async (req, res) => {
     try {
-        const rows = await sql`SELECT * FROM troca WHERE id = ${req.body.id} LIMIT 1`;
+        const numericId = parseIdOrRespond(res, req.body && req.body.id);
+        if (!numericId) return;
+        const rows = await sql`SELECT * FROM troca WHERE id = ${numericId} LIMIT 1`;
         if (rows.length === 0) return res.json({ success: true });
         const d = rows[0];
 
         // DELETE + reversão do estoque em 1 transação atômica.
-        const statements = [sql`DELETE FROM troca WHERE id = ${req.body.id}`];
+        const statements = [sql`DELETE FROM troca WHERE id = ${numericId}`];
         const stockQuery = buildStockDeltaQuery([
             { idLoja: d.id_loja, idProduto: d.id_produto_saida, delta: d.quantidade_saida },
             { idLoja: d.id_loja, idProduto: d.id_produto_entrada, delta: -d.quantidade_entrada }

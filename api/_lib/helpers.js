@@ -25,6 +25,19 @@ function parseQtdField(val) {
     return Number.isNaN(parsed) ? null : parsed;
 }
 
+function parsePositiveInt(value) {
+    const parsed = Number.parseInt(value, 10);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+// Valida um id de rota (:id / req.body.id) e já responde o erro padrão se
+// inválido — uso: `const id = parseIdOrRespond(res, req.body.id); if (!id) return;`
+function parseIdOrRespond(res, value) {
+    const id = parsePositiveInt(value);
+    if (!id) res.json({ success: false, errors: { reason: "ID inválido" } });
+    return id;
+}
+
 function textoContem(valor, filtro) {
     if (!filtro) return true;
     return String(valor || "").toLowerCase().includes(String(filtro).toLowerCase());
@@ -229,6 +242,25 @@ function buildChildrenInsertQuery(parentTable, childTable, parentFkCol, idLoja, 
     );
 }
 
+// Variante de buildChildrenInsertQuery para quando o id do pai já é
+// conhecido (fluxo de edição, após localizar o registro por id) — insere
+// direto pelo parentId em vez de localizar o pai por id_loja+data.
+function buildChildRowsInsertByParentIdQuery(childTable, parentFkCol, parentId, itens) {
+    if (itens.length === 0) return null;
+    const valueStrings = [];
+    const params = [];
+    let paramIndex = 1;
+    for (const item of itens) {
+        valueStrings.push(`($${paramIndex}::bigint, $${paramIndex + 1}::bigint, $${paramIndex + 2}::int)`);
+        params.push(parentId, item.idProduto, item.quantidade);
+        paramIndex += 3;
+    }
+    return sql(
+        `INSERT INTO ${childTable} (${parentFkCol}, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`,
+        params
+    );
+}
+
 async function buscarEstoquesPorProdutos(produtoIds) {
     if (produtoIds.length === 0) return [];
     const ids = [...new Set(produtoIds.filter(Boolean))];
@@ -407,10 +439,13 @@ async function checkDup(tabela, campo, idLoja, data, excludeId = null) {
 module.exports = {
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
+    buildChildRowsInsertByParentIdQuery,
     floatVal,
     normalizeFiltroId,
     normalizeNome,
     parseQtdField,
+    parsePositiveInt,
+    parseIdOrRespond,
     textoContem,
     parseStatusAtivo,
     hojeSaoPauloStr,

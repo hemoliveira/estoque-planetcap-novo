@@ -6,6 +6,8 @@ const {
     getMapeamentosRelatorios,
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
+    buildChildRowsInsertByParentIdQuery,
+    parseIdOrRespond,
     handleCollectionList,
     getOne,
     checkDup
@@ -74,19 +76,21 @@ router.post("/contagens/nova", async (req, res) => {
 router.post("/contagens/editar", async (req, res) => {
     try {
         const { id, data, loja, codigo, quantidade } = req.body;
+        const numericId = parseIdOrRespond(res, id);
+        if (!numericId) return;
         const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
         const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
-            sql("SELECT * FROM contagem WHERE id = $1 LIMIT 1", [id]),
-            sql(`SELECT id_produto AS "idProduto", quantidade FROM contagem_produto WHERE id_contagem = $1`, [id]),
+            sql("SELECT * FROM contagem WHERE id = $1 LIMIT 1", [numericId]),
+            sql(`SELECT id_produto AS "idProduto", quantidade FROM contagem_produto WHERE id_contagem = $1`, [numericId]),
             validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true })
         ]);
         if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Contagem não encontrada!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const old = oldRows[0]; const { id: idLoja } = storeVal; const itens = itemVal.items;
-        if (await checkDup("contagens", "id_loja", idLoja, dateVal.date, id))
+        if (await checkDup("contagens", "id_loja", idLoja, dateVal.date, numericId))
             return res.json({ success: false, errors: { reason: "Já existe uma Contagem para esta loja com esta data!" } });
 
         // Ajusta o estoque só pela diferença entre a contagem antiga e a nova,
@@ -107,20 +111,11 @@ router.post("/contagens/editar", async (req, res) => {
 
         // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
         // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).
-        const statements = [sql(`DELETE FROM contagem_produto WHERE id_contagem = $1`, [id])];
-        if (itens.length > 0) {
-            const valueStrings = [];
-            const params = [];
-            let paramIndex = 1;
-            for (const item of itens) {
-                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-                params.push(id, item.idProduto, item.quantidade);
-                paramIndex += 3;
-            }
-            statements.push(sql(`INSERT INTO contagem_produto (id_contagem, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params));
-        }
+        const statements = [sql(`DELETE FROM contagem_produto WHERE id_contagem = $1`, [numericId])];
+        const insertItensQuery = buildChildRowsInsertByParentIdQuery("contagem_produto", "id_contagem", numericId, itens);
+        if (insertItensQuery) statements.push(insertItensQuery);
         statements.push(sql(`UPDATE contagem SET id_loja=$1,data=$2::date,usuario=$3 WHERE id=$4`,
-            [idLoja, dateVal.date, username, id]));
+            [idLoja, dateVal.date, username, numericId]));
         const stockQuery = buildStockDeltaQuery(deltas);
         if (stockQuery) statements.push(stockQuery);
         await sql.transaction(statements);
@@ -130,15 +125,17 @@ router.post("/contagens/editar", async (req, res) => {
 
 router.post("/contagens/deletar", async (req, res) => {
     try {
+        const numericId = parseIdOrRespond(res, req.body && req.body.id);
+        if (!numericId) return;
         const [rows, itemRows] = await Promise.all([
-            sql`SELECT * FROM contagem WHERE id = ${req.body.id} LIMIT 1`,
-            sql`SELECT id_produto AS "idProduto", quantidade FROM contagem_produto WHERE id_contagem = ${req.body.id}`
+            sql`SELECT * FROM contagem WHERE id = ${numericId} LIMIT 1`,
+            sql`SELECT id_produto AS "idProduto", quantidade FROM contagem_produto WHERE id_contagem = ${numericId}`
         ]);
         if (rows.length === 0) return res.json({ success: true });
 
         // DELETE (que já faz CASCADE nos itens filhos via FK) + reversão do
         // estoque em 1 transação atômica.
-        const statements = [sql`DELETE FROM contagem WHERE id = ${req.body.id}`];
+        const statements = [sql`DELETE FROM contagem WHERE id = ${numericId}`];
         const stockQuery = buildStockDeltaQuery(itemRows.map(i => ({ idLoja: rows[0].id_loja, idProduto: i.idProduto, delta: -i.quantidade })));
         if (stockQuery) statements.push(stockQuery);
         await sql.transaction(statements);
