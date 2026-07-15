@@ -194,7 +194,7 @@ CREATE TABLE IF NOT EXISTS movimento (
   movimento_total     NUMERIC(10,2) DEFAULT 0,
   planos              NUMERIC(10,2) DEFAULT 0,
   criacoes            NUMERIC(10,2) DEFAULT 0,
-  acessorios          NUMERIC(10,2) DEFAULT 0,
+  planos_entrada      NUMERIC(10,2) DEFAULT 0,
   costuras            NUMERIC(10,2) DEFAULT 0,
   costuras_entrada    NUMERIC(10,2) DEFAULT 0,
   moda_praia          NUMERIC(10,2) DEFAULT 0,

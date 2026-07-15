@@ -272,7 +272,7 @@ router.post("/resumo-mensal", async (req, res) => {
             const row = { data: d, lojas: {} };
             lojasPermitidas.forEach(l => {
                 row.lojas[l.nome] = financeiro[d][l.id] || {
-                    movimentoTotal: 0, planos: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0,
+                    movimentoTotal: 0, planos: 0, criacoes: 0, planosEntrada: 0, costuras: 0, modaPraia: 0,
                     visaCredito: 0, visaDebito: 0, masterCredito: 0, masterDebito: 0,
                     depositoDinheiro: 0, depositoCheque: 0,
                     pixTed: 0, boleto: 0,
@@ -304,7 +304,7 @@ router.post("/resumo-mensal-loja", async (req, res) => {
         const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
         const rows = await sql`
       SELECT data::text AS data,
-             movimento_total, planos, criacoes, acessorios, costuras, costuras_entrada, moda_praia,
+             movimento_total, planos, criacoes, planos_entrada, costuras, costuras_entrada, moda_praia,
              deposito_dinheiro, deposito_cheque, pix_ted, boleto,
              qtde_bones_bordados, qtde_bones_lisos, observacoes
       FROM movimento
@@ -319,7 +319,7 @@ router.post("/resumo-mensal-loja", async (req, res) => {
                 movimentoTotal: parseFloat(r.movimento_total) || 0,
                 planos: parseFloat(r.planos) || 0,
                 criacoes: parseFloat(r.criacoes) || 0,
-                acessorios: parseFloat(r.acessorios) || 0,
+                planosEntrada: parseFloat(r.planos_entrada) || 0,
                 costuras: parseFloat(r.costuras) || 0,
                 costurasEntrada: parseFloat(r.costuras_entrada) || 0,
                 modaPraia: parseFloat(r.moda_praia) || 0,

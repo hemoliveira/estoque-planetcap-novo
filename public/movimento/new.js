@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', function() {
         movimentoTotal: document.getElementById('mov-total'),
         planos: document.getElementById('mov-planos'),
         criacoes: document.getElementById('mov-criacoes'),
-        acessorios: document.getElementById('mov-acessorios'),
+        planosEntrada: document.getElementById('mov-planosEntrada'),
         costuras: document.getElementById('mov-costuras'),
         costurasEntrada: document.getElementById('mov-costurasEntrada'),
         modaPraia: document.getElementById('mov-modaPraia'),

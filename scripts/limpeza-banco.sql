@@ -125,7 +125,7 @@ WHERE data_hora < (NOW() AT TIME ZONE 'America/Sao_Paulo') - INTERVAL '3 months'
 SELECT m.*
 FROM movimento m
 WHERE m.movimento_total = 0
-  AND m.planos = 0 AND m.criacoes = 0 AND m.acessorios = 0
+  AND m.planos = 0 AND m.criacoes = 0 AND m.planos_entrada = 0
   AND m.costuras = 0 AND m.moda_praia = 0
   AND m.visa_credito = 0 AND m.visa_debito = 0
   AND m.master_credito = 0 AND m.master_debito = 0
@@ -137,7 +137,7 @@ WHERE m.movimento_total = 0
 
 -- DELETE FROM movimento m
 -- WHERE m.movimento_total = 0
---   AND m.planos = 0 AND m.criacoes = 0 AND m.acessorios = 0
+--   AND m.planos = 0 AND m.criacoes = 0 AND m.planos_entrada = 0
 --   AND m.costuras = 0 AND m.moda_praia = 0
 --   AND m.visa_credito = 0 AND m.visa_debito = 0
 --   AND m.master_credito = 0 AND m.master_debito = 0

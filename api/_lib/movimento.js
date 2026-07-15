@@ -27,7 +27,7 @@ const MONEY_FIELDS = [
     ["movimentoTotal", "Movimento TOTAL"],
     ["planos", "Planos"],
     ["criacoes", "Criações"],
-    ["acessorios", "Acessórios"],
+    ["planosEntrada", "Planos Entrada"],
     ["costuras", "Costuras"],
     ["costurasEntrada", "Costuras Entrada"],
     ["modaPraia", "Moda Praia"],
@@ -76,7 +76,7 @@ router.get("/movimentacoes", async (req, res) => {
 
         const rows = await sql(
             `SELECT id, data::text AS data, id_loja,
-              movimento_total, planos, criacoes, acessorios, costuras, costuras_entrada, moda_praia,
+              movimento_total, planos, criacoes, planos_entrada, costuras, costuras_entrada, moda_praia,
               visa_credito, visa_debito, master_credito, master_debito,
               deposito_dinheiro, deposito_cheque,
               pix_ted, boleto,
@@ -177,7 +177,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
         const statements = [sql`
       INSERT INTO movimento (
         id_loja, data, usuario,
-        movimento_total, planos, criacoes, acessorios, costuras, costuras_entrada, moda_praia,
+        movimento_total, planos, criacoes, planos_entrada, costuras, costuras_entrada, moda_praia,
         visa_credito, visa_debito, master_credito, master_debito,
         deposito_dinheiro, deposito_cheque,
         pix_ted, boleto,
@@ -186,7 +186,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
       VALUES (
         ${idLoja}, ${formattedDate}, ${username || "sistema"},
         ${m.movimentoTotal}, ${m.planos}, ${m.criacoes},
-        ${m.acessorios}, ${m.costuras}, ${m.costurasEntrada}, ${m.modaPraia},
+        ${m.planosEntrada}, ${m.costuras}, ${m.costurasEntrada}, ${m.modaPraia},
         ${m.visaCredito}, ${m.visaDebito},
         ${m.masterCredito}, ${m.masterDebito},
         ${m.depositoDinheiro}, ${m.depositoCheque},
@@ -282,7 +282,7 @@ router.post("/movimentacoes/editar", async (req, res) => {
       UPDATE movimento SET
         id_loja = ${idLoja}, data = ${formattedDate}, usuario = ${username || "sistema"},
         movimento_total = ${m.movimentoTotal}, planos = ${m.planos},
-        criacoes = ${m.criacoes}, acessorios = ${m.acessorios},
+        criacoes = ${m.criacoes}, planos_entrada = ${m.planosEntrada},
         costuras = ${m.costuras}, costuras_entrada = ${m.costurasEntrada}, moda_praia = ${m.modaPraia},
         visa_credito = ${m.visaCredito}, visa_debito = ${m.visaDebito},
         master_credito = ${m.masterCredito}, master_debito = ${m.masterDebito},
