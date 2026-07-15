@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', function() {
         criacoes: document.getElementById('mov-criacoes'),
         acessorios: document.getElementById('mov-acessorios'),
         costuras: document.getElementById('mov-costuras'),
+        costurasEntrada: document.getElementById('mov-costurasEntrada'),
         modaPraia: document.getElementById('mov-modaPraia'),
         visaCredito: document.getElementById('mov-visaCredito'),
         visaDebito: document.getElementById('mov-visaDebito'),

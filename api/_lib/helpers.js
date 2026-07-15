@@ -286,7 +286,7 @@ async function buscarProdutosPorIds(produtoIds) {
 
 // ── Resumo financeiro (usado por relatórios) ──────────────────────────────────
 
-// Mapeia os 14 campos financeiros/quantidade de uma linha de `movimento`
+// Mapeia os 15 campos financeiros/quantidade de uma linha de `movimento`
 // (snake_case do banco) para o formato camelCase usado pela API. Compartilhado
 // entre GET /movimentacoes, GET /movimentacoes/:id e obterResumoFinanceiro.
 function mapMovimentoValores(r) {
@@ -296,6 +296,7 @@ function mapMovimentoValores(r) {
         criacoes: parseFloat(r.criacoes) || 0,
         acessorios: parseFloat(r.acessorios) || 0,
         costuras: parseFloat(r.costuras) || 0,
+        costurasEntrada: parseFloat(r.costuras_entrada) || 0,
         modaPraia: parseFloat(r.moda_praia) || 0,
         visaCredito: parseFloat(r.visa_credito) || 0,
         visaDebito: parseFloat(r.visa_debito) || 0,
@@ -315,7 +316,7 @@ const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
 
     const rows = await sql`
     SELECT data::text AS data, id_loja,
-           movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
+           movimento_total, planos, criacoes, acessorios, costuras, costuras_entrada, moda_praia,
            visa_credito, visa_debito, master_credito, master_debito,
            deposito_dinheiro, deposito_cheque,
            pix_ted, boleto, qtde_bones_bordados, qtde_bones_lisos
