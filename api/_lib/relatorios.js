@@ -304,7 +304,7 @@ router.post("/resumo-mensal-loja", async (req, res) => {
         const { dataIStr, dataFStr } = resolveDateRange(dataInicial, dataFinal);
         const rows = await sql`
       SELECT data::text AS data,
-             movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
+             movimento_total, planos, criacoes, acessorios, costuras, costuras_entrada, moda_praia,
              deposito_dinheiro, deposito_cheque, pix_ted, boleto,
              qtde_bones_bordados, qtde_bones_lisos, observacoes
       FROM movimento
@@ -321,6 +321,7 @@ router.post("/resumo-mensal-loja", async (req, res) => {
                 criacoes: parseFloat(r.criacoes) || 0,
                 acessorios: parseFloat(r.acessorios) || 0,
                 costuras: parseFloat(r.costuras) || 0,
+                costurasEntrada: parseFloat(r.costuras_entrada) || 0,
                 modaPraia: parseFloat(r.moda_praia) || 0,
                 qtdeBonesBordados: parseInt(r.qtde_bones_bordados) || 0,
                 qtdeBonesLisos: parseInt(r.qtde_bones_lisos) || 0,

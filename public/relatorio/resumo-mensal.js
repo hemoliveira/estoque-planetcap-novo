@@ -63,7 +63,7 @@
                 html += '<tr>';
                 html += '<th rowspan="2" style="vertical-align: middle; border-bottom: 2px solid rgba(37, 99, 235, 0.08); text-align: center;">Data</th>';
                 data.lojas.forEach(l => {
-                    html += `<th colspan="8" style="text-align: center; border-bottom: 1px solid rgba(37, 99, 235, 0.08);">${l.nome}</th>`;
+                    html += `<th colspan="9" style="text-align: center; border-bottom: 1px solid rgba(37, 99, 235, 0.08);">${l.nome}</th>`;
                 });
                 html += '</tr>';
 
@@ -73,18 +73,19 @@
                     html += '<th style="font-size: 11px;">Mov. Total</th>';
                     html += '<th style="font-size: 11px;">BB</th>';
                     html += '<th style="font-size: 11px;">BL</th>';
-                    html += '<th style="font-size: 11px;">PL</th>';
-                    html += '<th style="font-size: 11px;">CRIA</th>';
-                    html += '<th style="font-size: 11px;">ACESS</th>';
-                    html += '<th style="font-size: 11px;">COSTU</th>';
-                    html += '<th style="font-size: 11px;">MODA PRAIA</th>';
+                    html += '<th style="font-size: 11px;">Planos</th>';
+                    html += '<th style="font-size: 11px;">Criações</th>';
+                    html += '<th style="font-size: 11px;">Acessórios</th>';
+                    html += '<th style="font-size: 11px;">Costuras</th>';
+                    html += '<th style="font-size: 11px;">Moda Praia</th>';
+                    html += '<th style="font-size: 11px;">Costuras Entrada</th>';
                 });
                 html += '</tr>';
 
                 const totaisLojas = {};
                 data.lojas.forEach(l => {
                     totaisLojas[l.nome] = {
-                        movimentoTotal: 0, bb: 0, bl: 0, plans: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0
+                        movimentoTotal: 0, bb: 0, bl: 0, plans: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0, costurasEntrada: 0
                     };
                 });
 
@@ -103,6 +104,7 @@
                         html += `<td style="text-align: right;">${ljInfo.acessorios ? formatDecimal(ljInfo.acessorios) : '-'}</td>`;
                         html += `<td style="text-align: right;">${ljInfo.costuras ? formatDecimal(ljInfo.costuras) : '-'}</td>`;
                         html += `<td style="text-align: right;">${ljInfo.modaPraia ? formatDecimal(ljInfo.modaPraia) : '-'}</td>`;
+                        html += `<td style="text-align: right;">${ljInfo.costurasEntrada ? formatDecimal(ljInfo.costurasEntrada) : '-'}</td>`;
 
                         totaisLojas[l.nome].movimentoTotal += (ljInfo.movimentoTotal || 0);
                         totaisLojas[l.nome].bb += (ljInfo.qtdeBonesBordados || 0);
@@ -112,12 +114,13 @@
                         totaisLojas[l.nome].acessorios += (ljInfo.acessorios || 0);
                         totaisLojas[l.nome].costuras += (ljInfo.costuras || 0);
                         totaisLojas[l.nome].modaPraia += (ljInfo.modaPraia || 0);
+                        totaisLojas[l.nome].costurasEntrada += (ljInfo.costurasEntrada || 0);
                     });
                     html += '</tr>';
                 });
 
                 const totaisGerais = {
-                    movimentoTotal: 0, bb: 0, bl: 0, plans: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0
+                    movimentoTotal: 0, bb: 0, bl: 0, plans: 0, criacoes: 0, acessorios: 0, costuras: 0, modaPraia: 0, costurasEntrada: 0
                 };
 
                 html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
@@ -132,6 +135,7 @@
                     html += `<td style="text-align: right;">${formatDecimal(tot.acessorios)}</td>`;
                     html += `<td style="text-align: right;">${formatDecimal(tot.costuras)}</td>`;
                     html += `<td style="text-align: right;">${formatDecimal(tot.modaPraia)}</td>`;
+                    html += `<td style="text-align: right;">${formatDecimal(tot.costurasEntrada)}</td>`;
 
                     totaisGerais.movimentoTotal += tot.movimentoTotal;
                     totaisGerais.bb += tot.bb;
@@ -141,6 +145,7 @@
                     totaisGerais.acessorios += tot.acessorios;
                     totaisGerais.costuras += tot.costuras;
                     totaisGerais.modaPraia += tot.modaPraia;
+                    totaisGerais.costurasEntrada += tot.costurasEntrada;
                 });
                 html += '</tr>';
                 html += '</tbody>';
@@ -156,7 +161,8 @@
                     ['TOTAL CRIACOES', formatDecimal(totaisGerais.criacoes)],
                     ['TOTAL ACESSORIOS', formatDecimal(totaisGerais.acessorios)],
                     ['TOTAL COSTURAS', formatDecimal(totaisGerais.costuras)],
-                    ['TOTAL MODA PRAIA', formatDecimal(totaisGerais.modaPraia)]
+                    ['TOTAL MODA PRAIA', formatDecimal(totaisGerais.modaPraia)],
+                    ['TOTAL COSTURAS ENTRADA', formatDecimal(totaisGerais.costurasEntrada)]
                 ];
                 let totaisHtml = '';
                 totaisItens.forEach(([label, valor]) => {
