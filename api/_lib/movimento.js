@@ -34,8 +34,6 @@ const MONEY_FIELDS = [
     ["visaDebito", "VISA Débito"],
     ["masterCredito", "MASTER Crédito"],
     ["masterDebito", "MASTER Débito"],
-    ["amexCredito", "AMEX Crédito"],
-    ["hipercardCredito", "HIPERCARD Crédito"],
     ["depositoDinheiro", "Dinheiro p/Depósito"],
     ["depositoCheque", "Cheque p/Depósito"],
     ["pixTed", "PIX/TED"],
@@ -79,7 +77,7 @@ router.get("/movimentacoes", async (req, res) => {
             `SELECT id, data::text AS data, id_loja,
               movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
               visa_credito, visa_debito, master_credito, master_debito,
-              amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
+              deposito_dinheiro, deposito_cheque,
               pix_ted, boleto,
               qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes
        FROM movimento
@@ -180,7 +178,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
         id_loja, data, usuario,
         movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
         visa_credito, visa_debito, master_credito, master_debito,
-        amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
+        deposito_dinheiro, deposito_cheque,
         pix_ted, boleto,
         qtde_bones_bordados, qtde_bones_lisos, despesas, observacoes
       )
@@ -190,7 +188,6 @@ router.post("/movimentacoes/nova", async (req, res) => {
         ${m.acessorios}, ${m.costuras}, ${m.modaPraia},
         ${m.visaCredito}, ${m.visaDebito},
         ${m.masterCredito}, ${m.masterDebito},
-        ${m.amexCredito}, ${m.hipercardCredito},
         ${m.depositoDinheiro}, ${m.depositoCheque},
         ${m.pixTed}, ${m.boleto},
         ${qtdBordados}, ${qtdLisos},
@@ -288,7 +285,6 @@ router.post("/movimentacoes/editar", async (req, res) => {
         costuras = ${m.costuras}, moda_praia = ${m.modaPraia},
         visa_credito = ${m.visaCredito}, visa_debito = ${m.visaDebito},
         master_credito = ${m.masterCredito}, master_debito = ${m.masterDebito},
-        amex_credito = ${m.amexCredito}, hipercard_credito = ${m.hipercardCredito},
         deposito_dinheiro = ${m.depositoDinheiro}, deposito_cheque = ${m.depositoCheque},
         pix_ted = ${m.pixTed}, boleto = ${m.boleto},
         qtde_bones_bordados = ${qtdBordados}, qtde_bones_lisos = ${qtdLisos},

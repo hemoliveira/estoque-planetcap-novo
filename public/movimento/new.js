@@ -13,8 +13,6 @@ document.addEventListener('DOMContentLoaded', function() {
         visaDebito: document.getElementById('mov-visaDebito'),
         masterCredito: document.getElementById('mov-masterCredito'),
         masterDebito: document.getElementById('mov-masterDebito'),
-        amexCredito: document.getElementById('mov-amexCredito'),
-        hipercardCredito: document.getElementById('mov-hipercardCredito'),
         depositoDinheiro: document.getElementById('mov-depositoDinheiro'),
         depositoCheque: document.getElementById('mov-depositoCheque'),
         pixTed: document.getElementById('mov-pixTed'),

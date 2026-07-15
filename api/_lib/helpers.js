@@ -286,7 +286,7 @@ async function buscarProdutosPorIds(produtoIds) {
 
 // ── Resumo financeiro (usado por relatórios) ──────────────────────────────────
 
-// Mapeia os 16 campos financeiros/quantidade de uma linha de `movimento`
+// Mapeia os 14 campos financeiros/quantidade de uma linha de `movimento`
 // (snake_case do banco) para o formato camelCase usado pela API. Compartilhado
 // entre GET /movimentacoes, GET /movimentacoes/:id e obterResumoFinanceiro.
 function mapMovimentoValores(r) {
@@ -301,8 +301,6 @@ function mapMovimentoValores(r) {
         visaDebito: parseFloat(r.visa_debito) || 0,
         masterCredito: parseFloat(r.master_credito) || 0,
         masterDebito: parseFloat(r.master_debito) || 0,
-        amexCredito: parseFloat(r.amex_credito) || 0,
-        hipercardCredito: parseFloat(r.hipercard_credito) || 0,
         depositoDinheiro: parseFloat(r.deposito_dinheiro) || 0,
         depositoCheque: parseFloat(r.deposito_cheque) || 0,
         pixTed: parseFloat(r.pix_ted) || 0,
@@ -319,7 +317,7 @@ const obterResumoFinanceiro = async (DATA_INICIAL, DATA_FINAL) => {
     SELECT data::text AS data, id_loja,
            movimento_total, planos, criacoes, acessorios, costuras, moda_praia,
            visa_credito, visa_debito, master_credito, master_debito,
-           amex_credito, hipercard_credito, deposito_dinheiro, deposito_cheque,
+           deposito_dinheiro, deposito_cheque,
            pix_ted, boleto, qtde_bones_bordados, qtde_bones_lisos
     FROM movimento
     WHERE data >= ${dataIStr}::date AND data <= ${dataFStr}::date

@@ -202,8 +202,6 @@ CREATE TABLE IF NOT EXISTS movimento (
   visa_debito         NUMERIC(10,2) DEFAULT 0,
   master_credito      NUMERIC(10,2) DEFAULT 0,
   master_debito       NUMERIC(10,2) DEFAULT 0,
-  amex_credito        NUMERIC(10,2) DEFAULT 0,
-  hipercard_credito   NUMERIC(10,2) DEFAULT 0,
   deposito_dinheiro   NUMERIC(10,2) DEFAULT 0,
   deposito_cheque     NUMERIC(10,2) DEFAULT 0,
 

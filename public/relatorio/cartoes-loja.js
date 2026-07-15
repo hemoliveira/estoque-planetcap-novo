@@ -99,14 +99,12 @@
             html += '<th>Visa Deb</th>';
             html += '<th>Master Cred</th>';
             html += '<th>Master Deb</th>';
-            html += '<th>Amex</th>';
-            html += '<th>Hipercard</th>';
             html += '<th>PIX/TED</th>';
             html += '<th>Boleto</th>';
             html += '<th style="font-weight: bold;">Total</th>';
             html += '</tr>';
 
-            let totVC = 0, totVD = 0, totMC = 0, totMD = 0, totAX = 0, totHC = 0, totPixTed = 0, totBoleto = 0, totT = 0;
+            let totVC = 0, totVD = 0, totMC = 0, totMD = 0, totPixTed = 0, totBoleto = 0, totT = 0;
 
             data.results.forEach(rec => {
                 const formattedDate = EstoqueDOM.formatDateBR(rec.data);
@@ -116,8 +114,6 @@
                 html += `<td style="text-align: right;">${rec.visaDebito ? formatDecimal(rec.visaDebito) : '-'}</td>`;
                 html += `<td style="text-align: right;">${rec.masterCredito ? formatDecimal(rec.masterCredito) : '-'}</td>`;
                 html += `<td style="text-align: right;">${rec.masterDebito ? formatDecimal(rec.masterDebito) : '-'}</td>`;
-                html += `<td style="text-align: right;">${rec.amexCredito ? formatDecimal(rec.amexCredito) : '-'}</td>`;
-                html += `<td style="text-align: right;">${rec.hipercardCredito ? formatDecimal(rec.hipercardCredito) : '-'}</td>`;
                 html += `<td style="text-align: right;">${rec.pixTed ? formatDecimal(rec.pixTed) : '-'}</td>`;
                 html += `<td style="text-align: right;">${rec.boleto ? formatDecimal(rec.boleto) : '-'}</td>`;
                 html += `<td style="text-align: right; font-weight: bold;">${formatDecimal(rec.total)}</td>`;
@@ -127,8 +123,6 @@
                 totVD += rec.visaDebito || 0;
                 totMC += rec.masterCredito || 0;
                 totMD += rec.masterDebito || 0;
-                totAX += rec.amexCredito || 0;
-                totHC += rec.hipercardCredito || 0;
                 totPixTed += rec.pixTed || 0;
                 totBoleto += rec.boleto || 0;
                 totT += rec.total || 0;
@@ -140,8 +134,6 @@
             html += `<td style="text-align: right;">${formatDecimal(totVD)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totMC)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totMD)}</td>`;
-            html += `<td style="text-align: right;">${formatDecimal(totAX)}</td>`;
-            html += `<td style="text-align: right;">${formatDecimal(totHC)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totPixTed)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totBoleto)}</td>`;
             html += `<td style="text-align: right;">${formatDecimal(totT)}</td>`;
