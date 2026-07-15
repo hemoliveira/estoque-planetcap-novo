@@ -96,8 +96,13 @@
                 html += '</tr>';
 
                 const totalGeralLojas = {};
-                data.lojas.forEach(l => { totalGeralLojas[l.nome] = 0; });
+                const custoGeralLojas = {};
+                data.lojas.forEach(l => {
+                    totalGeralLojas[l.nome] = 0;
+                    custoGeralLojas[l.nome] = 0;
+                });
                 let totalGeralTotal = 0;
+                let custoGeralTotal = 0;
 
                 let currentForn = '';
                 data.results.forEach(rec => {
@@ -117,10 +122,12 @@
                         const qtd = rec.lojas[l.nome] || 0;
                         html += `<td>${formatInt(qtd)}</td>`;
                         totalGeralLojas[l.nome] += qtd;
+                        custoGeralLojas[l.nome] += rec.valorCusto * qtd;
                     });
 
                     html += `<td style="font-weight: bold;">${formatInt(rec.total)}</td>`;
                     totalGeralTotal += rec.total;
+                    custoGeralTotal += rec.valorCusto * rec.total;
                     html += '</tr>';
                 });
 
@@ -131,6 +138,18 @@
                 });
                 html += `<td>${formatInt(totalGeralTotal)}</td>`;
                 html += '</tr>';
+
+                const perfilAtual = getCookie('perfil') || window.perfil;
+                if (perfilAtual === 'ADMINISTRADOR') {
+                    // CUSTO TOTAL Row
+                    html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
+                    html += '<td colspan="4" style="text-align: left;">CUSTO TOTAL</td>';
+                    data.lojas.forEach(l => {
+                        html += `<td>${formatDecimal(custoGeralLojas[l.nome])}</td>`;
+                    });
+                    html += `<td>${formatDecimal(custoGeralTotal)}</td>`;
+                    html += '</tr>';
+                }
                 html += '</tbody>';
                 html += '</table>';
 

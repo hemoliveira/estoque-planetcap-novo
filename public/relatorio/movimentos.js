@@ -95,8 +95,16 @@
                 html += '</tr>';
 
                 const totalGeralLojas = {};
-                data.lojas.forEach(l => { totalGeralLojas[l.nome] = 0; });
+                const custoGeralLojas = {};
+                const vendaGeralLojas = {};
+                data.lojas.forEach(l => {
+                    totalGeralLojas[l.nome] = 0;
+                    custoGeralLojas[l.nome] = 0;
+                    vendaGeralLojas[l.nome] = 0;
+                });
                 let totalGeralTotal = 0;
+                let custoGeralTotal = 0;
+                let vendaGeralTotal = 0;
 
                 let currentForn = '';
                 data.results.forEach(rec => {
@@ -116,10 +124,14 @@
                         const qtd = rec.lojas[l.nome] || 0;
                         html += `<td style="text-align: center;">${formatInt(qtd)}</td>`;
                         totalGeralLojas[l.nome] += qtd;
+                        custoGeralLojas[l.nome] += rec.valorCusto * qtd;
+                        vendaGeralLojas[l.nome] += rec.valorVenda * qtd;
                     });
 
                     html += `<td style="text-align: center; font-weight: bold;">${formatInt(rec.total)}</td>`;
                     totalGeralTotal += rec.total;
+                    custoGeralTotal += rec.valorCusto * rec.total;
+                    vendaGeralTotal += rec.valorVenda * rec.total;
                     html += '</tr>';
                 });
 
@@ -130,6 +142,27 @@
                 });
                 html += `<td style="text-align: center;">${formatInt(totalGeralTotal)}</td>`;
                 html += '</tr>';
+
+                const perfilAtual = getCookie('perfil') || window.perfil;
+                if (perfilAtual === 'ADMINISTRADOR') {
+                    // CUSTO TOTAL Row
+                    html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
+                    html += '<td colspan="4">CUSTO TOTAL</td>';
+                    data.lojas.forEach(l => {
+                        html += `<td style="text-align: center;">${formatDecimal(custoGeralLojas[l.nome])}</td>`;
+                    });
+                    html += `<td style="text-align: center;">${formatDecimal(custoGeralTotal)}</td>`;
+                    html += '</tr>';
+
+                    // VENDA TOTAL Row
+                    html += '<tr style="font-weight: bold; background-color: #f1f5f9;">';
+                    html += '<td colspan="4">VENDA TOTAL</td>';
+                    data.lojas.forEach(l => {
+                        html += `<td style="text-align: center;">${formatDecimal(vendaGeralLojas[l.nome])}</td>`;
+                    });
+                    html += `<td style="text-align: center;">${formatDecimal(vendaGeralTotal)}</td>`;
+                    html += '</tr>';
+                }
                 html += '</tbody>';
                 html += '</table>';
 
