@@ -46,7 +46,9 @@ Thumbs.db
 ehthumbs.db
 desktop.ini
 
-# Agentes e Inteligência Artificial (Antigravity)
+# Agentes e Inteligência Artificial (Antigravity / Claude)
 .gemini/
 .agents/
+.claude/
 .vercel
+
