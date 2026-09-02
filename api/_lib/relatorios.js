@@ -13,7 +13,8 @@ const {
     resolveLojaIdByNomeOuId,
     obterResumoFinanceiro,
     getLojaAccessFromUser,
-    COLLECTION_TABLE_MAP
+    COLLECTION_TABLE_MAP,
+    parseStatusAtivo
 } = require("./helpers");
 const { logRouteError } = require("./logger");
 
@@ -151,9 +152,10 @@ const processAcumuladoPorProduto = async (tabelaSql, req, res) => {
 
 router.post("/estoque-geral", async (req, res) => {
     try {
-        const { codigo, descricao, categoria, categoriaId, fornecedor, fornecedorId, periodo, lojaId } = req.body;
+        const { codigo, descricao, categoria, categoriaId, fornecedor, fornecedorId, periodo, lojaId, status } = req.body;
         const catId = normalizeFiltroId(categoriaId);
         const fornId = normalizeFiltroId(fornecedorId);
+        const statusAtivo = parseStatusAtivo(status);
 
         const { catMap, fornMap, fornOrdem, lojasList, lojaMap } = await getMapeamentosRelatorios();
         const { lojasPermitidas, isRestricted } = await resolveUserLojas(req.user, lojasList);
@@ -169,6 +171,7 @@ router.post("/estoque-geral", async (req, res) => {
         let pp = 1;
         if (catId) { pCond.push(`id_categoria = $${pp++}`); pParams.push(catId); }
         if (fornId) { pCond.push(`id_fornecedor = $${pp++}`); pParams.push(fornId); }
+        if (statusAtivo !== null) { pCond.push(`ativo = $${pp++}`); pParams.push(statusAtivo); }
         const prodRows = await sql(
             `SELECT id, codigo, descricao, valor_custo, valor_venda, id_categoria, id_fornecedor
        FROM produto WHERE ${pCond.length ? pCond.join(" AND ") : "1=1"}`,
@@ -228,7 +231,7 @@ router.post("/estoque-geral", async (req, res) => {
             });
         }
 
-        const results = produtos.reduce((acc, p) => {
+        const results = produtos.map(p => {
             const lojaEstoque = {};
             let totalEstoque = 0;
             lojasFiltered.forEach(l => {
@@ -236,11 +239,8 @@ router.post("/estoque-geral", async (req, res) => {
                 lojaEstoque[l.nome] = qtd;
                 totalEstoque += qtd;
             });
-            const temRegistro = lojasFiltered.some(l => estoqueMap[p.id] && estoqueMap[p.id][l.id] !== undefined);
-            if (totalEstoque === 0 && !temRegistro) return acc;
-            acc.push({ ...p, lojas: lojaEstoque, total: totalEstoque, vendasPeriodo: vendasPeriodoMap[p.id] || 0 });
-            return acc;
-        }, []);
+            return { ...p, lojas: lojaEstoque, total: totalEstoque, vendasPeriodo: vendasPeriodoMap[p.id] || 0 };
+        });
 
         results.sort(compareByFornecedorECodigo);
 

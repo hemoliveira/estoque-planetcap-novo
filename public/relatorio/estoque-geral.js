@@ -59,6 +59,7 @@
         const categoriaId = document.getElementById('filtro-categoria').value;
         const fornecedorId = document.getElementById('filtro-fornecedor').value;
         const lojaId = document.getElementById('filtro-loja').value;
+        const status = document.getElementById('filtro-status').value;
         const periodo = document.getElementById('filtro-periodo').value;
         const username = getCookie('usuario') || window.usuario;
         const perfilAtual = getCookie('perfil') || window.perfil;
@@ -71,6 +72,7 @@
             categoriaId: categoriaId || null,
             fornecedorId: fornecedorId || null,
             lojaId: lojaId || null,
+            status: status,
             periodo: isAdmin ? periodo : null
         };
 
