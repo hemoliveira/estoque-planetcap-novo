@@ -84,6 +84,11 @@ async function validateProductsAndQuantities(codes, quantities, options = {}) {
         return { success: true, items: [] };
     }
 
+    const repetido = cleanCods.find((c, i) => cleanCods.indexOf(c) !== i);
+    if (repetido) {
+        return { success: false, reason: `Produto repetido na lista: ${repetido}. Informe cada produto em uma única linha.` };
+    }
+
     const normalizedQts = [];
     for (let i = 0; i < cleanCods.length; i++) {
         const raw = qts[i];
@@ -102,10 +107,9 @@ async function validateProductsAndQuantities(codes, quantities, options = {}) {
     }
 
     try {
-        const uniqueCods = [...new Set(cleanCods)];
         const rows = await sql`
       SELECT id, codigo, descricao, ativo FROM produto
-      WHERE codigo = ANY(${uniqueCods})
+      WHERE codigo = ANY(${cleanCods})
     `;
 
         const prodMap = {};

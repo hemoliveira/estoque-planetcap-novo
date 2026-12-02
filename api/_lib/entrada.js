@@ -63,7 +63,7 @@ router.post("/entradas/nova", async (req, res) => {
         try {
             results = await sql.transaction(statements);
         } catch (e) {
-            if (e.code === "23505") {
+            if (e.code === "23505" && e.constraint === "entrada_id_loja_data_key") {
                 return res.json({ success: false, errors: { reason: "Já existe uma Entrada para esta loja com esta data!" } });
             }
             throw e;

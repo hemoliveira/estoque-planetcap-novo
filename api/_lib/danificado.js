@@ -63,7 +63,7 @@ router.post("/danificados/nova", async (req, res) => {
         try {
             results = await sql.transaction(statements);
         } catch (e) {
-            if (e.code === "23505") {
+            if (e.code === "23505" && e.constraint === "danificado_id_loja_data_key") {
                 return res.json({ success: false, errors: { reason: "Já existe um registro para esta loja com esta data!" } });
             }
             throw e;
