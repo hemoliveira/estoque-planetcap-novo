@@ -5,6 +5,7 @@ if (process.env.NODE_ENV !== "production") {
 const express = require("express");
 const cors = require("cors");
 const { validateAuthToken } = require("./_lib/auth");
+const { rotaPermitida } = require("./_lib/permissoes");
 const { logger, logRouteError } = require("./_lib/logger");
 
 function getCookieFromHeader(header, name) {
@@ -87,6 +88,9 @@ app.use(async (req, res, next) => {
       return res.status(401).json({ success: false, errors: { reason: "Sessão inválida ou expirada." } });
     }
     req.user = user;
+    if (!rotaPermitida(user, req.method, req.path)) {
+      return res.status(403).json({ success: false, errors: { reason: "Acesso não permitido para o seu perfil." } });
+    }
     next();
   } catch (error) {
     await logRouteError(req, error);

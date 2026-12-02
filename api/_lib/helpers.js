@@ -121,6 +121,13 @@ function getLojaAccessFromUser(user) {
     return { exists: true, isAdmin, lojaIds: isAdmin ? null : (user.lojas || []) };
 }
 
+// Nega quando não há usuário autenticado; ADMINISTRADOR acessa todas as lojas.
+function podeAcessarLoja(user, idLoja) {
+    const { exists, lojaIds } = getLojaAccessFromUser(user);
+    if (!exists) return false;
+    return lojaIds === null || lojaIds.map(String).includes(String(idLoja));
+}
+
 // ── Cache de mapeamentos ──────────────────────────────────────────────────────
 
 let cacheMapeamentosPromise = null;
@@ -349,6 +356,7 @@ const handleCollectionList = async (tabelaSql, req, res) => {
         }
 
         const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
+        if (lojaIdFiltro && !podeAcessarLoja(req.user, lojaIdFiltro)) return res.json({ total: 0, results: [] });
         const singularTable = COLLECTION_TABLE_MAP[tabelaSql] || tabelaSql;
         const params = [dataIStr, dataFStr];
         let extra = "";
@@ -453,6 +461,7 @@ module.exports = {
     resolveDateRange,
     resolveLojaIdByNomeOuId,
     getLojaAccessFromUser,
+    podeAcessarLoja,
     buscarEstoquesPorProdutos,
     buscarProdutosPorIds,
     getMapeamentosRelatorios,

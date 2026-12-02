@@ -8,6 +8,7 @@ const {
     getMapeamentosRelatorios,
     buildStockDeltaQuery,
     getLojaAccessFromUser,
+    podeAcessarLoja,
     parseQtdField,
     parseIdOrRespond
 } = require("./helpers");
@@ -38,6 +39,7 @@ router.get("/trocas", async (req, res) => {
         if (userLojas && userLojas.length === 0) return res.json({ total: 0, results: [] });
 
         const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
+        if (lojaIdFiltro && !podeAcessarLoja(req.user, lojaIdFiltro)) return res.json({ total: 0, results: [] });
         const params = [dataIStr, dataFStr];
         let extra = "";
         if (lojaIdFiltro) {
@@ -82,7 +84,7 @@ router.get("/trocas/:id", async (req, res) => {
             sql`SELECT *, data::text AS data_str FROM troca WHERE id = ${numericId} LIMIT 1`,
             getMapeamentosRelatorios()
         ]);
-        if (rows.length === 0) return res.status(404).json({ success: false, errors: { reason: "Troca não encontrada!" } });
+        if (rows.length === 0 || !podeAcessarLoja(req.user, rows[0].id_loja)) return res.status(404).json({ success: false, errors: { reason: "Troca não encontrada!" } });
         const r = rows[0];
         res.json({
             id: r.id, idLoja: r.id_loja, data: r.data_str,
@@ -113,7 +115,7 @@ router.post("/trocas/nova", async (req, res) => {
         if (!codE || !codS) return res.json({ success: false, errors: { reason: "Códigos dos produtos (Entrou e Saiu) são obrigatórios." } });
 
         const [storeVal, produtos] = await Promise.all([
-            validateStoreByName(loja),
+            validateStoreByName(loja, req.user),
             buscarProdutosTroca(codE, codS)
         ]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
@@ -177,10 +179,10 @@ router.post("/trocas/editar", async (req, res) => {
 
         const [oldRows, storeVal, produtos] = await Promise.all([
             sql`SELECT * FROM troca WHERE id = ${numericId} LIMIT 1`,
-            validateStoreByName(loja),
+            validateStoreByName(loja, req.user),
             buscarProdutosTroca(codE, codS)
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Troca não encontrada!" } });
+        if (oldRows.length === 0 || !podeAcessarLoja(req.user, oldRows[0].id_loja)) return res.json({ success: false, errors: { reason: "Troca não encontrada!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         const pe = produtos.produtoEntrada;
         const ps = produtos.produtoSaida;
@@ -226,6 +228,7 @@ router.post("/trocas/deletar", async (req, res) => {
         if (!numericId) return;
         const rows = await sql`SELECT * FROM troca WHERE id = ${numericId} LIMIT 1`;
         if (rows.length === 0) return res.json({ success: true });
+        if (!podeAcessarLoja(req.user, rows[0].id_loja)) return res.json({ success: false, errors: { reason: "Troca não encontrada!" } });
         const d = rows[0];
 
         // DELETE + reversão do estoque em 1 transação atômica.

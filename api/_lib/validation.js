@@ -1,4 +1,4 @@
-const { getMapeamentosRelatorios, hojeSaoPauloStr } = require("./helpers");
+const { getMapeamentosRelatorios, hojeSaoPauloStr, podeAcessarLoja } = require("./helpers");
 const { sql } = require("./db");
 const { logErro } = require("./logger");
 
@@ -38,9 +38,9 @@ function validateAndFormatDate(dateStr) {
 }
 
 /**
- * Busca e valida se a loja existe pelo nome.
+ * Busca e valida se a loja existe pelo nome e se o usuário tem acesso a ela.
  */
-async function validateStoreByName(storeName) {
+async function validateStoreByName(storeName, user) {
     if (!storeName || typeof storeName !== "string") {
         return { success: false, reason: "Identificação da loja é obrigatória." };
     }
@@ -50,6 +50,9 @@ async function validateStoreByName(storeName) {
         const id = Object.keys(lojaMap).find(lojaId => lojaMap[lojaId].toUpperCase() === nomeFiltroUpper);
         if (!id) {
             return { success: false, reason: `Loja '${storeName}' inválida ou não encontrada.` };
+        }
+        if (!podeAcessarLoja(user, id)) {
+            return { success: false, reason: `Você não tem acesso à loja '${lojaMap[id]}'.` };
         }
         return { success: true, id, nome: lojaMap[id] };
     } catch (error) {

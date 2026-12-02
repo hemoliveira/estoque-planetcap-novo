@@ -64,7 +64,18 @@ function validateSessionToken(token) {
     });
 }
 
+// Páginas liberadas ao perfil LOJA. É só conveniência de navegação: quem
+// garante o acesso é a API (api/_lib/permissoes.js).
+const PAGINAS_LOJA = /^\/(index\.html)?$|^\/(auth|movimento|troca|danificado)\/|^\/relatorio\/estoque-geral\.html$/;
+
+function redirecionarSePaginaNegada() {
+    if (perfil === 'LOJA' && !PAGINAS_LOJA.test(window.location.pathname)) {
+        window.location.href = '/index.html';
+    }
+}
+
 function notifySessionReady() {
+    redirecionarSePaginaNegada();
     window.usuario = usuario;
     window.perfil = perfil;
     window.dispatchEvent(new CustomEvent('estoque:session-ready', {

@@ -41,7 +41,7 @@ router.post("/entradas/nova", async (req, res) => {
         const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
-        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { exigirAtivo: true })]);
+        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja, req.user), validateProductsAndQuantities(codigo, quantidade, { exigirAtivo: true })]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const { id: idLoja } = storeVal; const itens = itemVal.items;
@@ -84,7 +84,7 @@ router.post("/entradas/editar", async (req, res) => {
         const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
             sql(`SELECT * FROM entrada WHERE id = $1 LIMIT 1`, [numericId]),
             sql(`SELECT id_produto AS "idProduto", quantidade FROM entrada_produto WHERE id_entrada = $1`, [numericId]),
-            validateStoreByName(loja),
+            validateStoreByName(loja, req.user),
             validateProductsAndQuantities(codigo, quantidade)
         ]);
         if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Entrada não encontrada!" } });

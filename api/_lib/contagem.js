@@ -41,7 +41,7 @@ router.post("/contagens/nova", async (req, res) => {
         const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
-        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true, exigirAtivo: true })]);
+        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja, req.user), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true, exigirAtivo: true })]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const { id: idLoja } = storeVal; const itens = itemVal.items;
@@ -84,7 +84,7 @@ router.post("/contagens/editar", async (req, res) => {
         const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
             sql("SELECT * FROM contagem WHERE id = $1 LIMIT 1", [numericId]),
             sql(`SELECT id_produto AS "idProduto", quantidade FROM contagem_produto WHERE id_contagem = $1`, [numericId]),
-            validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true })
+            validateStoreByName(loja, req.user), validateProductsAndQuantities(codigo, quantidade, { allowNegative: true })
         ]);
         if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Contagem não encontrada!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });

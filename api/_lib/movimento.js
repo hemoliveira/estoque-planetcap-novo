@@ -11,6 +11,7 @@ const {
     buildChildrenInsertQuery,
     buildChildRowsInsertByParentIdQuery,
     getLojaAccessFromUser,
+    podeAcessarLoja,
     mapMovimentoValores,
     parseQtdField,
     parseIdOrRespond,
@@ -68,6 +69,7 @@ router.get("/movimentacoes", async (req, res) => {
         if (userLojas && userLojas.length === 0) return res.json({ total: 0, results: [] });
 
         const lojaIdFiltro = resolveLojaIdByNomeOuId(LOJA, lojaMap);
+        if (lojaIdFiltro && !podeAcessarLoja(req.user, lojaIdFiltro)) return res.json({ total: 0, results: [] });
         const params = [dataIStr, dataFStr];
         let extra = "";
         if (lojaIdFiltro) {
@@ -116,7 +118,7 @@ router.get("/movimentacoes/:id", async (req, res) => {
             sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${numericId} LIMIT 1`,
             getMapeamentosRelatorios()
         ]);
-        if (rows.length === 0) return res.status(404).json({ success: false, errors: { reason: "Movimento não encontrado!" } });
+        if (rows.length === 0 || !podeAcessarLoja(req.user, rows[0].id_loja)) return res.status(404).json({ success: false, errors: { reason: "Movimento não encontrado!" } });
         const r = rows[0];
 
         const itensRows = await sql`
@@ -149,7 +151,7 @@ router.post("/movimentacoes/nova", async (req, res) => {
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
 
         const [storeVal, itemVal] = await Promise.all([
-            validateStoreByName(loja),
+            validateStoreByName(loja, req.user),
             validateProductsAndQuantities(codigo, quantidade, { exigirAtivo: true })
         ]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
@@ -235,10 +237,10 @@ router.post("/movimentacoes/editar", async (req, res) => {
         const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
             sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${numericId} LIMIT 1`,
             sql`SELECT id_produto AS "idProduto", quantidade FROM movimento_produto WHERE id_movimento = ${numericId}`,
-            validateStoreByName(loja),
+            validateStoreByName(loja, req.user),
             validateProductsAndQuantities(codigo, quantidade)
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Movimento não encontrado!" } });
+        if (oldRows.length === 0 || !podeAcessarLoja(req.user, oldRows[0].id_loja)) return res.json({ success: false, errors: { reason: "Movimento não encontrado!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
 
@@ -312,6 +314,7 @@ router.post("/movimentacoes/deletar", async (req, res) => {
             sql`SELECT id_produto AS "idProduto", quantidade FROM movimento_produto WHERE id_movimento = ${numericId}`
         ]);
         if (rows.length === 0) return res.json({ success: true });
+        if (!podeAcessarLoja(req.user, rows[0].id_loja)) return res.json({ success: false, errors: { reason: "Movimento não encontrado!" } });
 
         // DELETE (que já faz CASCADE nos itens filhos via FK) + reversão do
         // estoque em 1 transação atômica.

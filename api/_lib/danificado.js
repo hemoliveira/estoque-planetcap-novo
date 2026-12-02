@@ -8,6 +8,7 @@ const {
     buildChildrenInsertQuery,
     buildChildRowsInsertByParentIdQuery,
     parseIdOrRespond,
+    podeAcessarLoja,
     handleCollectionList,
     getOne,
     checkDup
@@ -27,7 +28,7 @@ router.get("/danificados/:id", async (req, res) => {
     try {
         const { lojaMap } = await getMapeamentosRelatorios();
         const r = await getOne("danificados", req.params.id, lojaMap);
-        if (!r) return res.status(404).json({ success: false, errors: { reason: "Danificado não encontrado!" } });
+        if (!r || !podeAcessarLoja(req.user, r.idLoja)) return res.status(404).json({ success: false, errors: { reason: "Danificado não encontrado!" } });
         res.json(r);
     } catch (error) {
         await logRouteError(req, error);
@@ -41,7 +42,7 @@ router.post("/danificados/nova", async (req, res) => {
         const username = req.user?.username || "sistema";
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
-        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade, { exigirAtivo: true })]);
+        const [storeVal, itemVal] = await Promise.all([validateStoreByName(loja, req.user), validateProductsAndQuantities(codigo, quantidade, { exigirAtivo: true })]);
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const { id: idLoja } = storeVal; const itens = itemVal.items;
@@ -84,9 +85,9 @@ router.post("/danificados/editar", async (req, res) => {
         const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
             sql(`SELECT * FROM danificado WHERE id = $1 LIMIT 1`, [numericId]),
             sql(`SELECT id_produto AS "idProduto", quantidade FROM danificado_produto WHERE id_danificado = $1`, [numericId]),
-            validateStoreByName(loja), validateProductsAndQuantities(codigo, quantidade)
+            validateStoreByName(loja, req.user), validateProductsAndQuantities(codigo, quantidade)
         ]);
-        if (oldRows.length === 0) return res.json({ success: false, errors: { reason: "Danificado não encontrado!" } });
+        if (oldRows.length === 0 || !podeAcessarLoja(req.user, oldRows[0].id_loja)) return res.json({ success: false, errors: { reason: "Danificado não encontrado!" } });
         if (!storeVal.success) return res.json({ success: false, errors: { reason: storeVal.reason } });
         if (!itemVal.success) return res.json({ success: false, errors: { reason: itemVal.reason } });
         const old = oldRows[0]; const { id: idLoja } = storeVal; const itens = itemVal.items;
@@ -126,6 +127,7 @@ router.post("/danificados/deletar", async (req, res) => {
             sql(`SELECT id_produto AS "idProduto", quantidade FROM danificado_produto WHERE id_danificado = $1`, [numericId])
         ]);
         if (rows.length === 0) return res.json({ success: true });
+        if (!podeAcessarLoja(req.user, rows[0].id_loja)) return res.json({ success: false, errors: { reason: "Danificado não encontrado!" } });
 
         // DELETE (que já faz CASCADE nos itens filhos via FK) + reversão do
         // estoque em 1 transação atômica.
