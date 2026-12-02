@@ -38,7 +38,7 @@ $db = $match.Groups['db'].Value
 $directHost = $host_ -replace '-pooler\.', '.'
 
 # Pasta com os binarios portateis do PostgreSQL, usada como fallback quando pg_dump nao esta no PATH
-$fallbackBinDir = "C:\Users\hemoliveira\Documents\install\postgresql-18.4-2-windows-x64-binaries\bin"
+$fallbackBinDir = "C:\Users\hemoliveira\Documents\install\postgresql-18.7-1-windows-x64-binaries\bin"
 
 $pgDumpCmd = Get-Command pg_dump -ErrorAction SilentlyContinue
 if ($pgDumpCmd) {
