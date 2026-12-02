@@ -60,9 +60,9 @@ async function validateStoreByName(storeName) {
 
 /**
  * Valida a lista de códigos de produtos e suas quantidades.
- * Por padrão rejeita quantidade não numérica ou negativa; passe
- * { allowNegative: true } para telas como contagem, onde uma quantidade
- * negativa é um ajuste válido (não uma entrada/saída de estoque).
+ * Por padrão exige quantidade inteira maior que zero (vazio conta como 0);
+ * passe { allowNegative: true } para telas como contagem, onde uma quantidade
+ * zero ou negativa é um ajuste válido (não uma entrada/saída de estoque).
  *
  * Passe { exigirAtivo: true } apenas em rotas de criação de novo registro,
  * para impedir lançar um produto inativo (soft-deleted). Rotas de edição
@@ -79,7 +79,12 @@ async function validateProductsAndQuantities(codes, quantities, options = {}) {
     const cods = Array.isArray(codes) ? codes : [codes];
     const qts = Array.isArray(quantities) ? quantities : [quantities];
 
-    const cleanCods = cods.map(c => String(c).toUpperCase().trim()).filter(Boolean);
+    // Descarta o par código+quantidade junto, para que uma linha sem código no
+    // meio da lista não desloque as quantidades das linhas seguintes.
+    const pares = cods
+        .map((c, i) => ({ codigo: String(c).toUpperCase().trim(), quantidade: qts[i] }))
+        .filter(par => par.codigo);
+    const cleanCods = pares.map(par => par.codigo);
     if (cleanCods.length === 0) {
         return { success: true, items: [] };
     }
@@ -90,18 +95,14 @@ async function validateProductsAndQuantities(codes, quantities, options = {}) {
     }
 
     const normalizedQts = [];
-    for (let i = 0; i < cleanCods.length; i++) {
-        const raw = qts[i];
-        if (raw === undefined || raw === null || raw === "") {
-            normalizedQts.push(0);
-            continue;
+    for (const { codigo, quantidade } of pares) {
+        const raw = String(quantidade ?? "").trim();
+        if (raw !== "" && !/^-?[0-9]+$/.test(raw)) {
+            return { success: false, reason: `Quantidade inválida para o produto ${codigo}. Informe um número inteiro.` };
         }
-        const val = Number.parseInt(raw, 10);
-        if (Number.isNaN(val)) {
-            return { success: false, reason: `Quantidade inválida para o produto ${cleanCods[i]}.` };
-        }
-        if (!allowNegative && val < 0) {
-            return { success: false, reason: `Quantidade não pode ser negativa para o produto ${cleanCods[i]}.` };
+        const val = raw === "" ? 0 : Number.parseInt(raw, 10);
+        if (!allowNegative && val <= 0) {
+            return { success: false, reason: `Quantidade deve ser maior que zero para o produto ${codigo}.` };
         }
         normalizedQts.push(val);
     }

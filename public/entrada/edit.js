@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function criarLinhaProduto(codigo, quantidade) {
-        return EstoqueDOM.criarLinhaProduto(produtosContainer, { codigo: codigo, quantidade: quantidade });
+        return EstoqueDOM.criarLinhaProduto(produtosContainer, { codigo: codigo, quantidade: quantidade, required: true });
     }
 
     btnAdicionarProduto.addEventListener('click', function() {

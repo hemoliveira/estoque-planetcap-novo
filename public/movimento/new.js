@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     btnAddProduto.addEventListener('click', function() {
-        EstoqueDOM.criarLinhaProduto(produtosContainer);
+        EstoqueDOM.criarLinhaProduto(produtosContainer, { required: true });
     });
 
     EstoqueDOM.loadUserLojas(lojaSelect, 'Selecione...', 'nome');
