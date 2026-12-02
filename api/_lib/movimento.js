@@ -9,9 +9,11 @@ const {
     floatVal,
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
+    buildChildRowsInsertByParentIdQuery,
     getLojaAccessFromUser,
     mapMovimentoValores,
     parseQtdField,
+    parseIdOrRespond,
     checkDup
 } = require("./helpers");
 
@@ -224,10 +226,8 @@ router.post("/movimentacoes/editar", async (req, res) => {
             despesas, observacoes, codigo, quantidade } = req.body;
         const username = req.user?.username || "sistema";
 
-        const numericId = Number.parseInt(id, 10);
-        if (Number.isNaN(numericId)) {
-            return res.json({ success: false, errors: { reason: "ID inválido" } });
-        }
+        const numericId = parseIdOrRespond(res, id);
+        if (!numericId) return;
 
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
@@ -267,17 +267,8 @@ router.post("/movimentacoes/editar", async (req, res) => {
         // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
         // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).
         const statements = [sql`DELETE FROM movimento_produto WHERE id_movimento = ${numericId}`];
-        if (itens.length > 0) {
-            const valueStrings = [];
-            const params = [];
-            let paramIndex = 1;
-            for (const item of itens) {
-                valueStrings.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2})`);
-                params.push(numericId, item.idProduto, item.quantidade);
-                paramIndex += 3;
-            }
-            statements.push(sql(`INSERT INTO movimento_produto (id_movimento, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`, params));
-        }
+        const insertItensQuery = buildChildRowsInsertByParentIdQuery("movimento_produto", "id_movimento", numericId, itens);
+        if (insertItensQuery) statements.push(insertItensQuery);
         statements.push(sql`
       UPDATE movimento SET
         id_loja = ${idLoja}, data = ${formattedDate}, usuario = ${username || "sistema"},
@@ -313,18 +304,18 @@ router.post("/movimentacoes/editar", async (req, res) => {
 });
 
 router.post("/movimentacoes/deletar", async (req, res) => {
-    const { id } = req.body;
-    if (!id) return res.json({ success: false, errors: { reason: "ID é obrigatório" } });
     try {
+        const numericId = parseIdOrRespond(res, req.body && req.body.id);
+        if (!numericId) return;
         const [rows, itemRows] = await Promise.all([
-            sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${id} LIMIT 1`,
-            sql`SELECT id_produto AS "idProduto", quantidade FROM movimento_produto WHERE id_movimento = ${id}`
+            sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${numericId} LIMIT 1`,
+            sql`SELECT id_produto AS "idProduto", quantidade FROM movimento_produto WHERE id_movimento = ${numericId}`
         ]);
         if (rows.length === 0) return res.json({ success: true });
 
         // DELETE (que já faz CASCADE nos itens filhos via FK) + reversão do
         // estoque em 1 transação atômica.
-        const statements = [sql`DELETE FROM movimento WHERE id = ${id}`];
+        const statements = [sql`DELETE FROM movimento WHERE id = ${numericId}`];
         const stockQuery = buildStockDeltaQuery(itemRows.map(item => ({ idLoja: rows[0].id_loja, idProduto: item.idProduto, delta: item.quantidade })));
         if (stockQuery) statements.push(stockQuery);
         await sql.transaction(statements);

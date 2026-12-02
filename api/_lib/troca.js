@@ -108,8 +108,9 @@ router.post("/trocas/nova", async (req, res) => {
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
 
-        const codE = String(codigoOrigem).toUpperCase().trim();
-        const codS = String(codigoDestino).toUpperCase().trim();
+        const codE = String(codigoOrigem || "").toUpperCase().trim();
+        const codS = String(codigoDestino || "").toUpperCase().trim();
+        if (!codE || !codS) return res.json({ success: false, errors: { reason: "Códigos dos produtos (Entrou e Saiu) são obrigatórios." } });
 
         const [storeVal, produtos] = await Promise.all([
             validateStoreByName(loja),
@@ -167,8 +168,9 @@ router.post("/trocas/editar", async (req, res) => {
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
 
-        const codE = String(codigoOrigem).toUpperCase().trim();
-        const codS = String(codigoDestino).toUpperCase().trim();
+        const codE = String(codigoOrigem || "").toUpperCase().trim();
+        const codS = String(codigoDestino || "").toUpperCase().trim();
+        if (!codE || !codS) return res.json({ success: false, errors: { reason: "Códigos dos produtos (Entrou e Saiu) são obrigatórios." } });
 
         const numericId = parseIdOrRespond(res, id);
         if (!numericId) return;

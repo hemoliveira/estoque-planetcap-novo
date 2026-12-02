@@ -13,6 +13,7 @@ const {
     resolveLojaIdByNomeOuId,
     obterResumoFinanceiro,
     getLojaAccessFromUser,
+    mapMovimentoValores,
     COLLECTION_TABLE_MAP,
     parseStatusAtivo
 } = require("./helpers");
@@ -163,7 +164,7 @@ router.post("/estoque-geral", async (req, res) => {
         const lojaIdVal = resolveLojaIdByNomeOuId(lojaId, lojaMap);
 
         if (!selectedLojaIsAllowed(lojaIdVal, lojaIdsPermitidas)) return res.json({ lojas: [], results: [] });
-        const lojasFiltered = lojaIdVal ? lojasPermitidas.filter(l => l.id === lojaIdVal) : lojasPermitidas;
+        const lojasFiltered = lojaIdVal ? lojasPermitidas.filter(l => matchesId(l.id, lojaIdVal)) : lojasPermitidas;
 
         // Buscar produtos com filtros de cadastro em SQL
         const pParams = [];
@@ -271,13 +272,7 @@ router.post("/resumo-mensal", async (req, res) => {
         const results = datas.map(d => {
             const row = { data: d, lojas: {} };
             lojasPermitidas.forEach(l => {
-                row.lojas[l.nome] = financeiro[d][l.id] || {
-                    movimentoTotal: 0, planos: 0, criacoes: 0, planosEntrada: 0, costuras: 0, modaPraia: 0,
-                    visaCredito: 0, visaDebito: 0, masterCredito: 0, masterDebito: 0,
-                    depositoDinheiro: 0, depositoCheque: 0,
-                    pixTed: 0, boleto: 0,
-                    qtdeBonesBordados: 0, qtdeBonesLisos: 0
-                };
+                row.lojas[l.nome] = financeiro[d][l.id] || mapMovimentoValores({});
             });
             return row;
         });
