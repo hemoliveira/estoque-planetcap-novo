@@ -246,10 +246,10 @@ router.post("/usuarios/editar", async (req, res) => {
 
         res.json({ success: true });
     } catch (error) {
-        await logRouteError(req, error);
-        if (error.message.includes("unique") || error.message.includes("duplicate")) {
+        if (error.code === "23505" && error.constraint === "idx_usuario_username_uniq") {
             return res.json({ success: false, errors: { reason: "Nome de Usuário já está sendo utilizado!" } });
         }
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });

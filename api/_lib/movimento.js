@@ -297,7 +297,14 @@ router.post("/movimentacoes/editar", async (req, res) => {
             ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
         ]);
         if (stockQuery) statements.push(stockQuery);
-        await sql.transaction(statements);
+        try {
+            await sql.transaction(statements);
+        } catch (e) {
+            if (e.code === "23505" && e.constraint === "movimento_id_loja_data_key") {
+                return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
+            }
+            throw e;
+        }
         res.json({ success: true });
     } catch (error) {
         await logRouteError(req, error);

@@ -105,7 +105,14 @@ router.post("/danificados/editar", async (req, res) => {
             ...itens.map(i => ({ idLoja, idProduto: i.idProduto, delta: -i.quantidade }))
         ]);
         if (stockQuery) statements.push(stockQuery);
-        await sql.transaction(statements);
+        try {
+            await sql.transaction(statements);
+        } catch (e) {
+            if (e.code === "23505" && e.constraint === "danificado_id_loja_data_key") {
+                return res.json({ success: false, errors: { reason: "Já existe um registro para esta loja com esta data!" } });
+            }
+            throw e;
+        }
         res.json({ success: true });
     } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });

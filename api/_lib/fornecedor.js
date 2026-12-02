@@ -103,10 +103,10 @@ router.post("/editar", async (req, res) => {
         invalidateMapeamentosRelatorios();
         res.json({ success: true });
     } catch (error) {
-        await logRouteError(req, error);
-        if (error.message.includes("unique") || error.message.includes("duplicate")) {
+        if (error.code === "23505" && error.constraint === "idx_fornecedor_nome_uniq") {
             return res.json({ success: false, errors: { reason: "Fornecedor já existe com este nome!" } });
         }
+        await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
 });

@@ -118,7 +118,14 @@ router.post("/contagens/editar", async (req, res) => {
             [idLoja, dateVal.date, username, numericId]));
         const stockQuery = buildStockDeltaQuery(deltas);
         if (stockQuery) statements.push(stockQuery);
-        await sql.transaction(statements);
+        try {
+            await sql.transaction(statements);
+        } catch (e) {
+            if (e.code === "23505" && e.constraint === "contagem_id_loja_data_key") {
+                return res.json({ success: false, errors: { reason: "Já existe uma Contagem para esta loja com esta data!" } });
+            }
+            throw e;
+        }
         res.json({ success: true });
     } catch (e) { await logRouteError(req, e); res.json({ success: false, errors: { reason: e.toString() } }); }
 });

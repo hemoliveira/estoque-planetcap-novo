@@ -116,7 +116,7 @@ router.post("/novo", async (req, res) => {
         ${idFornecedor},
         ${username}
       )
-      ON CONFLICT DO NOTHING
+      ON CONFLICT (LOWER(trim(codigo))) DO NOTHING
       RETURNING id
     `;
 
@@ -149,7 +149,7 @@ router.post("/editar", async (req, res) => {
     try {
         const { catMap, fornMap } = await getMapeamentosRelatorios();
 
-        const dup = await sql`SELECT id FROM produto WHERE codigo = ${codigo.toUpperCase().trim()} AND id != ${numericId} LIMIT 1`;
+        const dup = await sql`SELECT id FROM produto WHERE LOWER(trim(codigo)) = LOWER(trim(${codigo})) AND id != ${numericId} LIMIT 1`;
         if (dup.length > 0) {
             return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
         }
@@ -175,6 +175,9 @@ router.post("/editar", async (req, res) => {
         }
         res.json({ success: true });
     } catch (error) {
+        if (error.code === "23505" && error.constraint === "idx_produto_codigo_uniq") {
+            return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
+        }
         await logRouteError(req, error);
         res.json({ success: false, errors: { reason: error.toString() } });
     }
