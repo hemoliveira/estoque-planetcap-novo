@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { sql } = require("./db");
-const { getMapeamentosRelatorios, floatVal, parseStatusAtivo } = require("./helpers");
+const { floatVal, parseStatusAtivo } = require("./helpers");
 const { logRouteError } = require("./logger");
 
 function mapProduto(r) {
@@ -15,6 +15,24 @@ function mapProduto(r) {
         fornecedor: r.fornecedor || "",
         ativo: r.ativo !== false
     };
+}
+
+// Busca categoria e fornecedor pelo nome direto no banco (o cache de mapeamentos
+// pode estar desatualizado em outra instância). Nome informado que não existe é
+// erro: antes virava NULL e o produto perdia o vínculo sem aviso.
+async function resolverCategoriaFornecedor(categoria, fornecedor) {
+    const [ids] = await sql`
+      SELECT
+        (SELECT id FROM categoria WHERE LOWER(trim(nome)) = LOWER(trim(${categoria || ""}::text))) AS "idCategoria",
+        (SELECT id FROM fornecedor WHERE LOWER(trim(nome)) = LOWER(trim(${fornecedor || ""}::text))) AS "idFornecedor"
+    `;
+    if (categoria && !ids.idCategoria) {
+        return { success: false, reason: `Categoria não encontrada: ${categoria}. Ela pode ter sido renomeada ou removida.` };
+    }
+    if (fornecedor && !ids.idFornecedor) {
+        return { success: false, reason: `Fornecedor não encontrado: ${fornecedor}. Ele pode ter sido renomeado ou removido.` };
+    }
+    return { success: true, ...ids };
 }
 
 router.get("/", async (req, res) => {
@@ -98,12 +116,14 @@ router.post("/novo", async (req, res) => {
     if (Number.isNaN(custo) || Number.isNaN(venda)) {
         return res.json({ success: false, errors: { reason: "Valor Custo e Valor Venda devem ser números válidos" } });
     }
+    if (custo < 0 || venda < 0) {
+        return res.json({ success: false, errors: { reason: "Valor Custo e Valor Venda não podem ser negativos" } });
+    }
 
     try {
-        const { catMap, fornMap } = await getMapeamentosRelatorios();
-
-        const idCategoria = categoria ? (Object.keys(catMap).find(id => catMap[id] === categoria) || null) : null;
-        const idFornecedor = fornecedor ? (Object.keys(fornMap).find(id => fornMap[id] === fornecedor) || null) : null;
+        const vinculos = await resolverCategoriaFornecedor(categoria, fornecedor);
+        if (!vinculos.success) return res.json({ success: false, errors: { reason: vinculos.reason } });
+        const { idCategoria, idFornecedor } = vinculos;
 
         const rows = await sql`
       INSERT INTO produto (codigo, descricao, valor_custo, valor_venda, id_categoria, id_fornecedor, usuario)
@@ -145,17 +165,19 @@ router.post("/editar", async (req, res) => {
     if (Number.isNaN(custo) || Number.isNaN(venda)) {
         return res.json({ success: false, errors: { reason: "Valor Custo e Valor Venda devem ser números válidos" } });
     }
+    if (custo < 0 || venda < 0) {
+        return res.json({ success: false, errors: { reason: "Valor Custo e Valor Venda não podem ser negativos" } });
+    }
 
     try {
-        const { catMap, fornMap } = await getMapeamentosRelatorios();
+        const vinculos = await resolverCategoriaFornecedor(categoria, fornecedor);
+        if (!vinculos.success) return res.json({ success: false, errors: { reason: vinculos.reason } });
+        const { idCategoria, idFornecedor } = vinculos;
 
         const dup = await sql`SELECT id FROM produto WHERE LOWER(trim(codigo)) = LOWER(trim(${codigo})) AND id != ${numericId} LIMIT 1`;
         if (dup.length > 0) {
             return res.json({ success: false, errors: { reason: "Código de Produto já existe!" } });
         }
-
-        const idCategoria = categoria ? (Object.keys(catMap).find(cid => catMap[cid] === categoria) || null) : null;
-        const idFornecedor = fornecedor ? (Object.keys(fornMap).find(fid => fornMap[fid] === fornecedor) || null) : null;
 
         const rows = await sql`
       UPDATE produto SET

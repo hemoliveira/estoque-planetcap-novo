@@ -1,5 +1,6 @@
 {
   "outputDirectory": "public",
+  "regions": ["gru1"],
   "rewrites": [
     {
       "source": "/api/:path*",

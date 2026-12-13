@@ -9,7 +9,8 @@ const {
     floatVal,
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
-    buildChildRowsInsertByParentIdQuery,
+    editarLancamento,
+    excluirLancamento,
     getLojaAccessFromUser,
     podeAcessarLoja,
     mapMovimentoValores,
@@ -53,6 +54,9 @@ function parseMoneyFields(body) {
         const parsed = floatVal(body[key]);
         if (Number.isNaN(parsed)) {
             return { success: false, reason: `Valor inválido no campo "${label}".` };
+        }
+        if (parsed < 0) {
+            return { success: false, reason: `O campo "${label}" não pode ser negativo.` };
         }
         values[key] = parsed;
     }
@@ -234,9 +238,8 @@ router.post("/movimentacoes/editar", async (req, res) => {
         const dateVal = validateAndFormatDate(data);
         if (!dateVal.success) return res.json({ success: false, errors: { reason: dateVal.reason } });
 
-        const [oldRows, oldItensRows, storeVal, itemVal] = await Promise.all([
-            sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${numericId} LIMIT 1`,
-            sql`SELECT id_produto AS "idProduto", quantidade FROM movimento_produto WHERE id_movimento = ${numericId}`,
+        const [oldRows, storeVal, itemVal] = await Promise.all([
+            sql`SELECT id_loja FROM movimento WHERE id = ${numericId} LIMIT 1`,
             validateStoreByName(loja, req.user),
             validateProductsAndQuantities(codigo, quantidade)
         ]);
@@ -248,7 +251,6 @@ router.post("/movimentacoes/editar", async (req, res) => {
         if (!moneyVal.success) return res.json({ success: false, errors: { reason: moneyVal.reason } });
         const m = moneyVal.values;
 
-        const old = oldRows[0];
         const idLoja = storeVal.id;
         const itens = itemVal.items;
         const formattedDate = dateVal.date;
@@ -266,12 +268,7 @@ router.post("/movimentacoes/editar", async (req, res) => {
             return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
         }
 
-        // DELETE + INSERT dos itens filhos, UPDATE do registro pai e ajuste
-        // de estoque em 1 única transação atômica (tudo aplica ou nada aplica).
-        const statements = [sql`DELETE FROM movimento_produto WHERE id_movimento = ${numericId}`];
-        const insertItensQuery = buildChildRowsInsertByParentIdQuery("movimento_produto", "id_movimento", numericId, itens);
-        if (insertItensQuery) statements.push(insertItensQuery);
-        statements.push(sql`
+        const updateQuery = sql`
       UPDATE movimento SET
         id_loja = ${idLoja}, data = ${formattedDate}, usuario = ${username || "sistema"},
         movimento_total = ${m.movimentoTotal}, planos = ${m.planos},
@@ -284,14 +281,10 @@ router.post("/movimentacoes/editar", async (req, res) => {
         qtde_bones_bordados = ${qtdBordados}, qtde_bones_lisos = ${qtdLisos},
         despesas = ${despesas || ""}, observacoes = ${observacoes || ""}
       WHERE id = ${numericId}
-    `);
-        const stockQuery = buildStockDeltaQuery([
-            ...(oldItensRows || []).map(item => ({ idLoja: old.id_loja, idProduto: item.idProduto, delta: item.quantidade })),
-            ...itens.map(item => ({ idLoja, idProduto: item.idProduto, delta: -item.quantidade }))
-        ]);
-        if (stockQuery) statements.push(stockQuery);
+    `;
         try {
-            await sql.transaction(statements);
+            const editado = await editarLancamento("movimento", numericId, updateQuery, itens);
+            if (!editado) return res.json({ success: false, errors: { reason: "Movimento não encontrado!" } });
         } catch (e) {
             if (e.code === "23505" && e.constraint === "movimento_id_loja_data_key") {
                 return res.json({ success: false, errors: { reason: "Já existe um Movimento para esta loja com esta data!" } });
@@ -309,19 +302,11 @@ router.post("/movimentacoes/deletar", async (req, res) => {
     try {
         const numericId = parseIdOrRespond(res, req.body && req.body.id);
         if (!numericId) return;
-        const [rows, itemRows] = await Promise.all([
-            sql`SELECT *, data::text AS data_str FROM movimento WHERE id = ${numericId} LIMIT 1`,
-            sql`SELECT id_produto AS "idProduto", quantidade FROM movimento_produto WHERE id_movimento = ${numericId}`
-        ]);
+        const rows = await sql`SELECT id_loja FROM movimento WHERE id = ${numericId} LIMIT 1`;
         if (rows.length === 0) return res.json({ success: true });
         if (!podeAcessarLoja(req.user, rows[0].id_loja)) return res.json({ success: false, errors: { reason: "Movimento não encontrado!" } });
 
-        // DELETE (que já faz CASCADE nos itens filhos via FK) + reversão do
-        // estoque em 1 transação atômica.
-        const statements = [sql`DELETE FROM movimento WHERE id = ${numericId}`];
-        const stockQuery = buildStockDeltaQuery(itemRows.map(item => ({ idLoja: rows[0].id_loja, idProduto: item.idProduto, delta: item.quantidade })));
-        if (stockQuery) statements.push(stockQuery);
-        await sql.transaction(statements);
+        await excluirLancamento("movimento", numericId);
 
         res.json({ success: true });
     } catch (error) {

@@ -7,6 +7,8 @@ const {
     resolveLojaIdByNomeOuId,
     getMapeamentosRelatorios,
     buildStockDeltaQuery,
+    editarLancamento,
+    excluirLancamento,
     getLojaAccessFromUser,
     podeAcessarLoja,
     parseQtdField,
@@ -178,7 +180,7 @@ router.post("/trocas/editar", async (req, res) => {
         if (!numericId) return;
 
         const [oldRows, storeVal, produtos] = await Promise.all([
-            sql`SELECT * FROM troca WHERE id = ${numericId} LIMIT 1`,
+            sql`SELECT id_loja FROM troca WHERE id = ${numericId} LIMIT 1`,
             validateStoreByName(loja, req.user),
             buscarProdutosTroca(codE, codS)
         ]);
@@ -189,31 +191,22 @@ router.post("/trocas/editar", async (req, res) => {
         if (!pe) return res.json({ success: false, errors: { reason: "Código de Produto Entrou inexistente: " + codigoOrigem } });
         if (!ps) return res.json({ success: false, errors: { reason: "Código de Produto Saiu inexistente: " + codigoDestino } });
 
-        const old = oldRows[0];
         const idLoja = storeVal.id;
         const qtdE = parseQtdField(qtdeOrigem);
         const qtdS = parseQtdField(qtdeDestino);
         if (qtdE === null || qtdS === null) return res.json({ success: false, errors: { reason: "Quantidade deve ser um número válido." } });
         if (qtdE < 0 || qtdS < 0) return res.json({ success: false, errors: { reason: "Quantidade não pode ser negativa." } });
 
-        // UPDATE + ajuste de estoque (reverte o delta antigo e aplica o novo)
-        // em 1 transação atômica.
-        const statements = [sql`
+        const updateQuery = sql`
       UPDATE troca SET
         id_loja = ${idLoja}, data = ${dateVal.date},
         id_produto_entrada = ${pe.id}, codigo_entrada = ${codE}, quantidade_entrada = ${qtdE},
         id_produto_saida   = ${ps.id}, codigo_saida   = ${codS}, quantidade_saida   = ${qtdS},
         usuario = ${username}
       WHERE id = ${numericId}
-    `];
-        const stockQuery = buildStockDeltaQuery([
-            { idLoja: old.id_loja, idProduto: old.id_produto_entrada, delta: -old.quantidade_entrada },
-            { idLoja: old.id_loja, idProduto: old.id_produto_saida, delta: old.quantidade_saida },
-            { idLoja, idProduto: pe.id, delta: qtdE },
-            { idLoja, idProduto: ps.id, delta: -qtdS }
-        ]);
-        if (stockQuery) statements.push(stockQuery);
-        await sql.transaction(statements);
+    `;
+        const editado = await editarLancamento("troca", numericId, updateQuery);
+        if (!editado) return res.json({ success: false, errors: { reason: "Troca não encontrada!" } });
 
         res.json({ success: true });
     } catch (error) {
@@ -226,19 +219,11 @@ router.post("/trocas/deletar", async (req, res) => {
     try {
         const numericId = parseIdOrRespond(res, req.body && req.body.id);
         if (!numericId) return;
-        const rows = await sql`SELECT * FROM troca WHERE id = ${numericId} LIMIT 1`;
+        const rows = await sql`SELECT id_loja FROM troca WHERE id = ${numericId} LIMIT 1`;
         if (rows.length === 0) return res.json({ success: true });
         if (!podeAcessarLoja(req.user, rows[0].id_loja)) return res.json({ success: false, errors: { reason: "Troca não encontrada!" } });
-        const d = rows[0];
 
-        // DELETE + reversão do estoque em 1 transação atômica.
-        const statements = [sql`DELETE FROM troca WHERE id = ${numericId}`];
-        const stockQuery = buildStockDeltaQuery([
-            { idLoja: d.id_loja, idProduto: d.id_produto_saida, delta: d.quantidade_saida },
-            { idLoja: d.id_loja, idProduto: d.id_produto_entrada, delta: -d.quantidade_entrada }
-        ]);
-        if (stockQuery) statements.push(stockQuery);
-        await sql.transaction(statements);
+        await excluirLancamento("troca", numericId);
 
         res.json({ success: true });
     } catch (error) {

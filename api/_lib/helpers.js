@@ -3,9 +3,21 @@ const { logRouteError } = require("./logger");
 
 // ── Utilitários puros ─────────────────────────────────────────────────────────
 
+// Converte valor monetário digitado em número. Vírgula é sempre decimal; ponto
+// é separador de milhar quando agrupa de 3 em 3 ("1.234" e "1.234,56") e
+// decimal nos demais casos ("10.50"). Vazio vira 0; formato ambíguo ou
+// inválido vira NaN, para quem chama recusar em vez de gravar valor errado.
 const floatVal = (val) => {
-    if (!val) return 0;
-    return Number(String(val).replace(/\./g, "").replace(",", "."));
+    if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
+    const texto = String(val ?? "").trim();
+    if (!texto) return 0;
+    if (/^-?\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(texto)) {
+        return Number(texto.replace(/\./g, "").replace(",", "."));
+    }
+    if (/^-?\d+([.,]\d{1,2})?$/.test(texto)) {
+        return Number(texto.replace(",", "."));
+    }
+    return NaN;
 };
 
 function normalizeFiltroId(value) {
@@ -17,12 +29,14 @@ function normalizeNome(nome) {
     return String(nome || "").trim().toUpperCase();
 }
 
-// Vazio/ausente vira 0; texto não numérico é rejeitado (null) em vez de
-// zerado silenciosamente.
+// Vazio/ausente vira 0; aceita milhar com ponto ("1.234", formato que a tela de
+// edição exibe); qualquer outro texto não inteiro é rejeitado (null) em vez de
+// zerado ou truncado silenciosamente.
 function parseQtdField(val) {
-    if (val === undefined || val === null || val === "") return 0;
-    const parsed = Number.parseInt(val, 10);
-    return Number.isNaN(parsed) ? null : parsed;
+    const texto = String(val ?? "").trim();
+    if (!texto) return 0;
+    if (/^-?\d{1,3}(\.\d{3})+$/.test(texto)) return Number(texto.replace(/\./g, ""));
+    return /^-?\d+$/.test(texto) ? Number(texto) : null;
 }
 
 function parsePositiveInt(value) {
@@ -199,9 +213,8 @@ function buildStockDeltaQuery(updates) {
     if (items.length === 0) return null;
 
     // Upsert em lote (1 round-trip HTTP ao Neon em vez de N em paralelo).
-    // O CTE `v` guarda o delta bruto de cada linha para o cálculo do UPDATE
-    // (soma ao estoque atual); o SELECT que alimenta o INSERT já aplica o
-    // piso em 0 para o caso de a linha ainda não existir em `estoque`.
+    // O saldo pode ficar negativo de propósito: truncar em 0 perderia a
+    // diferença, e excluir/editar o lançamento depois devolveria estoque a mais.
     const valueStrings = [];
     const params = [];
     let paramIndex = 1;
@@ -212,13 +225,10 @@ function buildStockDeltaQuery(updates) {
     }
 
     return sql(
-        `WITH v(id_loja, id_produto, delta) AS (VALUES ${valueStrings.join(", ")})
-     INSERT INTO estoque (id_loja, id_produto, quantidade)
-     SELECT id_loja, id_produto, GREATEST(0, delta) FROM v
+        `INSERT INTO estoque (id_loja, id_produto, quantidade)
+     VALUES ${valueStrings.join(", ")}
      ON CONFLICT (id_loja, id_produto) DO UPDATE
-     SET quantidade = GREATEST(0, estoque.quantidade + (
-       SELECT delta FROM v WHERE v.id_loja = EXCLUDED.id_loja AND v.id_produto = EXCLUDED.id_produto
-     ))`,
+     SET quantidade = estoque.quantidade + EXCLUDED.quantidade`,
         params
     );
 }
@@ -250,22 +260,93 @@ function buildChildrenInsertQuery(parentTable, childTable, parentFkCol, idLoja, 
 }
 
 // Variante de buildChildrenInsertQuery para quando o id do pai já é
-// conhecido (fluxo de edição, após localizar o registro por id) — insere
-// direto pelo parentId em vez de localizar o pai por id_loja+data.
-function buildChildRowsInsertByParentIdQuery(childTable, parentFkCol, parentId, itens) {
+// conhecido (fluxo de edição). Não insere nada se o pai não existir mais.
+function buildChildRowsInsertByParentIdQuery(parentTable, childTable, parentFkCol, parentId, itens) {
     if (itens.length === 0) return null;
     const valueStrings = [];
-    const params = [];
-    let paramIndex = 1;
+    const params = [parentId];
+    let paramIndex = 2;
     for (const item of itens) {
-        valueStrings.push(`($${paramIndex}::bigint, $${paramIndex + 1}::bigint, $${paramIndex + 2}::int)`);
-        params.push(parentId, item.idProduto, item.quantidade);
-        paramIndex += 3;
+        valueStrings.push(`($${paramIndex}::bigint, $${paramIndex + 1}::int)`);
+        params.push(item.idProduto, item.quantidade);
+        paramIndex += 2;
     }
     return sql(
-        `INSERT INTO ${childTable} (${parentFkCol}, id_produto, quantidade) VALUES ${valueStrings.join(", ")}`,
+        `INSERT INTO ${childTable} (${parentFkCol}, id_produto, quantidade)
+     SELECT p.id, v.id_produto, v.quantidade
+     FROM ${parentTable} p, (VALUES ${valueStrings.join(", ")}) AS v(id_produto, quantidade)
+     WHERE p.id = $1::bigint`,
         params
     );
+}
+
+// Efeito de cada tipo de lançamento no estoque: +1 soma os itens, -1 subtrai.
+// A troca não tem tabela filha (ver buildEfeitoEstoqueQuery).
+const LANCAMENTOS = {
+    entrada: { filha: "entrada_produto", fk: "id_entrada", sinal: 1 },
+    contagem: { filha: "contagem_produto", fk: "id_contagem", sinal: 1 },
+    danificado: { filha: "danificado_produto", fk: "id_danificado", sinal: -1 },
+    movimento: { filha: "movimento_produto", fk: "id_movimento", sinal: -1 },
+    troca: {}
+};
+
+// Aplica (direcao = 1) ou desfaz (direcao = -1) no estoque o efeito do
+// lançamento, calculado pelo que está gravado no momento da execução.
+function buildEfeitoEstoqueQuery(tabela, id, direcao) {
+    const { filha, fk, sinal } = LANCAMENTOS[tabela];
+    const itens = filha
+        ? `SELECT t.id_loja, c.id_produto, c.quantidade * ${sinal} AS delta
+       FROM ${tabela} t JOIN ${filha} c ON c.${fk} = t.id WHERE t.id = $1::bigint`
+        : `SELECT id_loja, id_produto_entrada AS id_produto, quantidade_entrada AS delta
+       FROM troca WHERE id = $1::bigint
+       UNION ALL
+       SELECT id_loja, id_produto_saida, -quantidade_saida
+       FROM troca WHERE id = $1::bigint`;
+    return sql(
+        `INSERT INTO estoque (id_loja, id_produto, quantidade)
+     SELECT id_loja, id_produto, SUM(delta)::int * $2::int
+     FROM (${itens}) i
+     WHERE id_produto IS NOT NULL
+     GROUP BY id_loja, id_produto
+     HAVING SUM(delta) <> 0
+     ORDER BY id_loja, id_produto
+     ON CONFLICT (id_loja, id_produto) DO UPDATE
+     SET quantidade = estoque.quantidade + EXCLUDED.quantidade`,
+        [id, direcao]
+    );
+}
+
+// Bloqueia o lançamento até o fim da transação. Uma segunda edição/exclusão
+// simultânea espera aqui e, ao seguir, já enxerga o resultado da primeira —
+// por isso o estoque é desfeito a partir do banco, e não de uma leitura
+// anterior à transação.
+function buildBloqueioQuery(tabela, id) {
+    return sql(`SELECT id FROM ${tabela} WHERE id = $1::bigint FOR UPDATE`, [id]);
+}
+
+// Edita o lançamento e ajusta o estoque em 1 transação atômica. Retorna false
+// se o registro não existe mais (ex.: excluído por outra pessoa no meio).
+async function editarLancamento(tabela, id, updateQuery, itens = []) {
+    const { filha, fk } = LANCAMENTOS[tabela];
+    const statements = [buildBloqueioQuery(tabela, id), buildEfeitoEstoqueQuery(tabela, id, -1)];
+    if (filha) {
+        statements.push(sql(`DELETE FROM ${filha} WHERE ${fk} = $1::bigint`, [id]));
+        const insertItensQuery = buildChildRowsInsertByParentIdQuery(tabela, filha, fk, id, itens);
+        if (insertItensQuery) statements.push(insertItensQuery);
+    }
+    statements.push(updateQuery, buildEfeitoEstoqueQuery(tabela, id, 1));
+    const [bloqueado] = await sql.transaction(statements);
+    return bloqueado.length > 0;
+}
+
+// Exclui o lançamento (itens filhos saem por CASCADE) e desfaz o efeito no
+// estoque em 1 transação atômica. Repetir a exclusão não altera o estoque.
+async function excluirLancamento(tabela, id) {
+    await sql.transaction([
+        buildBloqueioQuery(tabela, id),
+        buildEfeitoEstoqueQuery(tabela, id, -1),
+        sql(`DELETE FROM ${tabela} WHERE id = $1::bigint`, [id])
+    ]);
 }
 
 async function buscarEstoquesPorProdutos(produtoIds) {
@@ -446,7 +527,8 @@ async function checkDup(tabela, campo, idLoja, data, excludeId = null) {
 module.exports = {
     buildStockDeltaQuery,
     buildChildrenInsertQuery,
-    buildChildRowsInsertByParentIdQuery,
+    editarLancamento,
+    excluirLancamento,
     floatVal,
     normalizeFiltroId,
     normalizeNome,
